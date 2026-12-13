@@ -1,0 +1,63 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases
+(
+    particles
+);
+
+boundaries
+{
+    inlet
+    {
+        type    zeroGradient;
+    }
+    outlet
+    {
+        type    zeroGradient;
+    }
+    defaultFaces
+    {
+        type    empty;
+    }
+}
+
+// One node of 1 mm particles at rest at 300 K, a tenth of the volume
+particles
+{
+    type                alphaAndDiameterVelocity;
+    Radau               false;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension   [1 0 0 0 0 0 0];
+    abscissaDimension1  [0 2 -2 0 0 0 0];
+    abscissaDimension2  [0 1 -1 0 0 0 0];
+    abscissaDimension3  [0 1 -1 0 0 0 0];
+    abscissaDimension4  [0 1 -1 0 0 0 0];
+
+    internal
+    {
+        node0
+        {
+            diameter    uniform 1.0e-3;
+            alpha       uniform 1;
+            T           uniform 300;
+            U           uniform (0 0 0);
+        }
+    }
+}
+
+// ************************************************************************* //

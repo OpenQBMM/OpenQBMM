@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,8 +30,16 @@ Class
     Foam::basicFieldMomentInversion
 
 Description
-    Invert moment a volUnivariateMomentFieldSet using basic quadrature
-    inversion.
+    Invert the moments of a univariate distribution cell by cell with the
+    quadrature the basicMomentInversion dictionary selects.
+
+    A cell whose moments are those of no distribution is inverted as far as
+    they go, which on [0, 1] is the measure of the moments below the one
+    that lies outside the interval they allow. Those cells are counted at
+    each inversion of the mesh, over all its processors, and reported with
+    the worst distance of a moment, over the one of order zero, from that
+    interval: the round-off the moments carry out of their own equations,
+    or more.
 
 SourceFiles
     basicFieldMomentInversion.C
@@ -60,20 +68,38 @@ class basicFieldMomentInversion
 {
     // Private data
 
-        //- Minimum value of the abscissa for fixed-point quadrature
-        scalar minKnownAbscissa_;
-
-        //- Maximum value of the abscissa for fixed-point quadrature
-        scalar maxKnownAbscissa_;
+        //- Abscissa below which a node on R+ is given no weight, so that a
+        //  node driven to nothing by a negative growth rate is dropped; in
+        //  the units of the coordinate, unlike smallM0
+        scalar smallAbscissa_;
 
         //- Number of fixed quadrature points
         label nAdditionalQuadraturePoints_;
+
+        //- Moment set the moments of one cell or boundary face are inverted
+        //  in, allocated on first use and reused over the mesh
+        autoPtr<univariateMomentSet> momentsToInvert_;
 
 
     // Private Member Functions
 
         //- Moment inverter
         autoPtr<univariateMomentInversion> momentInverter_;
+
+        //- Return the moment set used to invert a single cell or face,
+        //  allocating it on first use
+        univariateMomentSet& localMomentSet
+        (
+            const volScalarMomentFieldSet& moments
+        );
+
+        //- Whether a node at the given abscissa keeps its weight, on the
+        //  support of the moment set
+        bool keepsWeight
+        (
+            const scalar abscissa,
+            const supportType support
+        ) const;
 
 
 public:

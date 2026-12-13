@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2015-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -34,7 +34,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::AGmomentTransportModel::AGmomentTransportModel
+Foam::denseAG::AGmomentTransportModel::AGmomentTransportModel
 (
     const fvMesh& mesh,
     const dictionary& dict,
@@ -245,25 +245,49 @@ Foam::AGmomentTransportModel::AGmomentTransportModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::AGmomentTransportModel::~AGmomentTransportModel()
+Foam::denseAG::AGmomentTransportModel::~AGmomentTransportModel()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-Foam::scalar  Foam::AGmomentTransportModel::maxUxDx() const
+Foam::scalar Foam::denseAG::AGmomentTransportModel::maxUxDx() const
 {
-    scalar maxUxDx = 0.0;
+    // The explicit upwind transport of a node through the faces of a cell of
+    // extents dx_i is stable for a step up to 1/sum_i(|u_i|/dx_i), the form
+    // of the Courant number of OpenFOAM, 0.5 sum_f |phi_f|/V, on a hexahedron.
+    // The sum runs over the solved directions: no flux crosses an empty one.
+    const Vector<label>& solutionD = mesh_.solutionD();
+
+    scalar maxUxDx = 0;
+
     forAll(weights_, nodei)
     {
-        maxUxDx = max(maxUxDx, max(mag(abscissae_[nodei])).value());
+        const vectorField& U = abscissae_[nodei].primitiveField();
+
+        forAll(U, celli)
+        {
+            const vector& dx = pDxyz_[celli];
+
+            scalar UxDx = 0;
+
+            for (direction cmpt = 0; cmpt < vector::nComponents; cmpt++)
+            {
+                if (solutionD[cmpt] == 1)
+                {
+                    UxDx += mag(U[celli][cmpt])/dx[cmpt];
+                }
+            }
+
+            maxUxDx = max(maxUxDx, UxDx);
+        }
     }
 
-    return maxUxDx;
+    return returnReduce(maxUxDx, maxOp<scalar>());
 }
 
 
-void Foam::AGmomentTransportModel::solve
+void Foam::denseAG::AGmomentTransportModel::solve
 (
     const surfaceScalarField& h2f
 )
@@ -321,18 +345,18 @@ void Foam::AGmomentTransportModel::solve
     m1 = m1Old - fvc::surfaceIntegrate(F1_)*deltaT;
     m2 = m2Old - fvc::surfaceIntegrate(F2_)*deltaT;
 
-    // Set volume fraction updated form dilute transport
+    // Volume fraction from the transported moments
     alphap_ = m0;
     alphap_.correctBoundaryConditions();
     ddtAlphaDilute_ = fvc::ddt(alphap_);
     alphap_.storeOldTime();
 
-    // Set velocity from dilute transport
+    // Mean velocity from the transported moments
     Up_ = m1/max(m0, phase_.residualAlpha());
     Up_.correctBoundaryConditions();
     Up_.storeOldTime();
 
-    // Update particle pressure tensor
+    // Velocity covariance from the transported moments
     Pp_ = m2/max(m0, phase_.residualAlpha()) - sqr(Up_);
 
     forAll(Pp_,i)
@@ -355,21 +379,21 @@ void Foam::AGmomentTransportModel::solve
 
     Pp_.correctBoundaryConditions();
 
-    // Update granular temperature based on granular temperature
+    // Granular temperature from the trace of the covariance
     Theta_ = 1.0/3.0*tr(Pp_);
     Theta_.max(0);
     Theta_.min(100);
     Theta_.correctBoundaryConditions();
     Theta_.storeOldTime();
 
-    // Update granular stress tensor
+    // Granular stress tensor from the covariance
     Sigma_ = Theta_*symmTensor::I - Pp_;
     Sigma_.correctBoundaryConditions();
     Sigma_.storeOldTime();
 }
 
 
-void Foam::AGmomentTransportModel::calcMomentFluxes
+void Foam::denseAG::AGmomentTransportModel::calcMomentFluxes
 (
     const surfaceScalarField& h1f
 )
@@ -438,7 +462,8 @@ void Foam::AGmomentTransportModel::calcMomentFluxes
         );
     }
 
-    // Update face values for wall conditions
+    // At walls the neighbour side holds the nodes of the wall cell, reflected
+    // with the wall restitution coefficient
     forAll(mesh_.boundary(), patchi)
     {
         const fvPatch& currPatch = mesh_.boundary()[patchi];

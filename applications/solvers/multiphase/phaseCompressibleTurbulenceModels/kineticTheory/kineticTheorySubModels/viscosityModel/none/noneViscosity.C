@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-26 Jeff Heylmun:    Changed alpha to phase so that twoPhaseSystem can
                             be accessed
@@ -33,16 +36,22 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
     defineTypeNameAndDebug(noneViscosity, 0);
     addToRunTimeSelectionTable(viscosityModel, noneViscosity, dictionary);
 }
 }
+}
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::noneViscosity::noneViscosity(const dictionary& dict)
+Foam::denseAG::kineticTheoryModels::noneViscosity::noneViscosity
+(
+    const dictionary& dict
+)
 :
     viscosityModel(dict)
 {}
@@ -50,13 +59,14 @@ Foam::kineticTheoryModels::noneViscosity::noneViscosity(const dictionary& dict)
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::noneViscosity::~noneViscosity()
+Foam::denseAG::kineticTheoryModels::noneViscosity::~noneViscosity()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::kineticTheoryModels::noneViscosity::nu
+Foam::tmp<Foam::volScalarField>
+Foam::denseAG::kineticTheoryModels::noneViscosity::nu
 (
     const phaseModel& alpha1,
     const volScalarField& Theta,

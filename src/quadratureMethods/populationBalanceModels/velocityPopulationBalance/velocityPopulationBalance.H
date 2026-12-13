@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +27,8 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceModels::velocityPopulationBalance
+    Foam::PDFTransportModels::populationBalanceModels::
+    velocityPopulationBalance
 
 Description
     Solve a velocity population balance equation with the hyperbolic
@@ -83,8 +84,12 @@ protected:
 
     // Private member functions
 
-        //- Update implicit collison source terms
+        //- Update the terms of the collision kernel in the transport of
+        //  the moments, those of its spatial operator
         virtual void updateImplicitMomentSource();
+
+        //- Relax the transported moments with an implicit collision kernel
+        virtual void relaxMoments();
 
          //- Calculate implicit source terms
         virtual tmp<fvScalarMatrix> implicitMomentSource
@@ -98,10 +103,10 @@ protected:
         //- Are moments updated due to sources
         virtual bool solveMomentSources() const;
 
-        //- Is the realizable ode solver used to solve sources
+        //- Whether the realizable ODE solver integrates the sources
         virtual bool solveMomentOde() const;
 
-        //- Update explicit collison source terms
+        //- Update explicit collision source terms
         virtual void updateCellMomentSource(const label celli);
 
         //- Calculate source term for moment equation in the specified cell
@@ -110,7 +115,7 @@ protected:
             const labelList& momentOrder,
             const label celli,
             const velocityQuadratureApproximation& quadrature,
-            const label enviroment = 0
+            const label environment = 0
         );
 
 
@@ -139,11 +144,23 @@ public:
         //- Return the maximum Courant number ensuring moment realizability
         virtual scalar realizableCo() const;
 
+        //- The factor on the present step up to which the transport is
+        //  realizable, the scheme's
+        virtual scalar realizableDeltaTFactor() const;
+
         //- Return the maximum Courant number based on velocities
         virtual scalar CoNum() const;
 
         //- Solve population balance equation
         virtual void solve();
+
+        //- Advect the moments from the start of the step on the fluxes of
+        //  the nodes set on the advection scheme
+        virtual void advect();
+
+        //- Integrate the collision source, the kernel reading the flow as
+        //  it is
+        virtual void integrateSources();
 
         //- Read
         virtual bool readIfModified();

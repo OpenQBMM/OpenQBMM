@@ -58,7 +58,6 @@ EXE_LIBS = \
     -lmomentInversion \
     -lfieldMomentInversion \
     -lhermiteQuadrature \
-    -lquadratureApproximation \
     -lpopulationBalance \
     -lvandermonde \
     -lpdPhaseSystem \

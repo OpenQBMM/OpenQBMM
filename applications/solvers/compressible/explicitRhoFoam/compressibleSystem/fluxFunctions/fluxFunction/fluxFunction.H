@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2021 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -115,7 +115,8 @@ public:
 
     // Public Functions
 
-        //- Update fluxes
+        //- Update the face fluxes of mass, momentum and energy from the
+        //  density, velocity, total enthalpy, pressure and speed of sound
         virtual void updateFluxes
         (
             surfaceScalarField& massFlux,
@@ -125,7 +126,7 @@ public:
             const volVectorField& U,
             const volScalarField& H,
             const volScalarField& p,
-            const volScalarField& gamma
+            const volScalarField& a
         ) = 0;
 };
 

@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      setFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The air above the surface of the water, at 166.4 mm
+
+defaultFieldValues ( volScalarFieldValue alpha.gas 0 );
+
+regions
+(
+    boxToCell
+    {
+        box (-1 0.1664 -1) (1 1 1);
+        fieldValues ( volScalarFieldValue alpha.gas 1 );
+    }
+);
+
+// ************************************************************************* //

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +27,9 @@ Class
     Foam::fvQuadraturePatch
 
 Description
-    Abstract class for the advection of a velocity moment set.
+    Abstract class for the boundary conditions of the advection of a velocity
+    moment set: on every face of its patch a condition sets the nodes of the
+    two sides, from which the kinetic scheme takes the flux.
 
 SourceFiles
     fvQuadraturePatch.C
@@ -71,13 +73,13 @@ protected:
 
     // Protected data
 
-        //- Name of the distribution associated to the quadrature approximation.
+        //- The patch
         const fvPatch& patch_;
 
         //- Patch index
         const label patchi_;
 
-        //- Reference to the moments to advect
+        //- The quadrature whose moments are advected
         const velocityQuadratureApproximation& quadrature_;
 
         //- Owner nodes
@@ -85,6 +87,16 @@ protected:
 
         //- Neighbour nodes
         PtrList<surfaceVelocityNode>& nodesNei_;
+
+
+    // Protected member functions
+
+        //- Copy the weight of the cell next to each face of the patch onto
+        //  both sides of that face, before a condition reflects, filters or
+        //  rebalances; the scalar abscissae are those of the cells too,
+        //  which the advection scheme gives the faces of a patch with
+        //  cellSide()
+        void copyWeightsFromCells();
 
 
 public:
@@ -130,6 +142,7 @@ public:
 
     // Selectors
 
+        //- Select the boundary condition the dictionary of the patch names
         static autoPtr<fvQuadraturePatch> New
         (
             const fvPatch& patch,
@@ -144,6 +157,45 @@ public:
 
         //- Update boundary flux
         virtual void update() = 0;
+
+        //- Whether the inner side of the faces of the patch carries the
+        //  nodes of the cells next to them, whose scalar abscissae the
+        //  advection scheme then gives the faces. Else the faces keep the
+        //  nodes of the patch, the inversion of its moments
+        virtual bool cellSide() const
+        {
+            return false;
+        }
+
+        //- Whether a node of the cell next to a face leaves through it
+        virtual bool outflow() const
+        {
+            return true;
+        }
+
+        //- Whether a solver may correct the flux of a node through the
+        //  patch, as its pressure corrects the flux through a face: yes
+        //  where the nodes leave freely, no where the patch sets the flux
+        virtual bool correctable() const
+        {
+            return false;
+        }
+
+        //- Whether a correction towards the inside of a correctable patch
+        //  lets the phase in, the one of the cell next to the patch at its
+        //  own fraction, or stops at a flux of zero
+        virtual bool admitsInflow() const
+        {
+            return false;
+        }
+
+        //- Whether the nodes of the patch enter through its faces, on
+        //  whose outer side they are. Else that side carries the nodes of
+        //  the cells, returned by a wall or a plane of symmetry, or nothing
+        virtual bool patchNodesEnter() const
+        {
+            return true;
+        }
 };
 
 

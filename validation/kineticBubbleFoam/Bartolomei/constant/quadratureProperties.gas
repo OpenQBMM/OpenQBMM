@@ -1,0 +1,65 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * /
+fieldMomentInversion    basicMultivariateFieldMomentInversion;
+
+// One node of the mass of the bubbles, 7.76 mm when they enter, with its
+// enthalpy, its composition, the mass fractions of nitrogen and oxygen, and
+// its velocity: at a holdup below 1 % the bubbles hardly coalesce or break
+basicMultivariateMomentInversion
+{
+    type                monoKinetic;
+    nSizeMoments        2;
+    nScalars            2;
+    nVelocityDimensions 3;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+
+        // Per cubic metre: a millionth of a bubble is nothing
+        smallM0                     1e-6;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection zetaKinetic;
+
+    // The inlet and the wall, which no bubble crosses, the centre, a plane
+    // of symmetry, and the outlet, which the bubbles leave by
+    inlet
+    {
+        type    noFlux;
+    }
+
+    heater
+    {
+        type    noFlux;
+    }
+
+    centre
+    {
+        type    symmetry;
+    }
+
+    outlet
+    {
+        type    outflow;
+    }
+}
+
+// ************************************************************************* //

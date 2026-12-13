@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -34,19 +34,14 @@ template <class mappedType>
 template <typename ...ArgsT>
 mappedType& Foam::mappedList<mappedType>::operator()(ArgsT ...args)
 {
-    label mapIndex = calcMapIndex({args...});
+    const label elemi = index_.find({args...});
 
-    #ifdef FULLDEBUG
-    if (!found(args...))
+    if (elemi < 0)
     {
-        FatalErrorInFunction
-            << "mappedList access with missing key " << mapIndex
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
+        notFound(labelList({args...}));
     }
-    #endif
 
-    return this->operator[](map_[mapIndex]);
+    return this->operator[](elemi);
 }
 
 template <class mappedType>
@@ -54,19 +49,14 @@ template <typename ...ArgsT>
 const mappedType&
 Foam::mappedList<mappedType>::operator()(ArgsT ...args) const
 {
-    #ifdef FULLDEBUG
-    if (!found(args...))
+    const label elemi = index_.find({args...});
+
+    if (elemi < 0)
     {
-        FatalErrorInFunction
-            << "mappedList const access with missing key " << mapIndex
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
+        notFound(labelList({args...}));
     }
-    #endif
 
-    Foam::label mapIndex = calcMapIndex({args...});
-
-    return this->operator[](map_[mapIndex]);
+    return this->operator[](elemi);
 }
 
 template <class mappedType>
@@ -75,19 +65,14 @@ const mappedType& Foam::mappedList<mappedType>::operator()
     const Foam::labelList& list
 ) const
 {
-    #ifdef FULLDEBUG
-    if (!found(list))
+    const label elemi = index_.find(list);
+
+    if (elemi < 0)
     {
-        FatalErrorInFunction
-            << "mappedList const access with missing key " << key
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
+        notFound(list);
     }
-    #endif
 
-    const Foam::label key = listToLabel(list, nDimensions_);
-
-    return this->operator[](map_[key]);
+    return this->operator[](elemi);
 }
 
 template <class mappedType>
@@ -96,25 +81,26 @@ mappedType& Foam::mappedList<mappedType>::operator()
     const Foam::labelList& list
 )
 {
-    #ifdef FULLDEBUG
-    if (!found(list))
+    const label elemi = index_.find(list);
+
+    if (elemi < 0)
     {
-        FatalErrorInFunction
-            << "mappedList access with missing key " << key
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
+        notFound(list);
     }
-    #endif
 
-    const Foam::label key = listToLabel(list, nDimensions_);
-
-    return this->operator[](map_[key]);
+    return this->operator[](elemi);
 }
 
-template <class mappedType> const Foam::Map<Foam::label>&
-Foam::mappedList<mappedType>::map() const noexcept
+template <class mappedType>
+Foam::labelListList Foam::mappedList<mappedType>::indexes() const
 {
-    return map_;
+    return index_.indexes();
+}
+
+template <class mappedType>
+Foam::label Foam::mappedList<mappedType>::nDimensions() const noexcept
+{
+    return index_.nDimensions();
 }
 
 // ************************************************************************* //

@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A row of six cells, each with its own dissipation rate and volume fraction
+// of the water
+
+scale   0.01;
+
+vertices
+(
+    (0 0 0) (6 0 0) (6 1 0) (0 1 0)
+    (0 0 1) (6 0 1) (6 1 1) (0 1 1)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (6 1 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    walls
+    {
+        type wall;
+        faces
+        (
+            (0 3 2 1) (4 5 6 7) (0 1 5 4)
+            (1 2 6 5) (2 3 7 6) (3 0 4 7)
+        );
+    }
+);
+
+// ************************************************************************* //

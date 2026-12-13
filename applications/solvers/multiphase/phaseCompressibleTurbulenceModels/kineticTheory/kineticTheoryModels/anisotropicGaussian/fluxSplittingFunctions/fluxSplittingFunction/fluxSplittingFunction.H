@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2017-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -22,9 +22,13 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::fluxSplittingFunction
-
+    Foam::denseAG::kineticTheoryModels::fluxSplittingFunction
 Description
+    Base class of the flux splitting functions of the anisotropic Gaussian
+    model, which give the fraction \f$ h_2 \in [0, 1] \f$ of the particle
+    flux carried by the hydrodynamic transport; the rest is carried by the
+    kinetic transport of the moments. The exponent of the function is read
+    from the keyword h2FluxPow.
 
 SourceFiles
     fluxSplittingFunction.C
@@ -43,6 +47,8 @@ SourceFiles
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 
@@ -56,10 +62,10 @@ protected:
 
     // Protected data
 
-        //- Dictionary used to construct
+        //- Dictionary of the coefficients
         const dictionary& dict_;
 
-        //- Power used to determine how important the kinetic flux is
+        //- Exponent of the flux splitting function
         const scalar h2Pow_;
 
 
@@ -92,6 +98,7 @@ public:
 
     // Selectors
 
+        //- Select from the dictionary
         static autoPtr<fluxSplittingFunction> New
         (
             const dictionary& dict
@@ -104,6 +111,8 @@ public:
 
     // Member Functions
 
+        //- Return the fraction h2 of the flux carried by the hydrodynamic
+        //  transport
         virtual tmp<volScalarField> h2
         (
             const volScalarField& alpha1,
@@ -115,6 +124,7 @@ public:
             const dimensionedScalar& e
         ) const = 0;
 
+        //- Re-read the coefficients
         virtual bool read()
         {
             return true;
@@ -130,6 +140,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace kineticTheoryModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

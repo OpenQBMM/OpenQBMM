@@ -50,7 +50,6 @@ LIB_LIBS = \
     -L$(FOAM_MODULE_LIBBIN) \
     -lmomentSets \
     -lfieldMomentInversion \
-    -lquadratureApproximation \
     -lmomentAdvection \
     -lPDFTransportModel \
     -lpopulationBalance \

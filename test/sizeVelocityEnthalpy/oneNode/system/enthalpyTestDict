@@ -1,0 +1,54 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      enthalpyTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// One size node: two populations of bubbles of different mass, enthalpy
+// and velocity, 1 mm of air at 290 K and 3 mm at 345 K for a heat capacity
+// of 1007 J/kg/K about 298.15 K, that cross on the line. Where they meet
+// the one node of a cell is their merge, of their number, their mass and
+// their enthalpy: with the enthalpy carried from <m h> the merge conserves
+// the energy of the bubbles, which carried from <h> it did not
+groups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7);
+        masses      (7.33e-10);
+        enthalpies  (-8207);
+        velocities  ((0.15 0.01 -0.02));
+    }
+
+    {
+        centre      0.6;
+        width       0.4;
+        weights     (9.1e5);
+        masses      (2.5e-8);
+        enthalpies  (47000);
+        velocities  ((0.33 -0.01 0));
+    }
+);
+
+// The enthalpy every bubble has in the check of a uniform temperature
+uniformEnthalpy 20000;
+
+// The share of the zero-order moment the negligible node of that check
+// carries, below smallVelocityWeight
+negligibleShare 1e-13;
+
+Co              0.5;
+
+// ************************************************************************* //

@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -78,7 +78,8 @@ Foam::populationBalanceSubModels::breakupKernels::AyaziShamlou
             )
         )
     ),
-    epsilon_(flTurb_.epsilon()),
+    epsilon_(),
+    turbulenceTimeIndex_(-1),
     mu_
     (
         dict.found("mu")
@@ -106,6 +107,26 @@ Foam::populationBalanceSubModels::breakupKernels::AyaziShamlou::~AyaziShamlou()
 {}
 
 
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
+
+const Foam::volScalarField&
+Foam::populationBalanceSubModels::breakupKernels::AyaziShamlou::epsilon() const
+{
+    // The field is copied once per time step, not referred to: a turbulence
+    // model that does not solve for it, as the k-omega family for epsilon,
+    // returns a field built for the call
+    const label timeIndex = mesh_.time().timeIndex();
+
+    if (timeIndex != turbulenceTimeIndex_)
+    {
+        epsilon_ = flTurb_.epsilon();
+        turbulenceTimeIndex_ = timeIndex;
+    }
+
+    return epsilon_();
+}
+
+
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::scalar
@@ -116,6 +137,16 @@ Foam::populationBalanceSubModels::breakupKernels::AyaziShamlou::Kb
     const label environment
 ) const
 {
+    // An aggregate that is not there does not break. Its volume fraction
+    // below is a power of the size divided by the primary size, negative
+    // for the fractal dimension of an aggregate, so a size of zero divides
+    // by zero, which the floating point trapping of OpenFOAM ends the run
+    // on rather than carrying an infinity into the exponential.
+    if (abscissa <= 0)
+    {
+        return 0;
+    }
+
     // Interparticle force
     scalar F = A_.value()*primarySize_.value()/(12.0*sqr(H0_.value()));
 
@@ -132,9 +163,17 @@ Foam::populationBalanceSubModels::breakupKernels::AyaziShamlou::Kb
     scalar sigma = 9.0*kc*phiL*F/(8.0*sqr(primarySize_.value())
             *Foam::constant::mathematical::pi);
 
-    scalar epsilonByNu = epsilon_[celli]*rho_[celli]/mu_[celli];
+    scalar epsilonByNu = epsilon()[celli]*rho_[celli]/mu_[celli];
 
+    // The stress of the turbulence the aggregate sits in, which breaks it
+    // when it is of the order of the strength. A fluid at rest breaks
+    // nothing, and dividing the strength by its stress would end the run.
     scalar tau = mu_[celli]*sqrt(epsilonByNu);
+
+    if (tau <= 0)
+    {
+        return 0;
+    }
 
     return sqrt(epsilonByNu/15.0)*exp(-sigma/tau);
 }

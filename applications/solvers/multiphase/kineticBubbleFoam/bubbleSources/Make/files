@@ -1,0 +1,7 @@
+heatExchange/heatExchange.C
+speciesTransfer/speciesTransfer.C
+solventEvaporation/solventEvaporation.C
+bubbleNucleation/bubbleNucleation.C
+bubbleSources/bubbleSources.C
+
+LIB = $(FOAM_MODULE_LIBBIN)/libbubbleSources

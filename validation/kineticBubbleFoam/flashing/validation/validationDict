@@ -1,0 +1,121 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Water 0.03 K above the saturation temperature of its pressure, with no
+// bubbles in it, forms nuclei of its vapour at the rate of its nucleation
+// model, C (S - 1) per unit volume and time with S = p_sat(T_L)/p, which
+// grow by the heat the water conducts to their interface, at the
+// saturation temperature, through a Nusselt number of 2, until the water is
+// saturated (flashingProfile): the nuclei of the first step, exact; the
+// superheat along the run, zero from 3 s, held to 1e-4 of its initial
+// value; the vapour at the end against the one the heat above saturation
+// makes, held to 5 %: the water the vapour displaces leaves the cell with
+// bubbles in it.
+figures
+{
+    superheat
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Superheat of the water, $T_L - T_{sat}(p)$ [K]";
+        legend      "upper right";
+
+        curves
+        {
+            equilibrium
+            {
+                file        "equilibrium.dat";
+                label       "saturation";
+            }
+
+            OpenQBMM
+            {
+                file        "superheat.dat";
+                computed    yes;
+                label       "OpenQBMM";
+                style       points;
+                every       50;
+
+                compare
+                {
+                    equilibrium     1e-4;
+                }
+            }
+        }
+    }
+
+    number
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Bubbles per unit volume [1/m$^3$]";
+        legend      "lower right";
+
+        curves
+        {
+            firstStep
+            {
+                file        "firstStep.dat";
+                label       "nuclei of the first step";
+                style       points;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/moment.0_0_0_0_0_0.gas";
+                y           "c2";
+                label       "OpenQBMM";
+
+                compare
+                {
+                    firstStep       1e-6;
+                }
+            }
+        }
+    }
+
+    vapour
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Volume fraction of the vapour";
+        legend      "lower right";
+
+        curves
+        {
+            expected
+            {
+                file        "vapour.dat";
+                label       "heat above saturation";
+                style       points;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/alpha.gas";
+                y           "c2";
+                label       "OpenQBMM";
+
+                compare
+                {
+                    expected        5e-2;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

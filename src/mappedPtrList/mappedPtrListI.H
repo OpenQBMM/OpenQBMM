@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -34,19 +34,13 @@ template <class mappedType>
 template <typename ...ArgsT>
 mappedType& Foam::mappedPtrList<mappedType>::operator()(ArgsT ...args)
 {
-    #ifdef FULLDEBUG
-    if (!found(args...))
-    {
-        FatalErrorInFunction
-            << "mappedPtrList access with missing key " << mapIndex
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
-    }
-    #endif
+    const label elemi = index_.find({args...});
 
-    label mapIndex = calcMapIndex({args...});
-
-    return this->operator[](map_[mapIndex]);
+    return
+        this->operator[]
+        (
+            elemi < 0 ? existingPosition(labelList({args...})) : elemi
+        );
 }
 
 template <class mappedType>
@@ -54,18 +48,13 @@ template <typename ...ArgsT>
 const mappedType&
 Foam::mappedPtrList<mappedType>::operator()(ArgsT ...args) const
 {
-    #ifdef FULLDEBUG
-    if (!found(args...))
-    {
-        FatalErrorInFunction
-            << "mappedPtrList const access with missing key " << mapIndex
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
-    }
-    #endif
+    const label elemi = index_.find({args...});
 
-    Foam::label mapIndex = calcMapIndex({args...});
-    return this->operator[](map_[mapIndex]);
+    return
+        this->operator[]
+        (
+            elemi < 0 ? existingPosition(labelList({args...})) : elemi
+        );
 }
 
 template <class mappedType>
@@ -74,19 +63,7 @@ const mappedType& Foam::mappedPtrList<mappedType>::operator()
     const Foam::labelList& list
 ) const
 {
-    #ifdef FULLDEBUG
-    if (!found(list))
-    {
-        FatalErrorInFunction
-            << "mappedPtrList const access with missing key " << key
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
-    }
-    #endif
-
-    const Foam::label key = listToLabel(list, nDimensions_);
-
-    return this->operator[](map_[key]);
+    return this->operator[](existingPosition(list));
 }
 
 template <class mappedType>
@@ -95,25 +72,19 @@ mappedType& Foam::mappedPtrList<mappedType>::operator()
     const Foam::labelList& list
 )
 {
-    #ifdef FULLDEBUG
-    if (!found(list))
-    {
-        FatalErrorInFunction
-            << "mappedPtrList access with missing key " << key
-            << " (nDimensions=" << nDimensions_ << ")"
-            << exit(FatalError);
-    }
-    #endif
-
-    const Foam::label key = listToLabel(list, nDimensions_);
-
-    return this->operator[](map_[key]);
+    return this->operator[](existingPosition(list));
 }
 
-template <class mappedType> const Foam::Map<Foam::label>&
-Foam::mappedPtrList<mappedType>::map() const noexcept
+template <class mappedType>
+Foam::labelListList Foam::mappedPtrList<mappedType>::indexes() const
 {
-    return map_;
+    return index_.indexes();
+}
+
+template <class mappedType>
+Foam::label Foam::mappedPtrList<mappedType>::nDimensions() const noexcept
+{
+    return index_.nDimensions();
 }
 
 // ************************************************************************* //

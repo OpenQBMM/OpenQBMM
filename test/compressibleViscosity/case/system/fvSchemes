@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      fvSchemes;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+compressible
+{
+    fluxScheme      HLLC;
+}
+
+ddtSchemes
+{
+    default         Euler;
+    fluxIntegrator  RK2;
+}
+
+gradSchemes
+{
+    default         Gauss linear;
+}
+
+divSchemes
+{
+    default         none;
+    div((muEff*dev2(T(grad(U)))))   Gauss linear;
+    div(massFlux,epsilon)           bounded Gauss upwind;
+    div(massFlux,k)                 bounded Gauss upwind;
+}
+
+laplacianSchemes
+{
+    default         Gauss linear corrected;
+}
+
+interpolationSchemes
+{
+    default                     linear;
+    reconstruct(U)              vanLeerV;
+    reconstruct(H)              vanLeer;
+    reconstruct(p)              vanLeer;
+    reconstruct(rho)            vanLeer;
+    reconstruct(speedOfSound)   vanLeer;
+}
+
+snGradSchemes
+{
+    default         corrected;
+}
+
+// ************************************************************************* //

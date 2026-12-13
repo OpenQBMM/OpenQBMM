@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         reactingMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectFluid;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// A solution of sodium hydroxide in water at 300 K, into which carbon
+// dioxide dissolves and reacts with the hydroxide ions to carbonate; the
+// solutes are given the properties of the solvent, as a dilute solution has
+// them, and the sodium ions, which take no part, are left out
+inertSpecie             H2O;
+
+chemistryReader         foamChemistryReader;
+foamChemistryFile       "<constant>/reactions.water";
+foamChemistryThermoFile "<constant>/thermo.water";
+
+
+// ************************************************************************* //

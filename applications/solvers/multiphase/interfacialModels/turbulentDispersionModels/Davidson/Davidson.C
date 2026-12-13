@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -35,6 +38,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace turbulentDispersionModels
 {
     defineTypeNameAndDebug(Davidson, 0);
@@ -46,11 +51,12 @@ namespace turbulentDispersionModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::Davidson::Davidson
+Foam::denseAG::turbulentDispersionModels::Davidson::Davidson
 (
     const dictionary& dict,
     const phasePair& pair
@@ -63,14 +69,14 @@ Foam::turbulentDispersionModels::Davidson::Davidson
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::Davidson::~Davidson()
+Foam::denseAG::turbulentDispersionModels::Davidson::~Davidson()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::Davidson::D
+Foam::denseAG::turbulentDispersionModels::Davidson::D
 (
     const label nodei,
     const label nodej
@@ -116,7 +122,7 @@ Foam::turbulentDispersionModels::Davidson::D
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::Davidson::D() const
+Foam::denseAG::turbulentDispersionModels::Davidson::D() const
 {
     const fvMesh& mesh(pair_.phase1().mesh());
     const volScalarField& alpha1 = pair_.dispersed();

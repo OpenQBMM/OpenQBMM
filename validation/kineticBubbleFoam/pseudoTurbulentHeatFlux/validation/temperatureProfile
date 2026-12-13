@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     temperatureProfile
+#
+# Description
+#     The temperature of the air along the fixed assembly of particles once
+#     the flow is steady, from the balance of its energy (Peng et al. 2019,
+#     eq. 20, in the coefficients of the case):
+#
+#         eps_g rho Cp U dT/dx
+#             = eps_g rho Cp (alpha_g + alpha_par) d2T/dx2 - K (T - T_s)
+#
+#     with alpha_g the thermal diffusivity of the air, alpha_par the
+#     pseudo-turbulent one along the slip of the model of Subramaniam at
+#     the fraction and the slip Reynolds number of the case, and
+#     K = 6 eps_s Nu kappa/d^2 the coefficient of the heat transfer of the
+#     case. With T = T_in at the inlet and no gradient at the outlet, as
+#     the boundaries of the run, T - T_s is the combination of the two
+#     exponentials of the roots of the balance that meets them.
+#
+#     Writes profile.dat, with the pseudo-turbulent heat flux, and
+#     profileNoPT.dat, without it, the position and the temperature, which
+#     validationDict holds the run against and draws beside it.
+#
+#------------------------------------------------------------------------------
+
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+
+# The air (constant/thermophysicalProperties.air) and the particles
+# (system/generateMomentsDict, 0/alpha.particles)
+rho = 1.2
+Cp = 1007.0
+mu = 1.84e-5
+Pr = 0.7
+nu = mu/rho
+alphaG = nu/Pr
+kappa = mu*Cp/Pr
+
+d = 1.0e-3
+epsS = 0.1
+epsG = 1 - epsS
+
+# The slip, the inlet velocity of the air (0/U.air), the particles at rest
+ReM = 100.0
+U = ReM*nu/(epsG*d)
+
+# The heat transfer (constant/phaseProperties)
+Nu = 20.0
+K = 6*epsS*Nu*kappa/d**2
+
+# The temperatures (0/T.air, 0/T.particles) and the length (system/blockMeshDict)
+TIn = 400.0
+TS = 300.0
+L = 7.5*d
+
+# The pseudo-turbulent diffusivity along the slip of the model of
+# Subramaniam, the fit of Sun et al. (2016) in the form of Zhou and
+# Subramaniam, with its Nusselt number and the correction of the
+# phase-averaged temperature, at the Reynolds number capped at 100
+Re = min(ReM, 100.0)
+
+NuFit = (
+    (-0.46 + 1.77*epsG + 0.69*epsG**2)/epsG**3
+  + (1.37 - 2.4*epsG + 1.2*epsG**2)*Re**0.7*Pr**(1.0/3.0)
+)
+
+theta = 1 - 1.6*epsS*epsG - 3*epsS*epsG**4*math.exp(-Re**0.4*epsS)
+
+alphaPar = (
+    alphaG*1.4*Re*(Re + 1.4)*Pr
+   *(epsG*(-5.11*epsS + 10.1*epsS**2 - 10.85*epsS**3) + 1 - math.exp(-10.96*epsS))
+   *math.exp(-0.002089*Re)
+   /(
+        3*math.pi*epsG**2*NuFit
+       *(1.17*epsS - 0.2021*math.sqrt(epsS) + 0.08568*epsS**0.25)
+       *theta
+    )
+)
+
+
+def profile(alphaPT):
+    # The roots of a lambda^2 - b lambda - c = 0 and the combination of
+    # their exponentials with T_in at x = 0 and no gradient at x = L
+    a = epsG*rho*Cp*(alphaG + alphaPT)
+    b = epsG*rho*Cp*U
+    c = K
+
+    root = math.sqrt(b*b + 4*a*c)
+    lam1 = (b - root)/(2*a)
+    lam2 = (b + root)/(2*a)
+
+    ratio = lam1*math.exp(lam1*L)/(lam2*math.exp(lam2*L))
+    A = 1/(1 - ratio)
+    B = -A*ratio
+
+    def T(x):
+        return TS + (TIn - TS)*(A*math.exp(lam1*x) + B*math.exp(lam2*x))
+
+    return T
+
+
+n = 200
+x = [L*i/n for i in range(n + 1)]
+
+for name, alphaPT in (('profile.dat', alphaPar), ('profileNoPT.dat', 0.0)):
+    T = profile(alphaPT)
+
+    with open(os.path.join(here, name), 'w') as out:
+        out.write('# x [m]   T [K]\n')
+        for xi in x:
+            out.write('%.8e %.8e\n' % (xi, T(xi)))
+
+TWith = profile(alphaPar)(L)
+TWithout = profile(0.0)(L)
+
+print(
+    'temperatureProfile: alpha_par/alpha_g %.1f, the air leaves at %.2f K '
+    'with the pseudo-turbulent heat flux and %.2f K without'
+    % (alphaPar/alphaG, TWith, TWithout)
+)

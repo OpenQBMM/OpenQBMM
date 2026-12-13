@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2014-2025 Alberto Passalacqua
+    Copyright (C) 2014-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,10 +24,20 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
-    Test-monokineticMomentInversion
+    Test-monoKineticMomentInversion
 
 Description
-    Test the monoKinetic multivariate moment inversion.
+    Checks the monoKinetic moment inversion, conditionalMeans with one
+    velocity per size node.
+
+    A monokinetic distribution of N size nodes, each with its own velocity,
+    is its own quadrature: its moments of the size to order 2N - 1 and of
+    the first order in each velocity component times the size to order
+    N - 1 are inverted, and every moment of the set must be reproduced to
+    1e-10 of the largest moment. The check is made on a random distribution
+    with the size first, and on a given one with the size last.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -37,10 +47,127 @@ Description
 #include "OFstream.H"
 #include "mappedLists.H"
 #include "supportType.H"
-#include "monoKineticMomentInversion.H"
+#include "conditionalMeansMomentInversion.H"
 #include "Random.H"
+#include "multivariateMomentTest.H"
 
 using namespace Foam;
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+//- Invert a monokinetic distribution whose dimensions are ordered velocity
+//  first and size last.
+//
+//  A monokinetic distribution carries one velocity per size node, so it is
+//  its own quadrature and the inversion reproduces every moment of it, to
+//  1e-10 of the largest moment. An inversion that takes the size as the
+//  first dimension, rather than the dimension velocityIndexes leaves,
+//  reads the moments of the wrong orders here.
+void testPermutedDimensions(const dictionary& dict)
+{
+    Info<< "\n\nInverting a distribution with the size as the last"
+        << " dimension" << endl;
+
+    const label nSizeNodes = 3;
+    const label nSizeMoments = 2*nSizeNodes;
+
+    // One velocity per size node
+    const scalarList ws({0.5, 0.75, 1.0});
+    const scalarList xs({0.4, 1.1, 1.8});
+    const scalarList us({-0.6, 0.3, 1.2});
+    const scalarList vs({0.9, -0.4, 0.2});
+
+    // The dimensions are (u, v, size)
+    labelListList momentOrders;
+
+    for (label k = 0; k < nSizeMoments; k++)
+    {
+        momentOrders.append(labelList({0, 0, k}));
+    }
+
+    for (label k = 0; k < nSizeNodes; k++)
+    {
+        momentOrders.append(labelList({1, 0, k}));
+        momentOrders.append(labelList({0, 1, k}));
+    }
+
+    const labelListList nodeIndexes({{0}, {1}, {2}});
+    const labelList velocityIndexes({0, 1});
+
+    // Velocities on R, the size on R+, the support its moments are
+    // inverted on
+    multivariateMomentSet moments
+    (
+        momentOrders.size(),
+        momentOrders,
+        List<supportType>
+        ({supportType::R, supportType::R, supportType::RPlus}),
+        SMALL,
+        SMALL
+    );
+
+    forAll(momentOrders, mi)
+    {
+        const labelList& momentOrder = momentOrders[mi];
+
+        scalar m = 0.0;
+
+        forAll(ws, nodei)
+        {
+            m += ws[nodei]
+                *pow(us[nodei], momentOrder[0])
+                *pow(vs[nodei], momentOrder[1])
+                *pow(xs[nodei], momentOrder[2]);
+        }
+
+        moments(momentOrder) = m;
+    }
+
+    multivariateMomentInversions::conditionalMeans inverter
+    (
+        dict, momentOrders, nodeIndexes, velocityIndexes
+    );
+
+    if (!inverter.invert(moments))
+    {
+        FatalErrorInFunction
+            << "The inversion of the permuted distribution failed." << nl
+            << exit(FatalError);
+    }
+
+    const mappedScalarList& weights = inverter.weights();
+    const mappedList<scalarList>& sizeAbscissae = inverter.abscissae();
+    const mappedVectorList& velocityAbscissae = inverter.velocityAbscissae();
+
+    mappedList<scalar> reconstructed(momentOrders.size(), momentOrders, Zero);
+
+    forAll(momentOrders, mi)
+    {
+        const labelList& momentOrder = momentOrders[mi];
+
+        scalar m = 0.0;
+
+        forAll(nodeIndexes, nodei)
+        {
+            m += weights[nodei]
+                *pow(velocityAbscissae[nodei][0], momentOrder[0])
+                *pow(velocityAbscissae[nodei][1], momentOrder[1])
+                *pow(sizeAbscissae[nodei][0], momentOrder[2]);
+        }
+
+        reconstructed(momentOrder) = m;
+    }
+
+    checkMomentConservation
+    (
+        reconstructed,
+        moments,
+        momentOrders,
+        1e-10,
+        "monoKinetic, size as the last dimension"
+    );
+}
+
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -57,19 +184,23 @@ int main(int argc, char *argv[])
 
     mappedList<scalar> w(nNodes, nodeIndexes, 0.0);
 
+    // A fixed seed, so that the moments the inversion is asked for are the
+    // same on every run and on every machine
+    Random rndGen(20260904);
+
     forAll(x, nodei)
     {
-        w[nodei] = scalar(rand())/scalar(RAND_MAX);
+        w[nodei] = rndGen.sample01<scalar>();
 
         forAll(x[nodei], dimi)
         {
             if (dimi == 0)
             {
-                x[nodei][dimi] = scalar(rand())/scalar(RAND_MAX);
+                x[nodei][dimi] = rndGen.sample01<scalar>();
             }
             else
             {
-                x[nodei][dimi] = -0.5 + scalar(rand())/scalar(RAND_MAX);
+                x[nodei][dimi] = -0.5 + rndGen.sample01<scalar>();
             }
         }
     }
@@ -79,11 +210,14 @@ int main(int argc, char *argv[])
 
     Info<< "\nOriginal moments:" << endl;
 
+    List<supportType> supports(momentOrders[0].size(), supportType::R);
+    supports[0] = supportType::RPlus;
+
     multivariateMomentSet moments
     (
         nMoments,
         momentOrders,
-        List<supportType>(momentOrders[0].size(), supportType::R),
+        supports,
         SMALL,
         SMALL
     );
@@ -124,7 +258,7 @@ int main(int argc, char *argv[])
         Info<< ": " << moments(momentOrder) << endl;
     }
 
-    multivariateMomentInversions::monoKinetic momentInverter
+    multivariateMomentInversions::conditionalMeans momentInverter
     (
         quadratureProperties, momentOrders, nodeIndexes, velocityIndexes
     );
@@ -170,18 +304,20 @@ int main(int argc, char *argv[])
             newMoments(momentOrder) += cmpt;
         }
 
-        Info<< "moment.";
-
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-
-        Info<< ": " << newMoments(momentOrder)
-            << ",\trel error: "
-            << (mag(moments(momentOrder)
-                - newMoments(momentOrder))/moments(momentOrder))<< endl;
     }
+
+    // monoKinetic assigns one velocity to each size node, so the quadrature
+    // it builds reproduces every moment of the set it is given
+    checkMomentConservation
+    (
+        newMoments,
+        moments,
+        momentOrders,
+        1e-10,
+        "monoKinetic"
+    );
+
+    testPermutedDimensions(quadratureProperties);
 
     Info << "\nEnd\n" << endl;
 

@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Every wall turns at 300 rpm about the y axis, 31.416 rad/s, with the water
+// in solid-body rotation (setExprFields)
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    "(innerWall|outerWall|ends)"
+    {
+        type            rotatingWallVelocity;
+        origin          (0 0 0);
+        axis            (0 1 0);
+        omega           31.4159265;
+        value           $internalField;
+    }
+
+    "(back|front)"
+    {
+        type            wedge;
+    }
+}
+
+// ************************************************************************* //

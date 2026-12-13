@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-09 Alberto Passalacqua: Templated class on the type of field used to
                                 store the moment and on the type of quadrature
@@ -93,11 +93,18 @@ class moment
 
 public:
 
-    //- Convert a list of labels to a word. {1, 2, 3} -> 123
+    //- Convert a list of labels to a word. {1, 2, 3} -> 1_2_3, {3} -> 3
     static word listToWord(const labelList& lst);
 
-    //- Convert a list of labels to a single label. {0, 2, 3} -> 23
-    static label listToLabel(const labelList& lst);
+    //- The IOobject the moment of the given orders is read from: its name,
+    //  or the name it had before its orders were joined by underscores
+    //  where only that one is found
+    static IOobject readIO
+    (
+        const word& distributionName,
+        const labelList& cmptOrders,
+        const fvMesh& mesh
+    );
 
 
     // Constructors
@@ -130,12 +137,18 @@ public:
         //  from Istream
         class iNew
         {
+            //- Name of the distribution
             const word& distributionName_;
+
+            //- Mesh of the moment fields
             const fvMesh& mesh_;
+
+            //- Quadrature nodes the moments are computed from
             const autoPtr<mappedPtrList<nodeType>>& nodes_;
 
         public:
 
+            //- Construct from the arguments of the moment constructor
             iNew
             (
                 const word& distributionName,
@@ -148,10 +161,18 @@ public:
                 nodes_(nodes)
             {}
 
+            //- A new moment of the orders read from the stream
             autoPtr<moment<fieldType, nodeType>> operator()(Istream& is) const
             {
                 labelList ent(is);
-                
+
+                return operator()(ent);
+            }
+
+            //- A new moment of the given orders
+            autoPtr<moment<fieldType, nodeType>>
+            operator()(const labelList& ent) const
+            {
                 return autoPtr<moment<fieldType, nodeType>>
                 (
                     new moment<fieldType, nodeType>
@@ -173,7 +194,7 @@ public:
     // Member Functions
 
             //- Creates the name of the moment
-            word momentName
+            static word momentName
             (
                 const word& momentSetName,
                 const word& order,

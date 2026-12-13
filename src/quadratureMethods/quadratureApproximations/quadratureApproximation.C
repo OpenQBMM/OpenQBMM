@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -37,6 +37,40 @@ const Foam::word Foam::quadratureApproximation<momentType, nodeType>::
 propertiesName("quadratureProperties");
 
 
+// * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * //
+
+template<class momentType, class nodeType>
+Foam::labelListList
+Foam::quadratureApproximation<momentType, nodeType>::readMomentOrders
+(
+    const dictionary& dict
+)
+{
+    labelListList momentOrders;
+    labelListList nodeIndexes;
+
+    fieldMomentInversion::momentSet(dict, momentOrders, nodeIndexes);
+
+    return momentOrders;
+}
+
+
+template<class momentType, class nodeType>
+Foam::labelListList
+Foam::quadratureApproximation<momentType, nodeType>::readNodeIndexes
+(
+    const dictionary& dict
+)
+{
+    labelListList momentOrders;
+    labelListList nodeIndexes;
+
+    fieldMomentInversion::momentSet(dict, momentOrders, nodeIndexes);
+
+    return nodeIndexes;
+}
+
+
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 template<class momentType, class nodeType>
@@ -62,26 +96,26 @@ quadratureApproximation
     name_(name),
     mesh_(mesh),
     dict_(*this),
-    momentOrders_
-    (
-        const_cast
-        <
-            const quadratureApproximation<momentType, nodeType>&
-        >(*this).lookup("moments")
-    ),
-    nodeIndexes_
-    (
-        const_cast
-        <
-            const quadratureApproximation<momentType, nodeType>&
-        >(*this).lookup("nodes")
-    ),
+    momentOrders_(readMomentOrders(*this)),
+    nodeIndexes_(readNodeIndexes(*this)),
     nNodes_(momentOrders_[0].size(), 1),
     nodes_(),
-    moments_(name_, *this, mesh_, nodes_, supports),
+    moments_
+    (
+        name_,
+        momentOrders_,
+        mesh_,
+        nodes_,
+        fieldMomentInversion::momentSupports
+        (
+            *this,
+            momentOrders_[0].size(),
+            supports
+        )
+    ),
     nDimensions_(moments_[0].cmptOrders().size()),
     nMoments_(moments_.size()),
-    supports_(supports),
+    supports_(moments_.supports()),
     momentFieldInverter_()
 {
     forAll(nodeIndexes_, nodei)
@@ -93,21 +127,14 @@ quadratureApproximation
     }
 
     PtrList<dimensionSet> abscissaeDimensions(momentOrders_[0].size());
-    labelList zeroOrder(momentOrders_[0].size(), 0);
     labelList velocityIndexes;
 
     forAll(abscissaeDimensions, dimi)
     {
-        labelList firstOrder(zeroOrder);
-        firstOrder[dimi] = 1;
-
         abscissaeDimensions.set
         (
             dimi,
-            new dimensionSet
-            (
-                moments_(firstOrder).dimensions()/moments_(0).dimensions()
-            )
+            new dimensionSet(moments_.abscissaDimensions(dimi))
         );
 
         if (abscissaeDimensions[dimi] == dimVelocity)
@@ -134,21 +161,27 @@ quadratureApproximation
     // Allocating nodes
     nodes_ = autoPtr<mappedPtrList<nodeType>>
     (
-        new mappedPtrList<nodeType>
-        (
-            lookup("nodes"),
-            typename nodeType::iNew
-            (
-                name_,
-                mesh_,
-                moments_[0].dimensions(),
-                abscissaeDimensions,
-                moments_[0].boundaryField().types()
-            )
-        )
+        new mappedPtrList<nodeType>(nodeIndexes_.size(), nodeIndexes_)
     );
 
-    nodes_().setMap(mappedPtrList<scalar>(nodes_().size(), nodeIndexes_).map());
+    // The factory keeps a reference to the patch types, so they are held
+    // here rather than passed as a temporary
+    const wordList nodeBoundaryTypes(moments_[0].boundaryField().types());
+
+    typename nodeType::iNew node
+    (
+        name_,
+        mesh_,
+        moments_[0].dimensions(),
+        abscissaeDimensions,
+        nodeBoundaryTypes,
+        nNodes_
+    );
+
+    forAll(nodeIndexes_, nodei)
+    {
+        nodes_().set(nodei, node(nodeIndexes_[nodei]).ptr());
+    }
 
     updateQuadrature();
 }
@@ -179,20 +212,8 @@ quadratureApproximation
     name_(name),
     mesh_(mFieldSet[0].mesh()),
     dict_(*this),
-    momentOrders_
-    (
-        const_cast
-        <
-            const quadratureApproximation<momentType, nodeType>&
-        >(*this).lookup("moments")
-    ),
-    nodeIndexes_
-    (
-        const_cast
-        <
-            const quadratureApproximation<momentType, nodeType>&
-        >(*this).lookup("nodes")
-    ),
+    momentOrders_(readMomentOrders(*this)),
+    nodeIndexes_(readNodeIndexes(*this)),
     nNodes_(momentOrders_[0].size(), 1),
     nodes_(),
     moments_
@@ -201,7 +222,7 @@ quadratureApproximation
         mFieldSet.size(),
         nodes_,
         mFieldSet.nDimensions(),
-        mFieldSet.map(),
+        mFieldSet.indexes(),
         mFieldSet.supports()
     ),
     nDimensions_(mFieldSet.nDimensions()),
@@ -233,21 +254,14 @@ quadratureApproximation
     }
 
     PtrList<dimensionSet> abscissaeDimensions(momentOrders_[0].size());
-    labelList zeroOrder(momentOrders_[0].size(), 0);
     labelList velocityIndexes;
 
     forAll(abscissaeDimensions, dimi)
     {
-        labelList firstOrder(zeroOrder);
-        firstOrder[dimi] = 1;
-
         abscissaeDimensions.set
         (
             dimi,
-            new dimensionSet
-            (
-                moments_(firstOrder).dimensions()/moments_(0).dimensions()
-            )
+            new dimensionSet(moments_.abscissaDimensions(dimi))
         );
 
         if (abscissaeDimensions[dimi] == dimVelocity)
@@ -269,21 +283,27 @@ quadratureApproximation
     // Allocating nodes
     nodes_ = autoPtr<mappedPtrList<nodeType>>
     (
-        new mappedPtrList<nodeType>
-        (
-            lookup("nodes"),
-            typename nodeType::iNew
-            (
-                name_,
-                mesh_,
-                moments_[0].dimensions(),
-                abscissaeDimensions,
-                moments_[0].boundaryField().types()
-            )
-        )
+        new mappedPtrList<nodeType>(nodeIndexes_.size(), nodeIndexes_)
     );
 
-    nodes_().setMap(mappedPtrList<scalar>(nodes_().size(), nodeIndexes_).map());
+    // The factory keeps a reference to the patch types, so they are held
+    // here rather than passed as a temporary
+    const wordList nodeBoundaryTypes(moments_[0].boundaryField().types());
+
+    typename nodeType::iNew node
+    (
+        name_,
+        mesh_,
+        moments_[0].dimensions(),
+        abscissaeDimensions,
+        nodeBoundaryTypes,
+        nNodes_
+    );
+
+    forAll(nodeIndexes_, nodei)
+    {
+        nodes_().set(nodei, node(nodeIndexes_[nodei]).ptr());
+    }
 
     if (calcQuadratureOnCreation)
     {
@@ -334,14 +354,20 @@ void Foam::quadratureApproximation<momentType, nodeType>
 
 template<class momentType, class nodeType>
 bool Foam::quadratureApproximation<momentType, nodeType>
-::updateLocalQuadrature(label celli, bool fatalErrorOnFailedRealizabilityTest)
+::updateLocalQuadrature(label celli, bool keepMomentsIfNotRealizable)
 {
+    // The inversion reports an unrealizable cell rather than stopping on
+    // it: every caller recovers from a cell it cannot invert, the realizable
+    // ODE solver by halving its local step. keepMomentsIfNotRealizable
+    // chooses whether the moments of such a cell are rebuilt from its
+    // nodes, which the failed inversion leaves at those of the previous
+    // step.
     bool realizable = momentFieldInverter_().invertLocalMoments
     (
         moments_, nodes_(), celli, false
     );
 
-    if (!realizable && fatalErrorOnFailedRealizabilityTest)
+    if (!realizable && keepMomentsIfNotRealizable)
     {
         return realizable;
     }

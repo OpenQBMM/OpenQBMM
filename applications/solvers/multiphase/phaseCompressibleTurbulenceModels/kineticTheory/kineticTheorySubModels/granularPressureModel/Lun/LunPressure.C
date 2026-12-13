@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2015 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2015 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,6 +33,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace granularPressureModels
@@ -45,11 +50,12 @@ namespace granularPressureModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModels::Lun::Lun
+Foam::denseAG::kineticTheoryModels::granularPressureModels::Lun::Lun
 (
     const dictionary& dict
 )
@@ -60,14 +66,15 @@ Foam::kineticTheoryModels::granularPressureModels::Lun::Lun
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModels::Lun::~Lun()
+Foam::denseAG::kineticTheoryModels::granularPressureModels::Lun::~Lun()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::granularPressureModels::Lun::granularPressureCoeff
+Foam::denseAG::kineticTheoryModels::granularPressureModels::Lun::
+granularPressureCoeff
 (
     const volScalarField& alpha1,
     const volScalarField& g0,
@@ -81,7 +88,7 @@ Foam::kineticTheoryModels::granularPressureModels::Lun::granularPressureCoeff
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::granularPressureModels::Lun::
+Foam::denseAG::kineticTheoryModels::granularPressureModels::Lun::
 granularPressureCoeffPrime
 (
     const volScalarField& alpha1,

@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-10 Alberto Passalacqua: Templated class on the type of moment and of
                                 quadrature node.
@@ -41,40 +41,25 @@ template <class momentType, class nodeType>
 Foam::momentFieldSet<momentType, nodeType>::momentFieldSet
 (
     const word& distributionName,
-    const dictionary& dict,
+    const labelListList& momentOrders,
     const fvMesh& mesh,
     const autoPtr<mappedPtrList<nodeType>>& nodes,
     const List<supportType>& supports
 )
 :
-    mappedPtrList<momentType>
-    (
-        dict.lookup("moments"),
-        typename momentType::iNew(distributionName, mesh, nodes)
-    ),
+    mappedPtrList<momentType>(momentOrders.size(), momentOrders),
     name_(IOobject::groupName("moments", distributionName)),
     nodes_(nodes),
-    nDimensions_((*this)[0].nDimensions()),
-    nMoments_((*this).size()),
+    nDimensions_(momentOrders[0].size()),
+    nMoments_(momentOrders.size()),
     supports_(supports)
 {
-    Map<label> momentMap(nMoments_);
+    typename momentType::iNew moment(distributionName, mesh, nodes);
 
-    // Populate the moment set
-    forAll(*this, mI)
+    forAll(momentOrders, mi)
     {
-        momentMap.insert
-        (
-            moment<momentType, nodeType>::listToLabel
-            (
-                this->operator[](mI).cmptOrders()
-            ),
-            mI
-        );
+        this->set(mi, moment(momentOrders[mi]).ptr());
     }
-
-    // Set the map
-    this->setMap(momentMap);
 }
 
 
@@ -85,11 +70,11 @@ Foam::momentFieldSet<momentType, nodeType>::momentFieldSet
     const label nMoments,
     const autoPtr<mappedPtrList<nodeType>>& nodes,
     const label nDimensions,
-    const Map<label>& momentMap,
+    const labelListList& momentOrders,
     const List<supportType>& supports
 )
 :
-    mappedPtrList<momentType>(nMoments, momentMap),
+    mappedPtrList<momentType>(nMoments, momentOrders),
     name_(IOobject::groupName("moments", distributionName)),
     nodes_(nodes),
     nDimensions_(nDimensions),
@@ -105,6 +90,43 @@ Foam::momentFieldSet<momentType, nodeType>::~momentFieldSet()
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
+
+template <class momentType, class nodeType>
+Foam::dimensionSet
+Foam::momentFieldSet<momentType, nodeType>::abscissaDimensions
+(
+    const label dimi
+) const
+{
+    forAll(*this, momenti)
+    {
+        const labelList& order = this->operator[](momenti).cmptOrders();
+
+        if (order[dimi] != 1)
+        {
+            continue;
+        }
+
+        labelList weightOrder(order);
+        weightOrder[dimi] = 0;
+
+        if (this->found(weightOrder))
+        {
+            return
+                this->operator[](momenti).dimensions()
+               /this->operator()(weightOrder).dimensions();
+        }
+    }
+
+    FatalErrorInFunction
+        << "No moment of the set " << name_ << " is of first order in "
+        << "dimension " << dimi << nl
+        << "    with the moment of its other orders in the set."
+        << abort(FatalError);
+
+    return dimless;
+}
+
 
 template <class momentType, class nodeType>
 void Foam::momentFieldSet<momentType, nodeType>::update()

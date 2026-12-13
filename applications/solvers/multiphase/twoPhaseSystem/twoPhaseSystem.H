@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2013-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2013-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-26 Jeff Heylmun:    Added support of polydispersePhaseModel
 -------------------------------------------------------------------------------
@@ -24,7 +27,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::twoPhaseSystem
+    Foam::denseAG::twoPhaseSystem
 
 Description
 
@@ -50,12 +53,13 @@ SourceFiles
 
 namespace Foam
 {
+namespace denseAG
+{
 
 class virtualMassModel;
 class liftModel;
 class wallLubricationModel;
 class turbulentDispersionModel;
-class bubblePressureModel;
 
 class blendingMethod;
 template<class modelType> class BlendedInterfacialModel;
@@ -79,10 +83,10 @@ class twoPhaseSystem
         //- Gravity
         const dimensionedVector g_;
 
-        //- continuous phase
+        //- Continuous phase
         autoPtr<phaseModel> phase2_;
 
-        //- polydispersePhase
+        //- Dispersed phase
         autoPtr<phaseModel> phase1_;
 
         //- Number of nodes in the dispersed phase
@@ -122,10 +126,6 @@ class twoPhaseSystem
         //- Turbulent dispersion model
         autoPtr<BlendedInterfacialModel<turbulentDispersionModel>>
             turbulentDispersion_;
-
-        //- Bubble pressure model
-        autoPtr<BlendedInterfacialModel<bubblePressureModel>>
-            bubblePressure_;
 
 
     // Private member functions
@@ -199,11 +199,13 @@ public:
         tmp<volScalarField> D() const;
 
         //- Return viscous stress matrix for phase 1
-        //  Either standard or B&G based on bubble pressure
+        //  From the turbulence model, or the viscosity induced by the slip of
+        //  the bubbles where the phase selects it
         tmp<fvVectorMatrix> divDevRhoReff1();
 
         //- Return viscous stress matrix for phase 2
-        //  Either standard or B&G based on bubble pressure
+        //  From the turbulence model, or the viscosity induced by the slip of
+        //  the bubbles where the phase selects it
         tmp<fvVectorMatrix> divDevRhoReff2();
 
         //- Solve for the two-phase-fractions
@@ -280,7 +282,7 @@ public:
             //- Return the mixture flux
             inline const surfaceScalarField& phi() const;
 
-            //- Return non-const access to the the mixture flux
+            //- Return non-const access to the mixture flux
             inline surfaceScalarField& phi();
 
             //- Return the dilatation term
@@ -296,6 +298,7 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

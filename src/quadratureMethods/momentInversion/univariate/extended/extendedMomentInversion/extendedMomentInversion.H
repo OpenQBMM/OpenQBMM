@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -73,6 +73,7 @@ SourceFiles
 #include "runTimeSelectionTables.H"
 #include "univariateMomentSet.H"
 #include "univariateMomentInversion.H"
+#include "GolubWelsch.H"
 
 namespace Foam
 {
@@ -126,14 +127,9 @@ protected:
         //- Number of moments
         label nMoments_;
 
-        //- Number of requested primary quadrature nodes
-        //  This is the desired maximum number of primary nodes. The actual
-        //  number of primary nodes is determined by checking for moment 
-        //  realizability. If the number of requested primary nodes is larger
-        //  than the number of nodes that can be computed, the node weights and
-        //  abscissae that cannot be calculated are set to zero. The secondary
-        //  weights and abscissae corresponding to the primary nodes that 
-        //  cannot be determined are also set to zero.
+        //- Number of requested primary quadrature nodes, the maximum: the
+        //  realizable moments decide how many are computed, and the weights
+        //  and abscissae of the others, primary and secondary, are zero
         label nPrimaryNodes_;
 
         //- Number of actual primary nodes found from the moment inversion
@@ -158,6 +154,25 @@ protected:
 
         //- Secondary quadrature abscissae
         scalarRectangularMatrix secondaryAbscissae_;
+
+        //- Gaussian quadrature of the recurrence relationship of the kernel
+        //  density function, holding the work arrays of the eigenvalue
+        //  problem of the secondary quadratures
+        GolubWelsch golubWelsch_;
+
+        //- Alpha coefficients of the recurrence relationship of the kernel
+        //  density function of one primary node
+        scalarList secondaryAlpha_;
+
+        //- Beta coefficients of the recurrence relationship of the kernel
+        //  density function of one primary node
+        scalarList secondaryBeta_;
+
+        //- Abscissae of the secondary quadrature of one primary node
+        scalarList secondaryNodeAbscissae_;
+
+        //- Weights of the secondary quadrature of one primary node
+        scalarList secondaryNodeWeights_;
 
         //- Minimum mean to perform EQMOM reconstruction
         scalar minMean_;
@@ -226,12 +241,15 @@ protected:
             const univariateMomentSet& momentsStar
         ) = 0;
 
-        //- Compute the normalized moment error
+        //- Compute the normalized moment error. The moment set holding the
+        //  moments rebuilt from the starred ones is supplied by the caller,
+        //  so that the search for sigma does not build one on every iteration
         scalar normalizedMomentError
         (
             scalar sigma,
             const univariateMomentSet& moments,
-            univariateMomentSet& momentsStar
+            univariateMomentSet& momentsStar,
+            univariateMomentSet& approximatedMoments
         );
 
         //- Recurrence relation for polynomials orthogonal to kernel function
@@ -243,10 +261,8 @@ protected:
             scalar sigma
         ) = 0;
 
-        //- Compute maximum value of sigma to ensure realizability
-        //  The value is exact for the two-node case. For cases with a larger
-        //  number of nodes, this provides an over-estimation of the maximum
-        //  value of the sigma parameter which ensures moment realizability.
+        //- Compute the maximum value of sigma that ensures realizability:
+        //  exact for two nodes, an over-estimate for more
         virtual scalar sigmaMax
         (
             univariateMomentSet& moments
@@ -294,6 +310,7 @@ public:
 
     // Selectors
 
+        //- Select the extended inversion the dictionary names
         static autoPtr<extendedMomentInversion> New
         (
             const dictionary& dict,
@@ -308,25 +325,25 @@ public:
         void invert(const univariateMomentSet& moments);
 
         //- Return number of moments
-        inline label nMoments()
+        inline label nMoments() const
         {
             return nMoments_;
         }
 
         //- Return number of primary quadrature nodes
-        inline label nPrimaryNodes()
+        inline label nPrimaryNodes() const
         {
             return nPrimaryNodes_;
         }
 
         //- Return the number of actual primary nodes used
-        inline label nActualPrimaryNodes()
+        inline label nActualPrimaryNodes() const
         {
             return nActualPrimaryNodes_;
         }
 
         //- Return number of secondary quadrature nodes
-        inline label nSecondaryNodes()
+        inline label nSecondaryNodes() const
         {
             return nSecondaryNodes_;
         }

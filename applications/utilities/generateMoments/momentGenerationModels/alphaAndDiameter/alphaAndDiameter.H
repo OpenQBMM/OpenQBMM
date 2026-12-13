@@ -5,9 +5,9 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2016-2018 Alberto Passalacqua
+    Copyright (C) 2016-2026 Alberto Passalacqua
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -29,7 +29,26 @@ Class
     Foam::momentGenerationSubModels::alphaAndDiameter
 
 Description
-    Moment generation done using volume fraction, density, and bubble diameter.
+    Generates the moments of a univariate size distribution from the volume
+    fraction and the diameter of each node.
+
+    Node i is given in the subdictionary node\<i\> by its diameter
+    \f$ d_i \f$ and its share \f$ \alpha_i \f$ of the volume fraction
+    \f$ \alpha \f$ of the phase, read from alpha.\<phase\> (one where the field
+    is absent). With scale on, the shares are divided by their sum. The
+    weight is the number density of spheres of diameter d_i that hold the
+    volume fraction of the node,
+
+    \f[
+        w_i = \frac{\alpha \alpha_i}{\pi d_i^3/6},
+    \f]
+
+    and the abscissa, for a mass-based moment set (massBased, on by
+    default), the mass of a particle, \f$ \xi_i = \rho \pi d_i^3/6 \f$,
+    where the density \f$ \rho \f$ is the entry rho of the dictionary or,
+    without it, that of the thermophysical model of the phase. Otherwise
+    the abscissa is the diameter, and the moment of order three is
+    6 alpha/pi. A node of zero size has zero weight.
 
 SourceFiles
     alphaAndDiameter.C
@@ -59,26 +78,45 @@ class alphaAndDiameter
 {
 protected:
 
-    //- Read alpha field
+    //- Volume fraction of the phase
     volScalarField alpha_;
 
-    //- Are nodes scaled by the total volume fraction
+    //- Divide the shares of the nodes by their sum
     Switch scale_;
 
-    //- Copy of rho field
+    //- Density of the phase
     volScalarField rho_;
 
-    //- List of diameters
+    //- Diameters of the nodes
     List<scalarField> diameters_;
 
-    //- List of volume fractions
+    //- Shares of the volume fraction of the nodes
     List<scalarField> alphas_;
 
-    //- Total node volume fraction
+    //- Sum of the shares of the nodes
     scalarField sumAlpha_;
 
-    //- Is the moment set mass based
+    //- Use the mass of a particle as abscissa, else its diameter
     Switch massBased_;
+
+
+    // Protected Member Functions
+
+        //- Return the thermophysical model of a phase: a rhoReactionThermo
+        //  where its mixture has species, a rhoThermo otherwise
+        static autoPtr<rhoThermo> newThermo
+        (
+            const fvMesh& mesh,
+            const word& phaseName
+        );
+
+        //- Set the weights and the size of every node from the dictionary,
+        //  on the cells or on a patch, all other abscissae zero, without
+        //  computing the moments
+        void setNodes(const dictionary& dict, const label patchi = -1);
+
+        //- Set the weights and the size of every node on a set of cells
+        void setNodes(const dictionary& dict, const labelList& cells);
 
 
 public:
@@ -104,16 +142,18 @@ public:
     virtual ~alphaAndDiameter();
 
 
-    // Public member functions
+    // Member Functions
 
-        //- Update weights and abscissae given a dictionary
+        //- Update the weights, abscissae and moments from a dictionary, on
+        //  the cells (patchi = -1) or on a patch
         virtual void updateMoments
         (
             const dictionary& dict,
             const label patchi = -1
         );
 
-        //- Update weights and abscissae given a dictionary and cell set
+        //- Update the weights, abscissae and moments from a dictionary, on a
+        //  set of cells
         virtual void updateMoments
         (
             const dictionary& dict,

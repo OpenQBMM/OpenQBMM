@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     humidificationProfile
+#
+# Description
+#     The water vapour bubbles of dry nitrogen take up at rest in water, from
+#     the equation of the vapour of the node, which the run solves by its
+#     exponential share over every step:
+#
+#         dM_v/dt = (6 kG/d)(alpha c* - M_v),  kG = Sh D/d,  D = mu/(rho Sc)
+#
+#     M_v the vapour per unit volume, alpha the volume fraction of the
+#     bubbles and c* = p_sat(T_L) W_v/(R T_L) the density of the vapour at
+#     the interface, of Antoine's equation at the temperature of the water.
+#     The bubbles grow as they take it up: their number stays, their volume
+#     fraction is that of the perfect gas of their nitrogen and vapour,
+#     (M_N2/W_N2 + M_v/W_v) R T/p, their diameter follows, and so do their
+#     density and viscosity, mass-weighted as the mixture of the thermo
+#     takes it. Integrated by the fourth-order Runge-Kutta scheme on steps a
+#     hundredth of the step of the run, with the temperatures and the
+#     pressure of the probes. At the end the vapour is in equilibrium with
+#     the water: its mole fraction is p_sat(T_L)/p, the temperature of the
+#     gas over that of the water aside.
+#
+#     The water cools by the latent heat of what evaporates, the enthalpy of
+#     formation of the vapour over that of the water with the difference of
+#     their sensible enthalpies, L(T) = dHc + (Cp_v - Cp_L)(T - 298.15), over
+#     the heat capacity of the water of the cell, integrated along the
+#     vapour of the equation:
+#
+#         dT_L = -L(T_L) dM_v/(alpha_L rho_L Cp_L)
+#
+#     Writes vapour.dat and diameter.dat, the time and the mass fraction of
+#     the vapour or the diameter of the bubbles, and equilibrium.dat, the
+#     time and the mole fraction of the vapour in equilibrium with the
+#     water, with moleFraction.dat, the one of the run, at the times of the
+#     probes, and cooling.dat, the time and the fall of the temperature of
+#     the water. Run it after the run.
+#
+#------------------------------------------------------------------------------
+import math
+import os
+import re
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# The gas (constant/thermophysicalProperties.gas), the evaporation
+# (constant/phaseProperties), the bubbles (system/generateMomentsDict,
+# 0/alpha.gas.orig); the gas constant of OpenFOAM, N_A k of its
+# etc/controlDict
+W_N2 = 28.0134
+W_v = 18.015
+mu_N2 = 1.78e-5
+mu_v = 1.0e-5
+Cp_v = 1864.0
+dHc = 2.442e6
+Tstd = 298.15
+
+# The water (constant/thermophysicalProperties.water: perfectFluid)
+rho0 = 1027.0
+RL = 3000.0
+Cp_L = 4180.0
+Sh = 6.58
+Sc = 0.6
+A, B, C = 9.6543, 1435.264, -64.848
+d0 = 5e-3
+alpha0 = 0.03
+R = 8314.47006650545
+
+
+def pSat(T):
+    return 10.0**(A - B/(C + T))
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+def initialValue(name):
+    """The uniform value of a field at the start of the case, 0/<name>"""
+    with open(os.path.join(here, '..', '0', name)) as f:
+        match = re.search(r'internalField\s+uniform\s+([^;]+);', f.read())
+    return float(match.group(1))
+
+
+Yv = series('H2O.gas')
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+
+times = [t for t, _ in Yv]
+dt = times[0]
+
+# The bubbles at the start, dry at the temperature of the water
+# (0/T.gas, 0/p: the probes are taken at the end of every step, and the
+# first is already a step of evaporation and of pressure after the start)
+T0 = initialValue('T.gas')
+p0 = initialValue('p')
+M_N2 = alpha0*p0*W_N2/(R*T0)
+n = alpha0/(math.pi/6.0*d0**3)
+
+
+def state(Mv, T, P):
+    alpha = (M_N2/W_N2 + Mv/W_v)*R*T/P
+    d = (6.0*alpha/(math.pi*n))**(1.0/3.0)
+    rho = (M_N2 + Mv)/alpha
+    Y = Mv/(M_N2 + Mv)
+    mu = (1 - Y)*mu_N2 + Y*mu_v
+    return alpha, d, rho, mu
+
+
+def rate(Mv, Tl, Tg, P):
+    alpha, d, rho, mu = state(Mv, Tg, P)
+    kG = Sh*mu/(rho*Sc)/d
+    cStar = pSat(Tl)*W_v/(R*Tl)
+    return 6.0*kG/d*(alpha*cStar - Mv)
+
+
+Mv = 0.0
+t = 0.0
+rows = []
+
+for i, tEnd in enumerate(times):
+    Tl, Tg, P = TL[i][1], TG[i][1], p[i][1]
+    h = (tEnd - t)/100.0
+
+    for _ in range(100):
+        k1 = rate(Mv, Tl, Tg, P)
+        k2 = rate(Mv + 0.5*h*k1, Tl, Tg, P)
+        k3 = rate(Mv + 0.5*h*k2, Tl, Tg, P)
+        k4 = rate(Mv + h*k3, Tl, Tg, P)
+        Mv += h*(k1 + 2*k2 + 2*k3 + k4)/6.0
+
+    t = tEnd
+    alpha, d, rho, mu = state(Mv, Tg, P)
+    rows.append((t, Mv/(M_N2 + Mv), d))
+
+# The cooling of the water, along the vapour of the equation
+with open(os.path.join(here, 'cooling.dat'), 'w') as f:
+    f.write('0 0\n')
+    Tw = T0
+    MvPrevious = 0.0
+
+    for (t, Y, d), (_, Tl), (_, P) in zip(rows, TL, p):
+        MvNow = Y*M_N2/(1 - Y)
+        alpha, _, _, _ = state(MvNow, Tl, P)
+        rhoL = rho0 + P/(RL*Tl)
+        L = dHc + (Cp_v - Cp_L)*(Tw - Tstd)
+        Tw -= L*(MvNow - MvPrevious)/((1 - alpha)*rhoL*Cp_L)
+        MvPrevious = MvNow
+        f.write('%.10g %.12g\n' % (t, T0 - Tw))
+
+with open(os.path.join(here, 'vapour.dat'), 'w') as f:
+    f.write('0 0\n')
+    for t, Y, d in rows:
+        f.write('%.10g %.12g\n' % (t, Y))
+
+with open(os.path.join(here, 'diameter.dat'), 'w') as f:
+    f.write('0 %.12g\n' % d0)
+    for t, Y, d in rows:
+        f.write('%.10g %.12g\n' % (t, d))
+
+
+def moleFraction(Y):
+    return (Y/W_v)/((1 - Y)/W_N2 + Y/W_v)
+
+
+with open(os.path.join(here, 'moleFraction.dat'), 'w') as f:
+    for (t, Y), (_, Tl), (_, Tg), (_, P) in zip(Yv, TL, TG, p):
+        f.write('%.10g %.12g\n' % (t, moleFraction(Y)))
+
+with open(os.path.join(here, 'equilibrium.dat'), 'w') as f:
+    for (t, Y), (_, Tl), (_, Tg), (_, P) in zip(Yv, TL, TG, p):
+        if t >= 0.3:
+            f.write('%.10g %.12g\n' % (t, pSat(Tl)/P*Tg/Tl))
+
+print('humidificationProfile: the vapour of the bubbles at %d times'
+      % len(times))

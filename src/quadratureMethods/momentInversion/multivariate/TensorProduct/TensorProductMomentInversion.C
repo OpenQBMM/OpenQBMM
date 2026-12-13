@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -90,8 +90,8 @@ Foam::multivariateMomentInversions::TensorProduct::TensorProduct
     nPureMoments_(nNodes_.size(), 0),
     supports_(wordListToSupportTypeList(dict.lookup("supports"))),
     univariateInverters_(nNodes_.size()),
-    smallM0_(SMALL),
-    smallZeta_(SMALL)
+    smallM0_(VGREAT),
+    smallZeta_(VGREAT)
 {
     forAll(univariateInverters_, dimi)
     {
@@ -104,8 +104,16 @@ Foam::multivariateMomentInversions::TensorProduct::TensorProduct
             ).ptr()
         );
 
-        smallM0_ = max(smallM0_, univariateInverters_[dimi].smallM0());
-        smallZeta_ = max(smallZeta_, univariateInverters_[dimi].smallZeta());
+        // Each direction is inverted on its own, by its own quadrature, and
+        // with its own thresholds. What the inversion reports as its
+        // thresholds is the smallest of them: the directions share m0, so
+        // a check made before any of them is inverted should be no stricter
+        // than the most permissive, and each still applies its own. The
+        // zeta_k carry the units of the abscissa of their direction, so one
+        // threshold imposed on every direction would mean a different cut
+        // in each.
+        smallM0_ = min(smallM0_, univariateInverters_[dimi].smallM0());
+        smallZeta_ = min(smallZeta_, univariateInverters_[dimi].smallZeta());
     }
 
     forAll(momentOrders_, mi)
@@ -140,6 +148,10 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
     labelList nNonZeroNodes(nNodes_.size(), 0);
     labelList zeroOrder(momentOrders_[0].size(), 0);
 
+    // The largest abscissa of each direction, which the system for the
+    // weights is solved in units of below
+    scalarList directionScale(nNodes_.size(), 1.0);
+
     label vi = 0;
     label si = 0;
 
@@ -149,8 +161,8 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
         (
             nPureMoments_[dimi],
             supports_[dimi],
-            smallM0(),
-            smallZeta(),
+            univariateInverters_[dimi].smallM0(),
+            univariateInverters_[dimi].smallZeta(),
             Zero
         );
 
@@ -173,7 +185,22 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
 
         nNonZeroNodes[dimi] = abscissae.size();
 
-        if (max(univariateInverters_[dimi].weights()) < SMALL)
+        scalar largestAbscissa = 0;
+
+        forAll(abscissae, nodei)
+        {
+            largestAbscissa = max(largestAbscissa, mag(abscissae[nodei]));
+        }
+
+        // A direction whose nodes all sit at zero is left in its own units,
+        // in which the system is not affected by it
+        directionScale[dimi] = largestAbscissa > 0 ? largestAbscissa : 1.0;
+
+        if
+        (
+            max(univariateInverters_[dimi].weights())
+          < univariateInverters_[dimi].smallM0()
+        )
         {
             nNonZeroNodes[dimi] = 0;
         }
@@ -186,7 +213,7 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
 
                 if (nodeIndex < abscissae.size())
                 {
-                    if (dimi == velocityIndexes_[vi])
+                    if (isVelocityDimension(dimi, vi))
                     {
                         velocityAbscissae_[nodei][vi] = abscissae[nodeIndex];
                     }
@@ -198,7 +225,7 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
             }
         }
 
-        if (dimi == velocityIndexes_[vi])
+        if (isVelocityDimension(dimi, vi))
         {
             vi++;
         }
@@ -208,36 +235,62 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
         }
     }
 
-    if (max(nNonZeroNodes) == 0)
+    // The quadrature has a node for every combination of the univariate
+    // abscissae, so a direction that carries no node leaves it with none at
+    // all, whatever the other directions carry. The weights are left at the
+    // zero reset() wrote.
+    //
+    // The test is on the smallest of the counts rather than the largest:
+    // taking the product over the directions that do carry nodes, and
+    // building the indexes over all of them, would ask buildIndexes for
+    // more nodes than it writes and leave the rest of the list at zero,
+    // which is a set of identical indexes and a singular system to solve
+    // for the weights.
+    if (min(nNonZeroNodes) == 0)
     {
         return true;
     }
 
     label totNonZeroNodes = 1;
-    label nDims = 0;
 
     forAll(nNonZeroNodes, dimi)
     {
-        if (nNonZeroNodes[dimi] > 0)
-        {
-            totNonZeroNodes *= nNonZeroNodes[dimi];
-            nDims++;
-        }
+        totNonZeroNodes *= nNonZeroNodes[dimi];
     }
+
+    const label nDims = nNonZeroNodes.size();
 
     labelListList nonZeroNodeIndexes(totNonZeroNodes, labelList(nDims, 0));
     {
         label nodei = 0;
-        labelList index(nDims);
+        labelList index(nDims, 0);
         buildIndexes(nonZeroNodeIndexes, nNonZeroNodes, 0, nodei, index);
     }
 
     scalarList mixedMoments(nonZeroNodeIndexes.size(), Zero);
     scalarSquareMatrix R(nonZeroNodeIndexes.size(), 1.0);
 
+    // The system is a tensor-product Vandermonde matrix, whose row of
+    // orders (k, l, m) holds the abscissae of each node raised to those
+    // orders. In the units of the case its entries span one to the scale of
+    // a direction to the power of the largest order, and a direction small
+    // enough in its own units, as a volume in cubic metres is, leaves it
+    // singular to the elimination. Each abscissa is therefore divided by the
+    // scale of its direction, and each mixed moment by the scales raised to
+    // its orders, which divides both sides of the system by the same factor
+    // row by row and leaves the weights unchanged.
     forAll(nonZeroNodeIndexes, nodei)
     {
-        mixedMoments[nodei] = moments(nonZeroNodeIndexes[nodei]);
+        const labelList& order = nonZeroNodeIndexes[nodei];
+
+        scalar scaleOfOrder = 1.0;
+
+        forAll(order, dimi)
+        {
+            scaleOfOrder *= pow(directionScale[dimi], order[dimi]);
+        }
+
+        mixedMoments[nodei] = moments(order)/scaleOfOrder;
     }
 
     forAll(nonZeroNodeIndexes, mi)
@@ -249,12 +302,13 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
 
             forAll(nonZeroNodeIndexes[nodei], dimi)
             {
-                if (dimi == velocityIndexes_[vi])
+                if (isVelocityDimension(dimi, vi))
                 {
                     R(mi, nodei) *=
                         pow
                         (
-                            velocityAbscissae_(nonZeroNodeIndexes[nodei])[vi],
+                            velocityAbscissae_(nonZeroNodeIndexes[nodei])[vi]
+                           /directionScale[dimi],
                             nonZeroNodeIndexes[mi][dimi]
                         );
                     vi++;
@@ -264,7 +318,8 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
                     R(mi, nodei) *=
                         pow
                         (
-                            abscissae_(nonZeroNodeIndexes[nodei])[si],
+                            abscissae_(nonZeroNodeIndexes[nodei])[si]
+                           /directionScale[dimi],
                             nonZeroNodeIndexes[mi][dimi]
                         );
                     si++;
@@ -273,7 +328,8 @@ bool Foam::multivariateMomentInversions::TensorProduct::invert
         }
     }
 
-    scalarList weights(nNonZeroNodes.size());
+    // One weight per node, not per direction
+    scalarList weights(totNonZeroNodes, Zero);
     solve(weights, R, mixedMoments);
 
     forAll(nonZeroNodeIndexes, nodei)

@@ -1,0 +1,45 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel sizeVelocity;
+
+sizeVelocityCoeffs
+{
+    aggregation off;
+    breakup     off;
+    growth      off;
+    nucleation  off;
+    collision   off;
+
+    collisionKernel
+    {
+        collisionKernel noCollision;
+    }
+
+    odeCoeffs
+    {
+        solveOde   on;
+        ATol       1.0e-8;
+        RTol       1.0e-6;
+        fac        0.9;
+        facMin     0.2;
+        facMax     5.0;
+        minLocalDt 1.0e-8;
+    }
+}
+
+// ************************************************************************* //

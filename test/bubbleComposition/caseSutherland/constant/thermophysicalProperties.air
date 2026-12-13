@@ -1,0 +1,81 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.air;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       sutherland;
+    thermo          janaf;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Carbon dioxide and nitrogen, with the heat capacities of each at 300 K,
+// constant, as JANAF polynomials of their first coefficient alone, a0 =
+// Cp/R, and a5 = -a0 298.15, which gives them no enthalpy of formation and
+// the sensible enthalpy Cp (T - 298.15); and the viscosities of
+// Sutherland's law, which the conductivity follows by Eucken's, so that the
+// transport of every node depends on its temperature as well as on its
+// composition
+species (CO2 N2);
+
+CO2
+{
+    specie
+    {
+        molWeight   44.01;
+    }
+    thermodynamics
+    {
+        Tlow            200;
+        Thigh           3000;
+        Tcommon         1000;
+        highCpCoeffs    (4.4780316366751567 0 0 0 0 -1335.1251324746979 0);
+        lowCpCoeffs     (4.4780316366751567 0 0 0 0 -1335.1251324746979 0);
+    }
+    transport
+    {
+        As          1.50393e-06;
+        Ts          240;
+    }
+}
+
+N2
+{
+    specie
+    {
+        molWeight   28.0134;
+    }
+    thermodynamics
+    {
+        Tlow            200;
+        Thigh           3000;
+        Tcommon         1000;
+        highCpCoeffs    (3.5040039553891758 0 0 0 0 -1044.7187792992827 0);
+        lowCpCoeffs     (3.5040039553891758 0 0 0 0 -1044.7187792992827 0);
+    }
+    transport
+    {
+        As          1.40642e-06;
+        Ts          111;
+    }
+}
+
+
+// ************************************************************************* //

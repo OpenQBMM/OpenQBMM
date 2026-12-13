@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,11 +30,66 @@ Class
     Foam::univariateMomentSet
 
 Description
-    Stores a generic vector of integer moments.
+    Stores a vector of integer moments of a univariate distribution, and
+    provides the realizability check for the moment vector.
+
+    The realizability check is the Wheeler algorithm, which builds the
+    coefficients alpha_k and beta_k of the recurrence relationship of the
+    monic orthogonal polynomials associated to the moment vector, walked
+    together with the chain of the zeta_k values
+
+    \f[
+        \zeta_0 = \alpha_0, \quad
+        \zeta_{2j-1} = \frac{\beta_j}{\zeta_{2j-2}}, \quad
+        \zeta_{2j} = \alpha_j - \zeta_{2j-1}
+    \f]
+
+    which is the quantity whose positivity is equivalent to realizability for
+    measures with support on R+. The walk stops at the first non-positive
+    value, so the check also returns how many moments are realizable.
+
+    The support of the measure selects the test applied at each step:
+
+      - R: only the beta_k are required to be positive
+      - R+: every zeta_k is required to be positive
+      - [0, 1]: the canonical moments derived from the zeta_k are required to
+        belong to [0, 1]
+
+    On [0, 1] the canonical moments p_k also say where the moment set stops
+    being in the interior of the moment space. The first p_N at an end of
+    [0, 1] puts the set on the boundary of the moment space, where the
+    measure is the only one with those moments: the lower principal
+    representation of m_1 ... m_(N-1) where p_N is zero, and the upper one
+    where it is one. A p_N beyond an end, which no measure has, is taken at
+    that end. The order N and the end are kept for the inversion, which has
+    nothing to choose there: a cell that holds a pure stream, a mixture
+    fraction of zero or of one, beside anything else is such a set.
+
+    A canonical moment is taken to be at an end within boundaryTolerance,
+    1e-12 by default: what the round-off of the zeta_k leaves of a p_N that
+    is exactly zero or one. An inversion sets it from the boundaryTolerance
+    entry of its dictionary. A larger value treats as pure a stream that is
+    almost so, and moves to the end of the interval a node that the moments
+    put within about that distance of it.
+
+    Beyond that band a p_N below zero or above one is a moment set that no
+    measure has, as transport or a source term can produce. The measure
+    returned is that of the moments below m_N, with m_N and the moments
+    above it replaced. boundaryBeyond() records that the set was
+    unrealizable, and boundaryExcess() by how much, so that a sweep over a
+    mesh can count the cells. The excess is that of the moment: given the
+    moments below it, m_N/m_0 lies in an interval of width
+    p_1 q_1 ... p_(N-1) q_(N-1), q_k = 1 - p_k, in which p_N is its
+    position, so a p_N beyond an end by e is a moment beyond its interval by
+    e times that width. The set is beyond the moment space where this
+    exceeds boundaryTolerance. The canonical moment alone does not measure
+    it: in a cell of one stream with a trace of the other, the canonical
+    moments are ratios of numbers of the size of the trace and lie anywhere.
 
 SourceFiles
     univariateMomentSet.C
-    univariateMomentSet.H
+    univariateMomentSetRealizability.C
+    univariateMomentSetI.H
 
 \*---------------------------------------------------------------------------*/
 
@@ -56,6 +111,52 @@ namespace Foam
 
 class univariateMomentSet : public momentSet
 {
+public:
+
+    // Public data types
+
+        //- Outcome of the realizability check.
+        //  Grouping the outcome makes every exit of the check assign the
+        //  complete state, instead of leaving part of it stale.
+        struct realizabilityStatus
+        {
+            //- Number of realizable moments
+            label nRealizableMoments = 0;
+
+            //- Bool to indicate if the full moment set is realizable
+            bool fullyRealizable = true;
+
+            //- Bool to indicate if a subset of the full moment set is
+            //  realizable
+            bool subsetRealizable = true;
+
+            //- Bool to indicate if the moment set is on the boundary of the
+            //  moment space
+            bool onMomentSpaceBoundary = false;
+
+            //- On [0, 1], the order of the first canonical moment at an end
+            //  of the interval, zero where none is
+            label boundaryOrder = 0;
+
+            //- On [0, 1], whether that canonical moment is at one
+            bool boundaryAtOne = false;
+
+            //- On [0, 1], whether the moment of that order lies beyond
+            //  the interval the moments below it allow by more than the
+            //  tolerance, so that no measure has it
+            bool boundaryBeyond = false;
+
+            //- On [0, 1], how far beyond that interval m_N/m_0 lies, null
+            //  where it is inside
+            scalar boundaryExcess = 0;
+
+            //- Bool to indicate the realizability check was performed
+            bool checked = false;
+        };
+
+
+private:
+
     // Private data
 
         //- Number of additional quadrature points for the recurrence relation
@@ -74,27 +175,19 @@ class univariateMomentSet : public momentSet
         scalarList canonicalMoments_;
 
         //- Matrix used to build the recurrence relation
-        mutable scalarRectangularMatrix zRecurrence_;
+        scalarRectangularMatrix zRecurrence_;
 
-        //- Position of first negative zeta
-        label negativeZeta_;
+        //- Outcome of the realizability check
+        realizabilityStatus status_;
 
-        //- Bool to indicate if moment set is degenerate, with only the
-        //  zero-order moment realizable
-        bool degenerate_;
+        //- On [0, 1], how close to an end of the interval a canonical
+        //  moment is taken to be at it
+        scalar boundaryTolerance_;
 
-        //- Bool to indicate if the full moment set is realizable
-        bool fullyRealizable_;
-
-        //- Bool to indicate if a subset of the full moment set is realizable
-        bool subsetRealizable_;
-
-        //- Bool to indicate if the moment set is on the boundary of the
-        //  moment space
-        bool onMomentSpaceBoundary_;
-
-        //- Number of realizable moments
-        label nRealizableMoments_;
+        //- On R+, the smallest zeta_k accepted over zeta_1, the mean: a
+        //  set whose zeta_k falls below it is on the boundary of the
+        //  moment space, the measure of fewer nodes
+        scalar zetaTolerance_;
 
 
      // Private member functions
@@ -105,30 +198,54 @@ class univariateMomentSet : public momentSet
             bool fatalErrorOnFailedRealizabilityTest = true
         );
 
-        //- Checks canonical moments for measures with support over [0,1]
-        void checkCanonicalMoments
-        (
-            const scalarList& zeta,
-            const label nZeta
-        );
+        //- Settle without the recurrence relationship a null or negative
+        //  zero-order moment and a set of two moments; true if the
+        //  realizability of the set was settled
+        bool checkTrivialCases(bool fatalErrorOnFailedRealizabilityTest);
 
-        //- Returns the number of elements of the alpha vector of the recurrence
-        //  relation. This is equivalent to the maximum number of quadrature
-        //  nodes obtained assuming all moments are inverible and adding the
-        //  number of additional quadrature nodes.
-        label nAlphaRecurrence(const label& nAdditionalQuadratureNodes);
+        //- Set the first row of the Wheeler table from the normalized
+        //  moments, and the first coefficients of the recurrence
+        //  relationship
+        void initialiseRecurrence();
+
+        //- Check zeta_0, which carries its own handling of the degenerate
+        //  moment vector. Returns true if the realizability of the moment
+        //  set was settled.
+        bool checkFirstZeta(bool fatalErrorOnFailedRealizabilityTest);
+
+        //- Walk the recurrence relationship and the zeta_k with the Wheeler
+        //  algorithm to the first value that violates realizability; returns
+        //  its position, or the number of zeta_k if the walk completed
+        label buildRecurrence();
+
+        //- Set the realizability status from the position at which the walk
+        //  of the recurrence relationship stopped
+        void classify(const label zetai, const bool complete);
+
+        //- Compute the canonical moments for measures with support over
+        //  [0, 1] from the first nZeta values of the zeta chain
+        void checkCanonicalMoments(const scalarList& zeta, const label nZeta);
+
+        //- Number of zeta_k determined by the moment vector
+        inline label nZeta() const;
+
+        //- Reset the realizability status and the quantities derived from
+        //  the moments
+        void resetStatus();
+
+        //- The number of elements of the alpha vector of the recurrence
+        //  relation: the nodes of the moments, all assumed invertible, plus
+        //  the additional quadrature nodes
+        label nAlphaRecurrence(const label nAdditionalQuadratureNodes) const;
 
         //- Returns the number of elements of the beta vector of the recurrence
         //  relation.
-        label nBetaRecurrence(const label& nAdditionalQuadratureNodes);
+        label nBetaRecurrence(const label nAdditionalQuadratureNodes) const;
 
-
-protected:
-
-        // Protected data
-
-            //- Bool to indicate moment realizability was checked
-            bool realizabilityChecked_;
+        //- Returns the number of elements of the zeta and canonical moment
+        //  vectors. Room is reserved for the additional quadrature nodes,
+        //  which extend the zeta chain beyond what the moments determine.
+        label nZetaRecurrence(const label nAdditionalQuadratureNodes) const;
 
 
 public:
@@ -156,9 +273,6 @@ public:
             const label nAdditionalQuadraturePoints = 0
         );
 
-    //- Destructor
-    virtual ~univariateMomentSet();
-
 
     // Member Functions
 
@@ -180,8 +294,8 @@ public:
         //- Returns the canonical moments if support is [0, 1]
         inline const scalarList& canonicalMoments() const;
 
-        //- Returns degenerate status of the moment set
-        inline bool isDegenerate();
+        //- Returns true if only the zero-order moment is non-null
+        inline bool isDegenerate() const;
 
         //- Return true if the entire moment set is realizable
         inline bool isFullyRealizable
@@ -207,18 +321,71 @@ public:
             bool fatalErrorOnFailedRealizabilityTest = true
         );
 
-        inline labelListList makeUnivariateMomentOrders
+        //- On [0, 1], the order of the first canonical moment at an end of
+        //  the interval, within boundaryTolerance, or beyond it: zero for
+        //  a moment set in the interior of the moment space
+        inline label boundaryOrder
         (
-            const label nMoments
+            bool fatalErrorOnFailedRealizabilityTest = true
         );
+
+        //- On [0, 1], whether that canonical moment is at one, so that the
+        //  measure is an upper principal representation
+        inline bool boundaryAtOne
+        (
+            bool fatalErrorOnFailedRealizabilityTest = true
+        );
+
+        //- On [0, 1], whether the moment of that order lies beyond the
+        //  interval the moments below it allow by more than
+        //  boundaryTolerance, so that no measure has it
+        inline bool boundaryBeyond
+        (
+            bool fatalErrorOnFailedRealizabilityTest = true
+        );
+
+        //- On [0, 1], how far beyond that interval m_N/m_0 lies, which
+        //  says whether the moment set misses the moment space by the
+        //  round-off of the moments or by more
+        inline scalar boundaryExcess
+        (
+            bool fatalErrorOnFailedRealizabilityTest = true
+        );
+
+        //- How close to an end of [0, 1] a canonical moment is taken to be
+        //  at it: the tolerance of the set, 1e-12 unless the inversion gives
+        //  another, and no less than smallZeta
+        inline scalar boundaryTolerance() const
+        {
+            return max(smallZeta_, boundaryTolerance_);
+        }
+
+        //- Set that tolerance. The realizability check is made again if
+        //  the tolerance changed, since where the set meets the boundary of
+        //  the moment space depends on it.
+        void boundaryTolerance(const scalar tolerance);
+
+        //- On R+, the smallest zeta_k accepted over the mean
+        inline scalar zetaTolerance() const
+        {
+            return zetaTolerance_;
+        }
+
+        //- Set it. The realizability check is made again if it changed.
+        void zetaTolerance(const scalar tolerance);
+
+        //- Build the list of moment orders of a univariate moment set
+        static labelListList makeUnivariateMomentOrders(const label nMoments);
+
+        //- Const access to the moment of order momentOrder, without
+        //  invalidating the realizability check
+        inline const scalar& moment(const label momentOrder) const;
 
         //- Return the number of realizable moments
         inline label nRealizableMoments
         (
             bool fatalErrorOnFailedRealizabilityTest = true
         );
-
-        inline label negativeZeta();
 
         //- Update moments from the corresponding quadrature
         virtual void update
@@ -233,6 +400,16 @@ public:
             const scalarList& weights,
             const scalarList& abscissae
         );
+
+        //- Set the alpha and beta coefficients of the recurrence relation
+        //  in the lists of the caller from the first nZeta values of the
+        //  zeta chain, on R+ and [0, 1]; those of the set are left untouched
+        void zetasToRecurrence
+        (
+            const label nZeta,
+            scalarList& alpha,
+            scalarList& beta
+        ) const;
 
         //- Const access to element
         inline const scalar& operator[](const label index) const;

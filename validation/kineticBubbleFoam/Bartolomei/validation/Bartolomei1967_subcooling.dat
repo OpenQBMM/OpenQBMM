@@ -1,0 +1,13 @@
+# The temperature of the bulk of the water below saturation along the heated
+# pipe of Bartolomej and Chanturiya (1967), see Bartolomei1967_void.dat,
+# digitised on 2026-10-07 from figure 1b of Fu and Anglart (2017).
+# z [m]   T_L - T_sat [K]
+0.00 -58.2
+0.25 -49.3
+0.48 -42.2
+0.76 -32.1
+1.00 -23.7
+1.19 -17.6
+1.45 -8.5
+1.61 -2.9
+1.77 -1.8

@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,40 +30,40 @@ License
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
+Foam::label Foam::univariateMomentSet::nZeta() const
+{
+    return nMoments() - 1;
+}
+
+
 const Foam::scalarList&
 Foam::univariateMomentSet::alphaRecurrence() const
 {
     return alpha_;
 }
 
+
 Foam::scalarList& Foam::univariateMomentSet::alphaRecurrence()
 {
     return alpha_;
 }
+
 
 const Foam::scalarList& Foam::univariateMomentSet::betaRecurrence() const
 {
     return beta_;
 }
 
+
 Foam::scalarList& Foam::univariateMomentSet::betaRecurrence()
 {
     return beta_;
 }
 
-Foam::label Foam::univariateMomentSet::negativeZeta()
-{
-    if (!realizabilityChecked_)
-    {
-        checkRealizability(false);
-    }
-
-    return negativeZeta_;
-}
 
 Foam::scalarList& Foam::univariateMomentSet::zetas()
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(false);
     }
@@ -71,22 +71,25 @@ Foam::scalarList& Foam::univariateMomentSet::zetas()
     return zeta_;
 }
 
+
 const Foam::scalarList& Foam::univariateMomentSet::zetas() const
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         FatalErrorInFunction
             << "Zetas are not computed!"
-            << abort(FatalError);
+            << exit(FatalError);
     }
 
     return zeta_;
 }
+
 
 const Foam::supportType& Foam::univariateMomentSet::support() const
 {
     return supports_[0];
 }
+
 
 Foam::scalarList& Foam::univariateMomentSet::canonicalMoments()
 {
@@ -99,16 +102,17 @@ Foam::scalarList& Foam::univariateMomentSet::canonicalMoments()
             << "    The moment set has support "
             << supportTypeToWord(support)
             << "."
-            << abort(FatalError);
+            << exit(FatalError);
     }
 
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(false);
     }
 
     return canonicalMoments_;
 }
+
 
 const Foam::scalarList& Foam::univariateMomentSet::canonicalMoments() const
 {
@@ -117,119 +121,192 @@ const Foam::scalarList& Foam::univariateMomentSet::canonicalMoments() const
     if (support != supportType::ZeroOne)
     {
         FatalErrorInFunction
-            << "Canonical moments are computed only for support [0, 1]."
-            << endl
+            << "Canonical moments are computed only for support [0, 1]." << nl
             << "    The moment set has support " << supportTypeToWord(support)
             << "."
-            << abort(FatalError);
+            << exit(FatalError);
     }
 
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         FatalErrorInFunction
             << "Canonical moments are not computed!"
-            << abort(FatalError);
+            << exit(FatalError);
     }
 
     return canonicalMoments_;
 }
 
-bool Foam::univariateMomentSet::isDegenerate()
-{
-    // Checking if moments of order higher than zero are null
-    // The case when m0 = 0 is already managed
-    for (Foam::label momentI = 1; momentI < (*this).size(); momentI++)
-    {
-        if (mag((*this)[momentI]) > SMALL)
-        {
-            degenerate_ = false;
 
-            return degenerate_;
+bool Foam::univariateMomentSet::isDegenerate() const
+{
+    // A set is degenerate when its measure sits at the origin within the
+    // tolerance of the zetas: every moment beyond the zeroth is within
+    // smallZeta of zero relative to the zeroth. For the first moment this
+    // is zeta_0 <= smallZeta. The test is on m_k/m_0 and not on the ratio
+    // of two successive moments, of order one at the origin, which cannot
+    // tell the round-off of a set at the origin from a measure. A
+    // population of bubbles whose mean mass is below smallZeta counts as
+    // none, and the mass it held is dropped; a case whose bubbles dissolve
+    // below that mass sets smallZeta below it. The elements are read
+    // through the const access operator of the base class, so that the
+    // realizability check is not invalidated.
+    const scalar m0 = mag(scalarList::operator[](0));
+
+    for (label momenti = 1; momenti < size(); momenti++)
+    {
+        if (mag(scalarList::operator[](momenti)) > smallZeta_*m0)
+        {
+            return false;
         }
     }
 
-    degenerate_ = true;
-
-    return degenerate_;
+    return true;
 }
+
 
 bool Foam::univariateMomentSet::isFullyRealizable
 (
     bool fatalErrorOnFailedRealizabilityTest
 )
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(fatalErrorOnFailedRealizabilityTest);
     }
 
-    return fullyRealizable_;
+    return status_.fullyRealizable;
 }
+
 
 bool Foam::univariateMomentSet::isRealizable
 (
     bool fatalErrorOnFailedRealizabilityTest
 )
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(fatalErrorOnFailedRealizabilityTest);
     }
 
-    bool realizable = fullyRealizable_ || subsetRealizable_;
-
-    return realizable;
+    return status_.fullyRealizable || status_.subsetRealizable;
 }
+
 
 bool Foam::univariateMomentSet::isSubsetRealizable
 (
     bool fatalErrorOnFailedRealizabilityTest
 )
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(fatalErrorOnFailedRealizabilityTest);
     }
 
-    return subsetRealizable_;
+    return status_.subsetRealizable;
 }
+
 
 bool Foam::univariateMomentSet::isOnMomentSpaceBoundary
 (
     bool fatalErrorOnFailedRealizabilityTest
 )
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(fatalErrorOnFailedRealizabilityTest);
     }
 
-    return onMomentSpaceBoundary_;
+    return status_.onMomentSpaceBoundary;
 }
+
+
+Foam::label Foam::univariateMomentSet::boundaryOrder
+(
+    bool fatalErrorOnFailedRealizabilityTest
+)
+{
+    if (!status_.checked)
+    {
+        checkRealizability(fatalErrorOnFailedRealizabilityTest);
+    }
+
+    return status_.boundaryOrder;
+}
+
+
+bool Foam::univariateMomentSet::boundaryAtOne
+(
+    bool fatalErrorOnFailedRealizabilityTest
+)
+{
+    if (!status_.checked)
+    {
+        checkRealizability(fatalErrorOnFailedRealizabilityTest);
+    }
+
+    return status_.boundaryAtOne;
+}
+
+
+bool Foam::univariateMomentSet::boundaryBeyond
+(
+    bool fatalErrorOnFailedRealizabilityTest
+)
+{
+    if (!status_.checked)
+    {
+        checkRealizability(fatalErrorOnFailedRealizabilityTest);
+    }
+
+    return status_.boundaryBeyond;
+}
+
+
+Foam::scalar Foam::univariateMomentSet::boundaryExcess
+(
+    bool fatalErrorOnFailedRealizabilityTest
+)
+{
+    if (!status_.checked)
+    {
+        checkRealizability(fatalErrorOnFailedRealizabilityTest);
+    }
+
+    return status_.boundaryExcess;
+}
+
 
 Foam::label Foam::univariateMomentSet::nRealizableMoments
 (
     bool fatalErrorOnFailedRealizabilityTest
 )
 {
-    if (!realizabilityChecked_)
+    if (!status_.checked)
     {
         checkRealizability(fatalErrorOnFailedRealizabilityTest);
     }
 
-    return nRealizableMoments_;
+    return status_.nRealizableMoments;
 }
+
+
+const Foam::scalar&
+Foam::univariateMomentSet::moment(const label momentOrder) const
+{
+    return scalarList::operator[](momentOrder);
+}
+
 
 Foam::scalar& Foam::univariateMomentSet::operator[](const label index)
 {
-    degenerate_ = false;
-    fullyRealizable_ = true;
-    subsetRealizable_ = true;
-    onMomentSpaceBoundary_ = false;
-    realizabilityChecked_ = false;
+    // Any write to a moment invalidates the quantities derived from the
+    // moment vector, and the realizability status
+    status_ = realizabilityStatus();
 
     return scalarList::operator[](index);
 }
+
 
 const Foam::scalar&
 Foam::univariateMomentSet::operator[](const label index) const
@@ -237,15 +314,18 @@ Foam::univariateMomentSet::operator[](const label index) const
     return scalarList::operator[](index);
 }
 
+
 const Foam::scalar&
 Foam::univariateMomentSet::operator()(const label momentOrder) const
+{
+    return scalarList::operator[](momentOrder);
+}
+
+
+Foam::scalar& Foam::univariateMomentSet::operator()(const label momentOrder)
 {
     return operator[](momentOrder);
 }
 
-Foam::scalar& Foam::univariateMomentSet::operator()(label momentOrder)
-{
-    return operator[](momentOrder);
-}
 
 // ************************************************************************* //

@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,8 +30,18 @@ Class
     Foam::gaussRadauMomentInversion
 
 Description
-    Performs Gauss-Lobatto quadrature on a moment set with an even number of
-    moments.
+    Performs Gauss-Radau quadrature on a moment set, which fixes a node at the
+    lower end of the support.
+
+    That abscissa is read from the dictionary of the quadrature:
+
+    \verbatim
+        univariateMomentInversion   GaussRadau;
+        minKnownAbscissa            0;
+    \endverbatim
+
+    and defaults to zero, the lower end of both R+ and [0, 1]. It is written
+    in the units of the abscissa.
 
 SourceFiles
     gaussRadauMomentInversion.C
@@ -60,7 +70,10 @@ class gaussRadauMomentInversion
 {
     // Private data
 
-        // Bool to check if Gauss quadrature must be performed
+        //- Abscissa the quadrature fixes a node at
+        scalar minKnownAbscissa_;
+
+        //- Bool to check if Gauss quadrature must be performed
         bool forceGauss_;
 
 
@@ -80,9 +93,6 @@ public:
         );
 
 
-    //- Destructor
-    virtual ~gaussRadauMomentInversion();
-
 
     // Public member functions
 
@@ -91,9 +101,7 @@ public:
         (
             univariateMomentSet& moments,
             scalarList& alpha,
-            scalarList& beta,
-            const scalar minKnownAbscissa = 0,
-            const scalar maxKnownAbscissa = 0
+            scalarList& beta
         );
 
         //- Calculates the number of quadrature nodes
@@ -101,6 +109,11 @@ public:
         (
             univariateMomentSet& moments
         );
+
+        //- Return the number of additional quadrature nodes. Gauss-Radau
+        //  fixes one abscissa, which costs one node over the Gauss
+        //  quadrature built from the same moments
+        virtual label nAdditionalQuadraturePoints(const label nMoments) const;
 };
 
 

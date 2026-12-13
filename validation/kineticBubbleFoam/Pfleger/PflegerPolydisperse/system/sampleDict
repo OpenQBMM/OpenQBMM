@@ -1,0 +1,66 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      sampleDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The time-averaged fields across the width of the column at the three
+// heights Pfleger et al. (1999) measured the vertical velocity of the
+// liquid, in the middle of the depth of the column.
+
+type            sets;
+libs            (sampling);
+
+setFormat       raw;
+
+interpolationScheme cellPoint;
+
+fields
+(
+    alpha.airMean
+    U.waterMean
+);
+
+sets
+(
+    h0.13
+    {
+        type        uniform;
+        axis        x;
+        start       (0   0.13 0.025);
+        end         (0.2 0.13 0.025);
+        nPoints     81;
+    }
+
+    h0.25
+    {
+        type        uniform;
+        axis        x;
+        start       (0   0.25 0.025);
+        end         (0.2 0.25 0.025);
+        nPoints     81;
+    }
+
+    h0.37
+    {
+        type        uniform;
+        axis        x;
+        start       (0   0.37 0.025);
+        end         (0.2 0.37 0.025);
+        nPoints     81;
+    }
+);
+
+
+// ************************************************************************* //

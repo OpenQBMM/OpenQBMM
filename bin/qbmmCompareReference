@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     qbmmCompareReference
+#
+#     qbmmCompareReference <caseDirectory>
+#
+# Description
+#     Compare the curves a case computes with the reference data they are
+#     validated against, and report the difference.
+#
+#     The comparisons are declared in <case>/validation/validationDict, with
+#     the figures (format in bin/python/qbmm/validation.py): a computed curve
+#     names the reference curves of its figure and the tolerance of each.
+#
+#     The computed curve is interpolated linearly at the abscissae of the
+#     reference points it covers. The difference at each point is divided by
+#     the scale of the reference, the larger of its span and its largest
+#     magnitude, so that a tolerance means the same for any quantity; the
+#     span alone would inflate the difference of a quantity that stays near
+#     one value. The tolerance applies to the root mean square of these
+#     relative differences. The largest of them is reported but not judged:
+#     a small shift of a steep curve along the abscissa gives a large
+#     difference at a point while the curves still lie on each other.
+#
+#     The tolerance is the agreement with the reference the case is
+#     accepted to have, with room for the discretisation and the model to
+#     differ from the data. A tolerance written as report measures the
+#     curves and prints the result without judging it, for a case whose
+#     disagreement is known and not explained.
+#
+#     The exit status is 0 when every comparison is measured and every
+#     judged one is within its tolerance, 1 otherwise, and 2 on an error of
+#     the arguments or of validationDict.
+#
+#------------------------------------------------------------------------------
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                'python'))
+
+from qbmm import validation                                   # noqa: E402
+
+
+def compare(comparison, base):
+    """Print the difference of a computed curve from its reference; return
+    whether it is within the tolerance, or not judged"""
+    name = comparison.name
+    tolerance = comparison.tolerance
+
+    try:
+        reference = comparison.reference.points(base)
+        computed = comparison.computed.points(base)
+    except FileNotFoundError as e:
+        print("  %-24s no such file: %s" % (name, e))
+        return False
+
+    if not reference:
+        print("  %-24s the reference holds no points" % name)
+        return False
+
+    if not computed:
+        print("  %-24s the case holds no points to compare" % name)
+        return False
+
+    measured = validation.measure(reference, computed)
+
+    if measured is None:
+        print("  %-24s no overlap between the case and the reference" % name)
+        return False
+
+    rms, worst, n = measured
+
+    if tolerance is None:
+        verdict = ', not judged'
+    elif rms <= tolerance:
+        verdict = ''
+    else:
+        verdict = ', outside the tolerance of %g' % tolerance
+
+    print(
+        "  %-24s rms %8.3g, largest %8.3g of the scale of the reference, "
+        "over %d of its %d points%s"
+        % (name, rms, worst, n, len(reference), verdict)
+    )
+
+    return tolerance is None or rms <= tolerance
+
+
+def main(argv):
+    if len(argv) != 2:
+        sys.stderr.write("usage: qbmmCompareReference <caseDirectory>\n")
+        return 2
+
+    case = argv[1]
+
+    if not validation.exists(case):
+        sys.stderr.write(
+            "qbmmCompareReference: %s has no validation/%s\n"
+            % (case, validation.dictName)
+        )
+        return 2
+
+    try:
+        spec = validation.ValidationDict(case)
+    except validation.ValidationError as e:
+        sys.stderr.write("qbmmCompareReference: %s\n" % e)
+        return 2
+
+    if not spec.comparisons:
+        print("qbmmCompareReference: %s declares no comparisons" % case)
+        return 0
+
+    print("qbmmCompareReference: %s" % case)
+
+    failed = 0
+    reported = 0
+
+    for comparison in spec.comparisons:
+        if comparison.tolerance is None:
+            reported += 1
+
+        if not compare(comparison, spec.base):
+            failed += 1
+
+    made = len(spec.comparisons)
+
+    if failed:
+        print(
+            "qbmmCompareReference: %d of %d comparisons of %s are outside "
+            "their tolerance" % (failed, made, case)
+        )
+        return 1
+
+    if reported:
+        print("qbmmCompareReference: %d of the %d comparisons of %s are "
+              "within their tolerance, %d %s only reported"
+              % (made - reported, made, case, reported,
+                 'is' if reported == 1 else 'are'))
+    else:
+        print("qbmmCompareReference: %d comparisons of %s are within their "
+              "tolerance" % (made, case))
+
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
+
+#------------------------------------------------------------------------------

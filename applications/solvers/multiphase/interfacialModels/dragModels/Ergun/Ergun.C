@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(Ergun, 0);
     addToRunTimeSelectionTable(dragModel, Ergun, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::Ergun::Ergun
+Foam::denseAG::dragModels::Ergun::Ergun
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -56,13 +62,13 @@ Foam::dragModels::Ergun::Ergun
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::Ergun::~Ergun()
+Foam::denseAG::dragModels::Ergun::~Ergun()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::Ergun::CdRe
+Foam::tmp<Foam::volScalarField> Foam::denseAG::dragModels::Ergun::CdRe
 (
     const label nodei,
     const label nodej
@@ -87,7 +93,7 @@ Foam::tmp<Foam::volScalarField> Foam::dragModels::Ergun::CdRe
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::Ergun::CdRe() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::dragModels::Ergun::CdRe() const
 {
     return
         (4.0/3.0)

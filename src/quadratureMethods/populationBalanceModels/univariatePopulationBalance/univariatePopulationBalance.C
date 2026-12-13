@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -197,7 +197,18 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 
     if (nucleation_)
     {
-        source += nucleationModel_->nucleationSource(momentOrder[0], celli);
+        // J times the share of a nucleus in the moment, c x_0^(k + q)
+        // (quadratureNode)
+        const volScalarNode& node0 = quadrature.nodes()[0];
+
+        source +=
+            node0.shareCoefficient(celli)
+           *nucleationModel_->nucleationSource
+            (
+                momentOrder[0] + node0.shareOrder(),
+                celli,
+                environment
+            );
     }
 
     return source;
@@ -253,6 +264,17 @@ void
 Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 ::solve()
 {
+    // The kernels read the flow as it is at the start of the step
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+
     univariatePDFTransportModel::solve();
 }
 

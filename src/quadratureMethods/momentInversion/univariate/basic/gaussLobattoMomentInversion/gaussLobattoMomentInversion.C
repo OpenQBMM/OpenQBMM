@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -54,14 +54,32 @@ Foam::gaussLobattoMomentInversion::gaussLobattoMomentInversion
 )
 :
     univariateMomentInversion(dict, nMaxNodes),
+    minKnownAbscissa_(dict.getOrDefault<scalar>("minKnownAbscissa", 0)),
+    maxKnownAbscissa_(dict.getOrDefault<scalar>("maxKnownAbscissa", 1)),
     forceRadau_(false)
-{}
+{
+    Info<< typeName << ": minKnownAbscissa " << minKnownAbscissa_
+        << ", maxKnownAbscissa " << maxKnownAbscissa_ << endl;
 
-
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
-
-Foam::gaussLobattoMomentInversion::~gaussLobattoMomentInversion()
-{}
+    // The system that fixes a node at each end is singular when the two
+    // abscissae coincide: the orthogonal polynomials take the same values at
+    // both, so its determinant is zero and the last coefficients of the
+    // recurrence come out as 0/0, which Golub-Welsch would report only as a
+    // coefficient that is not finite. The dictionary is refused here, where
+    // it is read, rather than at the first moment set it is given.
+    if (maxKnownAbscissa_ <= minKnownAbscissa_)
+    {
+        FatalIOErrorInFunction(dict)
+            << "Gauss-Lobatto places a node at each of two abscissae, "
+            << "which have to be distinct." << nl
+            << "    minKnownAbscissa: " << minKnownAbscissa_ << nl
+            << "    maxKnownAbscissa: " << maxKnownAbscissa_ << nl
+            << "    Give maxKnownAbscissa above minKnownAbscissa, or "
+            << "select a quadrature that does not fix both ends of the "
+            << "support." << nl
+            << exit(FatalIOError);
+    }
+}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
@@ -70,61 +88,41 @@ void Foam::gaussLobattoMomentInversion::correctRecurrence
 (
     univariateMomentSet& moments,
     scalarList& alpha,
-    scalarList& beta,
-    const scalar minKnownAbscissa,
-    const scalar maxKnownAbscissa
+    scalarList& beta
 )
 {
     if (forceRadau_)
     {
-        scalar p = minKnownAbscissa - alpha[0];
+        // Only the lower abscissa is fixed, as in Gauss-Radau
         scalar pMinus1 = 1.0;
-        scalar p1 = p;
 
-        for (label i = 1; i < nNodes_ - 1; i++)
-        {
-            p = (minKnownAbscissa - alpha[i])*p1 - beta[i]*pMinus1;
-
-            pMinus1 = p1;
-            p1 = p;
-        }
+        const scalar p =
+            orthogonalPolynomial(alpha, beta, minKnownAbscissa_, pMinus1);
 
         alpha[nNodes_ - 1] =
-                minKnownAbscissa - beta[nNodes_ - 1]*pMinus1/p;
+                minKnownAbscissa_ - beta[nNodes_ - 1]*pMinus1/p;
     }
     else
     {
-        scalar pLeft = minKnownAbscissa - alpha[0];
-        scalar pRight = maxKnownAbscissa - alpha[0];
-
+        // Both abscissae are fixed, which requires correcting the last alpha
+        // and beta coefficients by solving a 2x2 system
         scalar pMinus1Left = 1.0;
         scalar pMinus1Right = 1.0;
 
-        scalar p1Left = pLeft;
-        scalar p1Right = pRight;
+        const scalar pLeft =
+            orthogonalPolynomial(alpha, beta, minKnownAbscissa_, pMinus1Left);
 
-        for (label i = 1; i < nNodes_ - 1; i++)
-        {
-            pLeft = (minKnownAbscissa - alpha[i])*p1Left
-                    - beta[i]*pMinus1Left;
+        const scalar pRight =
+            orthogonalPolynomial(alpha, beta, maxKnownAbscissa_, pMinus1Right);
 
-            pRight = (maxKnownAbscissa - alpha[i])*p1Right
-                    - beta[i]*pMinus1Right;
-
-            pMinus1Left = p1Left;
-            pMinus1Right = p1Right;
-            p1Left = pLeft;
-            p1Right = pRight;
-        }
-
-        scalar d = pLeft*pMinus1Right - pRight*pMinus1Left;
+        const scalar d = pLeft*pMinus1Right - pRight*pMinus1Left;
 
         alpha[nNodes_ - 1] =
-                (minKnownAbscissa*pLeft*pMinus1Right
-                - maxKnownAbscissa*pRight*pMinus1Left)/d;
+                (minKnownAbscissa_*pLeft*pMinus1Right
+                - maxKnownAbscissa_*pRight*pMinus1Left)/d;
 
         beta[nNodes_ - 1] =
-                (maxKnownAbscissa - minKnownAbscissa)*pLeft*pRight/d;
+                (maxKnownAbscissa_ - minKnownAbscissa_)*pLeft*pRight/d;
     }
 }
 
@@ -160,6 +158,15 @@ void Foam::gaussLobattoMomentInversion::calcNQuadratureNodes
 
     abscissae_.setSize(nNodes_);
     weights_.setSize(nNodes_);
+}
+
+
+Foam::label Foam::gaussLobattoMomentInversion::nAdditionalQuadraturePoints
+(
+    const label nMoments
+) const
+{
+    return 2;
 }
 
 // ************************************************************************* //

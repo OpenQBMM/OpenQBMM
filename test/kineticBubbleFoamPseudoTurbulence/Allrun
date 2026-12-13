@@ -1,0 +1,49 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# The pseudo-turbulent stress of the liquid stays in the liquid under a
+# headspace.
+#
+# The column of the test of the column at rest, 60 cm tall, water to 45 cm
+# under air, holds a hundredth of gas in its water, rising from the start,
+# and the pseudo-turbulence of Subramaniam's group in the water around the
+# bubbles. The column starts in hydrostatic equilibrium with the densities
+# the solver computes (hydrostaticPressure.py of the column at rest) and is
+# run for 0.3 s. The stress the bubbles give the water, its density times
+# about 2e-3 m^2/s^2 under the surface and nil above it, is taken on the
+# harmonic face value of the mass of the liquid, as the other stresses of
+# the liquid: the residue of liquid in the headspace takes none of it and
+# falls as its drops of 50 um do, at 0.07 m/s, so under 0.1 m/s
+# (checkHeadspace.py). On the linear face value the face of the surface
+# would give that residue half the stress of the water below, which lifts
+# it at 0.6 m/s.
+#
+# The run is made in a directory of its own, removed at the end.
+#------------------------------------------------------------------------------
+
+here=$PWD
+run=$(mktemp -d "${TMPDIR:-/tmp}/kineticBubbleFoamPseudoTurbulence.XXXXXX") \
+    || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+cp -r case "$run/column"
+
+(
+    cd "$run/column" \
+ && cp 0/alpha.air.orig 0/alpha.air \
+ && blockMesh \
+ && setFields \
+ && generateMoments \
+ && "${QBMM_PYTHON:-python3}" \
+        "$here/../kineticBubbleFoamAtRest/hydrostaticPressure.py" . \
+ && kineticBubbleFoam
+) > "$run/log.column" 2>&1 || {
+    echo "The column failed; the end of its log:"
+    tail -20 "$run/log.column"
+    exit 1
+}
+
+"${QBMM_PYTHON:-python3}" checkHeadspace.py "$run/column/0.3"
+
+#------------------------------------------------------------------------------

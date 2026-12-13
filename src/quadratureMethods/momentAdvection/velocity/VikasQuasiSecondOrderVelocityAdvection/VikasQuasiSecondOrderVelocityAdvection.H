@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2025 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,11 +24,15 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::VikasQuasiSecondOrder
+    Foam::velocityAdvection::VikasQuasiSecondOrder
 
 Description
-    Quasi second order velocity moment advection with kinetic scheme.
-    Weights use a Minmod limiter and velocities use upwinding
+    Quasi-second-order velocity moment advection with a kinetic scheme: the
+    weights are reconstructed with a Minmod limiter, the velocities upwind.
+    In a cell next to the boundary the slope of a weight is taken against
+    the node of the patch where the nodes of the patch enter through the
+    faces (patchNodesEnter()), and is nil towards any other patch and a
+    wedge, whose faces return the nodes of the cell or carry nothing.
 
 SourceFiles
     VikasQuasiSecondOrderVelocityAdvection.C
@@ -59,16 +63,18 @@ class VikasQuasiSecondOrder
 {
     // Private data
 
-        //- Flux moment inversion method
-//         autoPtr<hyperbolicFieldMomentInversion> momentFieldInverter_;
+        //- Weight below which a node is left out of the Courant limit
+        scalar minWeight_;
 
+        //- How many times a node left out would have lowered the limit;
+        //  counted by a const member, hence mutable
+        mutable label nDroppedNodes_;
 
-protected:
+        //- The lowest limit a node left out would have set
+        mutable scalar lowestDroppedLimit_;
 
-    // Protected member functions
-
-        // Interpolate weights and abscissae
-        void interpolateNodes();
+        //- Whether the nodes left out were reported
+        mutable bool warnedDroppedNodes_;
 
 
 public:
@@ -94,8 +100,13 @@ public:
 
     // Public member functions
 
-        //- Return the maximum Courant number ensuring moment realizability
+        //- Return the maximum Courant number ensuring moment
+        //  realizability: realizableDeltaTFactor() up to one
         virtual scalar realizableCo() const;
+
+        //- The factor on the present step at which the weight of a node
+        //  the fastest cell loses over the step reaches its own
+        virtual scalar realizableDeltaTFactor() const;
 };
 
 

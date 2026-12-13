@@ -1,0 +1,103 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A wedge of 5 degrees of the annulus between a rotating inner cylinder of
+// 25 mm radius and a fixed outer one of 50 mm, 250 mm tall, about the y
+// axis, against gravity. The cylinders are split in height at 30 and 150 mm
+// so that the band between, on either cylinder, is a patch of
+// its own: below it the cylinders near the bottom, above it the rest, up
+// through the surface of the water at 200 mm and the air above it to the
+// open top.
+//
+// Cells of 1.25 mm, twenty across the gap: at 300 rpm the first cell centre
+// sits at y+ ~ 23 on the inner cylinder and ~ 12 on the outer one, the range
+// of the wall functions.
+
+convertToMeters 1;
+
+// Radii projected on the wedge: r cos(2.5 deg) and r sin(2.5 deg)
+xi  0.0249762;
+zi  0.0010905;
+xo  0.0499524;
+zo  0.0021810;
+
+y0  0;
+y1  0.03;
+y2  0.15;
+y3  0.25;
+
+vertices
+(
+    ($xi $y0 -$zi) ($xo $y0 -$zo) ($xo $y0 $zo) ($xi $y0 $zi)   // 0-3
+    ($xi $y1 -$zi) ($xo $y1 -$zo) ($xo $y1 $zo) ($xi $y1 $zi)   // 4-7
+    ($xi $y2 -$zi) ($xo $y2 -$zo) ($xo $y2 $zo) ($xi $y2 $zi)   // 8-11
+    ($xi $y3 -$zi) ($xo $y3 -$zo) ($xo $y3 $zo) ($xi $y3 $zi)   // 12-15
+);
+
+nr  20;
+
+blocks
+(
+    hex (0 1 5 4 3 2 6 7)       ($nr 24 1) simpleGrading (1 1 1)
+    hex (4 5 9 8 7 6 10 11)     ($nr 96 1) simpleGrading (1 1 1)
+    hex (8 9 13 12 11 10 14 15) ($nr 80 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    bottom
+    {
+        type    wall;
+        faces   ((0 1 2 3));
+    }
+    innerWall
+    {
+        type    wall;
+        faces   ((0 4 7 3) (8 12 15 11));
+    }
+    innerBand
+    {
+        type    wall;
+        faces   ((4 8 11 7));
+    }
+    outerWall
+    {
+        type    wall;
+        faces   ((1 2 6 5) (9 10 14 13));
+    }
+    outerBand
+    {
+        type    wall;
+        faces   ((5 6 10 9));
+    }
+    top
+    {
+        type    patch;
+        faces   ((12 13 14 15));
+    }
+    back
+    {
+        type    wedge;
+        faces   ((0 1 5 4) (4 5 9 8) (8 9 13 12));
+    }
+    front
+    {
+        type    wedge;
+        faces   ((3 7 6 2) (7 11 10 6) (11 15 14 10));
+    }
+);
+
+// ************************************************************************* //

@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2014-2016 OpenFOAM Foundation
     Copyright (C) 2017-2021 OpenCFD Ltd.
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -25,7 +26,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::phasePairKey
+    Foam::denseAG::phasePairKey
 
 Description
     An ordered or unorder pair of phase names.
@@ -48,6 +49,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
 
 // Forward Declarations
@@ -146,8 +149,12 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace denseAG
+
+
 //- Hashing for phasePairKey
-template<> struct Hash<phasePairKey> : phasePairKey::hasher {};
+template<>
+struct Hash<denseAG::phasePairKey> : denseAG::phasePairKey::hasher {};
 
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

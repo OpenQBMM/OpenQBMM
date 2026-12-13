@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -48,7 +48,8 @@ Foam::mixingSubModels::mixingKernel::mixingKernel
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const volScalarMomentFieldSet& moments
+    const labelListList& momentOrders,
+    const UPtrList<const volScalarField>& moments
 )
 :
     dict_(dict),
@@ -80,22 +81,95 @@ Foam::mixingSubModels::mixingKernel::mixingKernel
             )
         )
     ),
-    k_
-    (
-        flTurb_.k()
-    ),
-    epsilon_
-    (
-        flTurb_.epsilon()
-    ),
-    moments_(moments)
-{}
+    k_(),
+    epsilon_(),
+    turbulenceTimeIndex_(-1),
+    moments_(moments),
+    momentIndex_(momentOrders)
+{
+    if (moments_.size() != momentOrders.size())
+    {
+        FatalErrorInFunction
+            << "The moments given to the kernel are not the ones its orders "
+            << "name." << nl
+            << "    Moments: " << moments_.size()
+            << ", orders: " << momentOrders.size() << nl
+            << exit(FatalError);
+    }
+}
+
+
+Foam::scalar Foam::mixingSubModels::mixingKernel::moment
+(
+    const labelList& momentOrder,
+    const label celli
+) const
+{
+    const label momenti = momentIndex_.find(momentOrder);
+
+    if (momenti < 0)
+    {
+        FatalErrorInFunction
+            << "The distribution carries no moment of orders "
+            << momentOrder << "." << nl
+            << exit(FatalError);
+    }
+
+    return moments_[momenti][celli];
+}
+
+
+Foam::scalar Foam::mixingSubModels::mixingKernel::momentBelow
+(
+    const labelList& momentOrder,
+    const label dimi,
+    const label celli
+) const
+{
+    labelList lower(momentOrder);
+    lower[dimi]--;
+
+    return moment(lower, celli);
+}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
 Foam::mixingSubModels::mixingKernel::~mixingKernel()
 {}
+
+
+// * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * //
+
+void Foam::mixingSubModels::mixingKernel::updateTurbulence() const
+{
+    // The fields are copied once per time step, not referred to: a
+    // turbulence model that does not solve for one of them, as the k-omega
+    // family for epsilon, returns a field built for the call
+    const label timeIndex = mesh_.time().timeIndex();
+
+    if (timeIndex != turbulenceTimeIndex_)
+    {
+        k_ = flTurb_.k();
+        epsilon_ = flTurb_.epsilon();
+        turbulenceTimeIndex_ = timeIndex;
+    }
+}
+
+
+const Foam::volScalarField& Foam::mixingSubModels::mixingKernel::k() const
+{
+    updateTurbulence();
+    return k_();
+}
+
+
+const Foam::volScalarField&
+Foam::mixingSubModels::mixingKernel::epsilon() const
+{
+    updateTurbulence();
+    return epsilon_();
+}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //

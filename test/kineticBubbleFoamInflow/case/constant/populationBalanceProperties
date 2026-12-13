@@ -1,0 +1,56 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationaBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * /
+populationBalanceModel sizeVelocity;
+
+sizeVelocityCoeffs
+{
+    aggregation off;
+    breakup     off;
+    growth      off;
+    nucleation  off;
+    collision   off;
+
+    collisionKernel
+    {
+        collisionKernel noCollision;
+    }
+
+    // No breakup: nothing changes the bubbles
+    breakupKernel
+    {
+        breakupKernel   constant;
+        Cb              Cb [0 0 -1 0 0 0 0] 0.5;
+
+        daughterDistribution
+        {
+            daughterDistribution symmetricFragmentation;
+        }
+    }
+
+    odeCoeffs
+    {
+        solveOde   on;
+        ATol       1.0e-10;
+        RTol       1.0e-4;
+        fac        0.9;
+        facMin     0.5;
+        facMax     2.0;
+        minLocalDt 1.0e-7;
+    }
+}
+
+// ************************************************************************* //

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2025 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +27,7 @@ Class
     Foam::multivariateMomentInversion
 
 Description
-    General class for multivariate moment inversions
+    General class for multivariate moment inversions.
 
 SourceFiles
     multivariateMomentInversion.C
@@ -107,6 +107,7 @@ protected:
         );
 
 
+
 public:
 
     //- Runtime type information
@@ -142,6 +143,7 @@ public:
 
     // Selectors
 
+        //- Select the inversion the dictionary names
         static autoPtr<multivariateMomentInversion> New
         (
             const dictionary& dict,
@@ -168,6 +170,33 @@ public:
 
         //- Return mapped quadrature velocity abscissae for each dimension
         inline const mappedVectorList& velocityAbscissae() const;
+
+        //- Whether the inversion keeps within its support a conditioned
+        //  value the solve gives outside it; a model with a repair of its
+        //  own asks it not to, and an inversion that clips nothing ignores it
+        virtual void clipToSupports(const bool clip)
+        {}
+
+        //- Number of values clipped to their support in the last
+        //  inversion. Only an inversion that clips counts any.
+        virtual label nClipped() const
+        {
+            return 0;
+        }
+
+        //- Whether the last inversion was given moments that belong to no
+        //  distribution, beyond what a tolerance covers, and returned what
+        //  it could of them. Only an inversion that can tell says so.
+        virtual bool beyondMomentSpace() const
+        {
+            return false;
+        }
+
+        //- By how much those moments missed the moment space
+        virtual scalar momentSpaceExcess() const
+        {
+            return 0;
+        }
 
         //- Return the smallest accepted value for m0
         virtual scalar smallM0() const = 0;

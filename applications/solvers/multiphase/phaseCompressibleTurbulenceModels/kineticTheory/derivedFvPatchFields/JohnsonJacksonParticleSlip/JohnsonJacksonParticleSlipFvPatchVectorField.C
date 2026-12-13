@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -31,17 +34,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     makePatchTypeField
     (
         fvPatchVectorField,
         JohnsonJacksonParticleSlipFvPatchVectorField
     );
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::JohnsonJacksonParticleSlipFvPatchVectorField::
+Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::
 JohnsonJacksonParticleSlipFvPatchVectorField
 (
     const fvPatch& p,
@@ -54,7 +60,7 @@ JohnsonJacksonParticleSlipFvPatchVectorField
 {}
 
 
-Foam::JohnsonJacksonParticleSlipFvPatchVectorField::
+Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::
 JohnsonJacksonParticleSlipFvPatchVectorField
 (
     const this_bctype& ptf,
@@ -69,7 +75,7 @@ JohnsonJacksonParticleSlipFvPatchVectorField
 {}
 
 
-Foam::JohnsonJacksonParticleSlipFvPatchVectorField::
+Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::
 JohnsonJacksonParticleSlipFvPatchVectorField
 (
     const fvPatch& p,
@@ -99,7 +105,7 @@ JohnsonJacksonParticleSlipFvPatchVectorField
 }
 
 
-Foam::JohnsonJacksonParticleSlipFvPatchVectorField::
+Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::
 JohnsonJacksonParticleSlipFvPatchVectorField
 (
     const this_bctype& ptf,
@@ -114,7 +120,7 @@ JohnsonJacksonParticleSlipFvPatchVectorField
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::autoMap
+void Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::autoMap
 (
     const fvPatchFieldMapper& m
 )
@@ -123,7 +129,7 @@ void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::autoMap
 }
 
 
-void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::rmap
+void Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::rmap
 (
     const fvPatchVectorField& ptf,
     const labelList& addr
@@ -133,7 +139,7 @@ void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::rmap
 }
 
 
-void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::updateCoeffs()
+void Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::updateCoeffs()
 {
     if (updated())
     {
@@ -270,7 +276,7 @@ void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::updateCoeffs()
 }
 
 
-void Foam::JohnsonJacksonParticleSlipFvPatchVectorField::write
+void Foam::denseAG::JohnsonJacksonParticleSlipFvPatchVectorField::write
 (
     Ostream& os
 ) const

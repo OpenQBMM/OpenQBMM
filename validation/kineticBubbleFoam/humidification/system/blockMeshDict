@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A column of one cell across, 10 cm tall, filled with water and bubbles of
+// nitrogen at rest, closed at the bottom and open at the top, which lets
+// the water the bubbles displace as they take up vapour leave
+convertToMeters 1;
+
+vertices
+(
+    (0    0   0   ) (0.01 0   0   ) (0.01 0.1 0   ) (0    0.1 0   )
+    (0    0   0.01) (0.01 0   0.01) (0.01 0.1 0.01) (0    0.1 0.01)
+);
+
+blocks ( hex (0 1 2 3 4 5 6 7) (1 10 1) simpleGrading (1 1 1) );
+
+edges ();
+
+boundary
+(
+    bottom { type wall;  faces ((0 1 5 4)); }
+    outlet { type patch; faces ((3 2 6 7)); }
+    walls  { type wall;  faces (); }
+);
+
+mergePatchPairs ();
+
+// ************************************************************************* //

@@ -1,0 +1,81 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectFluid;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Deionised water at 22 C, 998 kg/m^3, with the oxygen dissolved in it, the
+// solute given the properties of the solvent, as a dilute solution has them
+inertSpecie H2O;
+
+species (H2O O2);
+
+H2O
+{
+    specie
+    {
+        molWeight   18.015;
+    }
+    equationOfState
+    {
+        R           3000;
+        rho0        997.9;
+    }
+    thermodynamics
+    {
+        Cp          4180;
+        Hf          0;
+    }
+    transport
+    {
+        mu          9.5e-4;
+        Pr          6.6;
+    }
+}
+
+O2
+{
+    specie
+    {
+        molWeight   31.9988;
+    }
+    equationOfState
+    {
+        R           3000;
+        rho0        997.9;
+    }
+    thermodynamics
+    {
+        Cp          4180;
+        Hf          0;
+    }
+    transport
+    {
+        mu          9.5e-4;
+        Pr          6.6;
+    }
+}
+
+// ************************************************************************* //

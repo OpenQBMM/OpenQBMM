@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -86,7 +86,12 @@ Foam::univariateAdvection::zeta::zeta
     nRealizableMomentsStar_(m0_.size(), 0),
     limiters_(nAuxiliaryFields_),
     cellLimiters_(nAuxiliaryFields_),
-    phi_(phi)
+    smallM0_(dict.lookupOrDefault<scalar>("smallM0", SMALL)),
+    smallZeta_(dict.lookupOrDefault<scalar>("smallZeta", SMALL)),
+    smallAuxiliaryQuantity_
+    (
+        dict.lookupOrDefault<scalar>("smallAuxiliaryQuantity", 1.0e-7)
+    )
 {
     if
     (
@@ -311,6 +316,9 @@ Foam::univariateAdvection::zeta::~zeta()
 
 void Foam::univariateAdvection::zeta::interpolateFields()
 {
+    // The limiter is part of the scheme rather than a choice left to the
+    // case: the second-order reconstruction is realizable because it is
+    // limited this way, so it is not read from the dictionary
     IStringStream m0OwnLimiter("Minmod");
     IStringStream auxiliaryFieldsOwnLimiter("Minmod");
 
@@ -348,17 +356,20 @@ void Foam::univariateAdvection::zeta::interpolateFields()
         auxiliaryFieldsOwn_[fieldi] =
             auxiliaryFieldsOwnScheme().interpolate(auxiliaryFields_[fieldi]);
 
+        // The upwind value of each side is the value of the cell on that
+        // side, not the flux of the upwind scheme, which is the opposite of
+        // the cell value on the neighbour side
         auxiliaryFieldsUpwindNei_[fieldi] =
             upwind<scalar>
             (
                 auxiliaryFields_[fieldi].mesh(), nei_
-            ).flux(auxiliaryFields_[fieldi]);
+            ).interpolate(auxiliaryFields_[fieldi]);
 
         auxiliaryFieldsUpwindOwn_[fieldi] =
             upwind<scalar>
             (
                 auxiliaryFields_[fieldi].mesh(), own_
-            ).flux(auxiliaryFields_[fieldi]);
+            ).interpolate(auxiliaryFields_[fieldi]);
 
         auxiliaryFieldsCorrNei_[fieldi] =
             auxiliaryFieldsNei_[fieldi] - auxiliaryFieldsUpwindNei_[fieldi];
@@ -372,29 +383,36 @@ void Foam::univariateAdvection::zeta::zetaToMoments
 (
     const scalarList& zetaf,
     scalarList& mf,
+    const label nMoments,
     scalar m0
 )
 {
-    scalarSquareMatrix S(nMoments_, 0.0);
+    // A set of nMoments moments is described by its zero-order moment and
+    // the nMoments - 1 values of the zeta chain, so all of them are needed
+    // to recover it. Both recursions below therefore run to nMoments: the
+    // index of zeta they reach is j - i and i - 1 respectively, which stays
+    // within the chain.
+    scalarSquareMatrix S(nMoments, 0.0);
 
-    for (label i = 0; i < nAuxiliaryFields_; i++)
+    for (label i = 0; i < nMoments; i++)
     {
         S[0][i] = 1.0;
     }
 
-    for (label i = 1; i < nAuxiliaryFields_; i++)
+    for (label i = 1; i < nMoments; i++)
     {
-        for (label j = i; j < nAuxiliaryFields_; j++)
+        for (label j = i; j < nMoments; j++)
         {
             S[i][j] = S[i][j - 1] + zetaf[j - i]*S[i - 1][j];
         }
     }
 
-    scalarList prod(nMoments_, 1.0);
+    // prod[i] is the product of the first i values of the zeta chain
+    scalarList prod(nMoments, 1.0);
 
     prod[1] = zetaf[0];
 
-    for (label i = 2; i < nAuxiliaryFields_; i++)
+    for (label i = 2; i < nMoments; i++)
     {
         prod[i] = prod[i - 1]*zetaf[i - 1];
     }
@@ -406,7 +424,7 @@ void Foam::univariateAdvection::zeta::zetaToMoments
     mf[0] = 1.0;
     mf[1] = zetaf[0];
 
-    for (label i = 2; i < nMoments_; i++)
+    for (label i = 2; i < nMoments; i++)
     {
         for (label j = 0; j <= i/2; j++)
         {
@@ -416,7 +434,7 @@ void Foam::univariateAdvection::zeta::zetaToMoments
 
     if (m0 != 1.0)
     {
-        for (label mi = 0; mi < nMoments_; mi++)
+        for (label mi = 0; mi < nMoments; mi++)
         {
             mf[mi] *= m0;
         }
@@ -427,18 +445,21 @@ void Foam::univariateAdvection::zeta::canonicalMomentsToMoments
 (
     const scalarList& canonicalMomentsf,
     scalarList& mf,
+    const label nMoments,
     scalar m0
 )
 {
-    scalarList zetas(nAuxiliaryFields_);
+    const label nAuxiliaryFields = nMoments - 1;
+
+    scalarList zetas(nAuxiliaryFields);
     zetas[0] = canonicalMomentsf[0];
 
-    for (label i = 1; i < nAuxiliaryFields_; i++)
+    for (label i = 1; i < nAuxiliaryFields; i++)
     {
         zetas[i] = canonicalMomentsf[i]*(1.0 - canonicalMomentsf[i - 1]);
     }
 
-    zetaToMoments(zetas, mf, m0);
+    zetaToMoments(zetas, mf, nMoments, m0);
 }
 
 void Foam::univariateAdvection::zeta::auxiliaryQuantitiesToMoments
@@ -450,23 +471,153 @@ void Foam::univariateAdvection::zeta::auxiliaryQuantitiesToMoments
 {
     if (support_ == supportType::RPlus)
     {
-        zetaToMoments(auxiliaryQuantityf, mf, m0);
+        zetaToMoments(auxiliaryQuantityf, mf, nMoments_, m0);
     }
     else // Support is [0, 1]
     {
-        canonicalMomentsToMoments(auxiliaryQuantityf, mf, m0);
+        canonicalMomentsToMoments(auxiliaryQuantityf, mf, nMoments_, m0);
     }
 }
 
+bool Foam::univariateAdvection::zeta::outgoingFace
+(
+    const label celli,
+    const label facei,
+    label& patchi,
+    label& pFacei,
+    bool& ownSide
+) const
+{
+    const fvMesh& mesh = phi_.mesh();
+
+    if (mesh.isInternalFace(facei))
+    {
+        patchi = -1;
+        pFacei = facei;
+
+        // The flux leaves through the owner side of a face the cell owns
+        // and through the neighbour side of a face it is the neighbour of
+        if (phi_[facei] > 0)
+        {
+            ownSide = true;
+
+            return mesh.owner()[facei] == celli;
+        }
+        else if (phi_[facei] < 0)
+        {
+            ownSide = false;
+
+            return mesh.neighbour()[facei] == celli;
+        }
+
+        return false;
+    }
+
+    patchi = mesh.boundaryMesh().whichPatch(facei);
+
+    if (patchi < 0)
+    {
+        return false;
+    }
+
+    pFacei = facei - mesh.boundaryMesh()[patchi].start();
+    ownSide = true;
+
+    const surfaceScalarField::Boundary& phiBf = phi_.boundaryField();
+
+    // An empty patch has no faces in the finite volume mesh and carries no
+    // flux. A wedge patch has its faces, and the azimuthal flux of the
+    // fluid through them counts as any other
+    if (pFacei >= phiBf[patchi].size())
+    {
+        return false;
+    }
+
+    return phiBf[patchi][pFacei] > 0;
+}
+
+
+void Foam::univariateAdvection::zeta::addFaceMomentsToMPlus
+(
+    const label p,
+    const label patchi,
+    const label facei,
+    const bool ownSide,
+    scalarList& mPlus
+)
+{
+    const PtrList<surfaceScalarField>& limited =
+        ownSide ? auxiliaryFieldsOwn_ : auxiliaryFieldsNei_;
+
+    const PtrList<surfaceScalarField>& upwind =
+        ownSide ? auxiliaryFieldsUpwindOwn_ : auxiliaryFieldsUpwindNei_;
+
+    const surfaceScalarField& m0f = ownSide ? m0Own_ : m0Nei_;
+
+    scalarList auxiliaryQuantity(nAuxiliaryFields_, Zero);
+    scalarList mFace(nMoments_, Zero);
+    scalar m0Face = 0.0;
+
+    if (patchi < 0)
+    {
+        for (label i = 0; i <= p; i++)
+        {
+            auxiliaryQuantity[i] = limited[i][facei];
+        }
+
+        for (label i = p + 1; i < nAuxiliaryFields_; i++)
+        {
+            auxiliaryQuantity[i] = upwind[i][facei];
+        }
+
+        m0Face = m0f[facei];
+    }
+    else
+    {
+        for (label i = 0; i <= p; i++)
+        {
+            auxiliaryQuantity[i] = limited[i].boundaryField()[patchi][facei];
+        }
+
+        for (label i = p + 1; i < nAuxiliaryFields_; i++)
+        {
+            auxiliaryQuantity[i] = upwind[i].boundaryField()[patchi][facei];
+        }
+
+        m0Face = m0f.boundaryField()[patchi][facei];
+    }
+
+    auxiliaryQuantitiesToMoments(auxiliaryQuantity, mFace, m0Face);
+
+    for (label mi = 0; mi < nMoments_; mi++)
+    {
+        mPlus[mi] += mFace[mi];
+    }
+}
+
+
 void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
 {
+    // The moment set is allocated once and reused over cells and faces, so
+    // that its lists and index map are not rebuilt for every cell
+    univariateMomentSet m(nMoments_, support_, smallM0_, smallZeta_);
+
     // Cell-center values
     forAll(m0_, celli)
     {
-        if (m0_[celli] >= SMALL)
+        if (m0_[celli] < smallM0_)
         {
-            univariateMomentSet m(nMoments_, support_, SMALL, SMALL);
+            // A cell holding no distribution has no auxiliary quantities,
+            // and no realizable moments
+            for (label i = 0; i < nAuxiliaryFields_; i++)
+            {
+                auxiliaryFields_[i][celli] = 0.0;
+            }
 
+            nRealizableMoments_[celli] = 0;
+        }
+        else
+        {
             for (label mi = 0; mi < nMoments_; mi++)
             {
                 m[mi] = moments_(mi)[celli];
@@ -484,16 +635,11 @@ void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
 
             for (label i = 0; i < nAuxiliaryFields_; i++)
             {
-                auxiliaryFields_[i][celli] = auxiliaryQuantities[i];
-
-                if (auxiliaryFields_[i][celli] > 1.0e-7)
-                {
-                    auxiliaryFields_[i][celli] = auxiliaryQuantities[i];
-                }
-                else
-                {
-                    auxiliaryFields_[i][celli] = 0.0;
-                }
+                // Clipped to zero from below
+                auxiliaryFields_[i][celli] =
+                    auxiliaryQuantities[i] > smallAuxiliaryQuantity_
+                  ? auxiliaryQuantities[i]
+                  : 0.0;
             }
         }
     }
@@ -507,10 +653,17 @@ void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
 
         forAll(m0Patch, facei)
         {
-            if (m0_.boundaryField()[patchi][facei] >= SMALL)
+            if (m0_.boundaryField()[patchi][facei] < smallM0_)
             {
-                univariateMomentSet m(nMoments_, support_, SMALL, SMALL);
-
+                // A face holding no distribution, m0 below smallM0 as for
+                // a cell, has no auxiliary quantities
+                for (label i = 0; i < nAuxiliaryFields_; i++)
+                {
+                    auxiliaryFields_[i].boundaryFieldRef()[patchi][facei] = 0.0;
+                }
+            }
+            else
+            {
                 for (label mi = 0; mi < nMoments_; mi++)
                 {
                     m[mi] = moments_(mi).boundaryField()[patchi][facei];
@@ -543,7 +696,7 @@ void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
     }
 }
 
-void Foam::univariateAdvection::zeta::countFacesWithOutgoingFlux()
+void Foam::univariateAdvection::zeta::countFacesWithOutgoingFlux() const
 {
     const fvMesh& mesh(phi_.mesh());
     const labelList& own = mesh.faceOwner();
@@ -584,11 +737,12 @@ void Foam::univariateAdvection::zeta::countFacesWithOutgoingFlux()
 
 void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
 {
-    const labelUList& owner = phi_.mesh().owner();
-    const labelUList& neighbour = phi_.mesh().neighbour();
+    const fvMesh& mesh = phi_.mesh();
+    const labelUList& owner = mesh.owner();
+    const labelUList& neighbour = mesh.neighbour();
     const scalarField& phiIf = phi_;
     const surfaceScalarField::Boundary& phiBf = phi_.boundaryField();
-    const label nInternalFaces = phi_.mesh().nInternalFaces();
+    const label nInternalFaces = mesh.nInternalFaces();
 
     countFacesWithOutgoingFlux();
 
@@ -598,6 +752,10 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
         {
             cellLimiters_[li][celli] = 1.0;
         }
+
+        // The face limiters are reset too: a boundary face the flux does
+        // not leave through is not set below
+        limiters_[li] = dimensionedScalar(dimless, 1.0);
     }
 
     // First check on m* to identify cells in need of additional limitation
@@ -616,8 +774,10 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
                 mPluses[mi][own] += momentsOwn_[mi][facei];
             }
         }
-        else
+        else if (phi_[facei] < 0.0)
         {
+            // A face without flux is not counted by
+            // countFacesWithOutgoingFlux, so it does not add to m+ either
             for (label mi = 0; mi < nMoments_; mi++)
             {
                 mPluses[mi][nei] += momentsNei_[mi][facei];
@@ -639,18 +799,19 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
             {
                 for (label mi = 0; mi < nMoments_; mi++)
                 {
-                    mPluses[mi][pFaceCells[pFacei]] += momentsOwn_[mi][pFacei];
+                    mPluses[mi][pFaceCells[pFacei]] +=
+                        momentsOwn_[mi].boundaryField()[patchi][pFacei];
                 }
             }
         }
     }
 
     // Compute m* and find how many moments are realizable
-    univariateMomentSet mStar(nMoments_, support_, SMALL, SMALL);
+    univariateMomentSet mStar(nMoments_, support_, smallM0_, smallZeta_);
 
     forAll(m0_, celli)
     {
-        if (m0_[celli] > 0)
+        if (m0_[celli] >= smallM0_)
         {
             for (label mi = 0; mi < nMoments_; mi++)
             {
@@ -684,45 +845,19 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
 
                 // Check if the auxiliary quantity with index p needs limiting
                 // by evaluating m* with auxiliaryQuantity_k, k > p from
-                // constant reconstruction
-
-                // Update mPlus for a face to update m*
+                // constant reconstruction. m+ is the sum over the faces the
+                // flux leaves the cell through, owned or not, each
+                // reconstructed on the side the cell is on. Boundary faces
+                // count because countFacesWithOutgoingFlux includes them.
                 forAll(mCell, fi)
                 {
-                    const label facei = mCell[fi];
+                    label patchi = -1;
+                    label pFacei = -1;
+                    bool ownSide = true;
 
-                    if (phi_.mesh().isInternalFace(facei))
+                    if (outgoingFace(celli, mCell[fi], patchi, pFacei, ownSide))
                     {
-                        if (phi_[facei] > 0)
-                        {
-                            scalarList auxiliaryQuantityOwn
-                            (
-                                nAuxiliaryFields_,
-                                Zero
-                            );
-
-                            scalarList mOwn(nMoments_, Zero);
-
-                            for (label i = 0; i <= p; i++)
-                            {
-                                auxiliaryQuantityOwn[i] =
-                                    auxiliaryFieldsOwn_[i][facei];
-                            }
-
-                            for (label i = p + 1; i < nAuxiliaryFields_; i++)
-                            {
-                                auxiliaryQuantityOwn[i] =
-                                    auxiliaryFieldsUpwindOwn_[i][facei];
-                            }
-
-                            auxiliaryQuantitiesToMoments(
-                                auxiliaryQuantityOwn, mOwn, m0Own_[facei]);
-
-                            for (label mi = 0; mi < nMoments_; mi++)
-                            {
-                                mPlus[mi] += mOwn[mi];
-                            }
-                        }
+                        addFaceMomentsToMPlus(p, patchi, pFacei, ownSide, mPlus);
                     }
                 }
 
@@ -742,58 +877,56 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
                 {
                     mPlus = 0;
 
-                    // Limit auxiliary quantities
+                    // Limit the auxiliary quantity of index p to half of
+                    // its correction on every face the flux leaves through,
+                    // on the side the cell reconstructs
                     forAll(mCell, fi)
                     {
-                        const label facei = mCell[fi];
+                        label patchi = -1;
+                        label pFacei = -1;
+                        bool ownSide = true;
 
-                        if (phi_.mesh().isInternalFace(facei))
+                        if
+                        (
+                            !outgoingFace
+                            (
+                                celli, mCell[fi], patchi, pFacei, ownSide
+                            )
+                        )
                         {
-                            if (phi_[facei] > 0)
-                            {
-                                auxiliaryFieldsOwn_[p][facei] =
-                                    auxiliaryFieldsUpwindOwn_[p][facei]
-                                  + 0.5*(auxiliaryFieldsCorrOwn_[p][facei]);
-
-                                cellLimiters_[p][celli] = 0.5;
-
-                                scalarList auxiliaryQuantityOwn
-                                (
-                                    nAuxiliaryFields_
-                                );
-
-                                scalarList mOwn(nMoments_, Zero);
-
-                                for (label i = 0; i < p; i++)
-                                {
-                                    auxiliaryQuantityOwn[i] =
-                                        auxiliaryFieldsOwn_[i][facei];
-                                }
-
-                                auxiliaryQuantityOwn[p] =
-                                    auxiliaryFieldsOwn_[p][facei];
-
-                                for
-                                (
-                                    label i = p + 1;
-                                    i < nAuxiliaryFields_;
-                                    i++)
-                                {
-                                    auxiliaryQuantityOwn[i] =
-                                        auxiliaryFieldsUpwindOwn_[i][facei];
-                                }
-
-                                auxiliaryQuantitiesToMoments
-                                (
-                                    auxiliaryQuantityOwn, mOwn, m0Own_[facei]
-                                );
-
-                                for (label mi = 0; mi < nMoments_; mi++)
-                                {
-                                    mPlus[mi] += mOwn[mi];
-                                }
-                            }
+                            continue;
                         }
+
+                        surfaceScalarField& limited =
+                            ownSide
+                          ? auxiliaryFieldsOwn_[p]
+                          : auxiliaryFieldsNei_[p];
+
+                        const surfaceScalarField& upwind =
+                            ownSide
+                          ? auxiliaryFieldsUpwindOwn_[p]
+                          : auxiliaryFieldsUpwindNei_[p];
+
+                        const surfaceScalarField& correction =
+                            ownSide
+                          ? auxiliaryFieldsCorrOwn_[p]
+                          : auxiliaryFieldsCorrNei_[p];
+
+                        if (patchi < 0)
+                        {
+                            limited[pFacei] =
+                                upwind[pFacei] + 0.5*correction[pFacei];
+                        }
+                        else
+                        {
+                            limited.boundaryFieldRef()[patchi][pFacei] =
+                                upwind.boundaryField()[patchi][pFacei]
+                              + 0.5*correction.boundaryField()[patchi][pFacei];
+                        }
+
+                        cellLimiters_[p][celli] = 0.5;
+
+                        addFaceMomentsToMPlus(p, patchi, pFacei, ownSide, mPlus);
                     }
 
                     // Compute m*
@@ -842,27 +975,57 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
         }
     }
 
-    // Setting limiters on boundary faces
+    // Setting limiters on boundary faces. A face the flux leaves through
+    // takes the limiter of its cell. A face of a coupled patch the flux
+    // enters through takes the limiter of the cell across it, so that the
+    // two sides of one face reconstruct the same moments and the flux out
+    // of a cell through a cyclic or processor boundary is the flux into
+    // the cell across it.
+    forAll(cellLimiters_, i)
+    {
+        cellLimiters_[i].correctBoundaryConditions();
+    }
+
     forAll(phiBf, patchi)
     {
         const fvsPatchScalarField& phiPf = phiBf[patchi];
+        const fvPatch& patch = mesh.boundary()[patchi];
+        const labelList& pFaceCells = patch.faceCells();
 
-        const labelList& pFaceCells
-            = phi_.mesh().boundary()[patchi].faceCells();
-
-        forAll(phiPf, pFacei)
+        for (label i = 0; i < nAuxiliaryFields_; i++)
         {
-            if (phiPf[pFacei] > 0)
+            scalarField& limiterPf = limiters_[i].boundaryFieldRef()[patchi];
+
+            tmp<scalarField> tacross;
+
+            if (patch.coupled())
             {
-                for (label i = 0; i < nAuxiliaryFields_; i++)
+                tacross =
+                    cellLimiters_[i].boundaryField()[patchi]
+                   .patchNeighbourField();
+            }
+
+            forAll(phiPf, pFacei)
+            {
+                if (phiPf[pFacei] > 0)
                 {
-                    limiters_[i][pFacei] = cellLimiters_[i][pFaceCells[pFacei]];
+                    limiterPf[pFacei] = cellLimiters_[i][pFaceCells[pFacei]];
+                }
+                else if (patch.coupled() && phiPf[pFacei] < 0)
+                {
+                    limiterPf[pFacei] = tacross()[pFacei];
                 }
             }
         }
     }
 
-    for (label i = 1; i < nAuxiliaryFields_; i++)
+    // The first auxiliary quantity is m1/m0, on which the first moment
+    // depends linearly, so it is limited like all the others. The search
+    // above writes a trial value of 0.5 into auxiliaryFieldsOwn_ as it goes;
+    // reconstructing from index 0 is what replaces that trial value by the
+    // limiter the search settled on, and is the only thing that limits
+    // auxiliaryFieldsNei_ at all.
+    for (label i = 0; i < nAuxiliaryFields_; i++)
     {
         auxiliaryFieldsOwn_[i] =
             auxiliaryFieldsUpwindOwn_[i]
@@ -876,36 +1039,29 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
 
 Foam::scalar Foam::univariateAdvection::zeta::realizableCo() const
 {
-    const fvMesh& mesh(phi_.mesh());
-    const labelList& own = mesh.faceOwner();
-    const labelList& nei = mesh.faceNeighbour();
+    // The realizability condition of the scheme is written in terms of the
+    // number of faces of a cell carrying an outgoing flux, so the same count
+    // the limiter works with is used here, boundary faces included: without
+    // them the Courant limit of a boundary cell is one it does not satisfy.
+    countFacesWithOutgoingFlux();
 
-    scalarField internalCo(m0_.size(), Zero);
+    scalarField co(m0_.size(), Zero);
 
-    for (label facei = 0; facei < mesh.nInternalFaces(); facei++)
+    forAll(co, celli)
     {
-        if (phi_[facei] > 0)
-        {
-            internalCo[own[facei]] += 1;
-        }
-        else if (phi_[facei] < 0)
-        {
-            internalCo[nei[facei]] += 1;
-        }
+        co[celli] = 1.0/scalar(nFacesOutgoingFlux_[celli] + 1);
     }
 
-    internalCo = 1.0/(internalCo + 1.0);
-
-    return gMin(internalCo);
+    return gMin(co);
 }
 
 void Foam::univariateAdvection::zeta::update()
 {
     if (m0_.size() != nFacesOutgoingFlux_.size())
     {
-        nFacesOutgoingFlux_.resize(m0_.size());
-        nRealizableMoments_.resize(m0_.size());
-        nRealizableMomentsStar_.resize(m0_.size());
+        nFacesOutgoingFlux_.resize(m0_.size(), 0);
+        nRealizableMoments_.resize(m0_.size(), 0);
+        nRealizableMomentsStar_.resize(m0_.size(), 0);
     }
 
     // Compute zeta fields

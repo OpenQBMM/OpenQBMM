@@ -1,0 +1,51 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      monoKineticTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The population inside, moving towards the inflow on the left, which
+// must not let it out
+groups
+(
+    {
+        centre      0.5;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((-0.1 0.01 -0.02) (-0.2 -0.01 0) (-0.3 0.02 0.01));
+    }
+);
+
+// What enters through the inflow, every node towards the inside
+inflow
+{
+    weights     (6.3e7 7.88e6 2.33e6);
+    masses      (7.33e-10 5.864e-9 1.979e-8);
+    velocities  ((0.3 0.01 0) (0.2 -0.01 0.02) (0.1 0 0));
+}
+
+Co              0.5;
+
+// Long enough for the slowest node, a third of the fastest, to cross the
+// line several times
+periods         4;
+
+// How far from what enters the steady state may be, of the scale of every
+// moment: the tail of the front the upwind scheme spreads
+inflowTolerance 1e-9;
+
+checks          (inflow inflowNoReturn);
+
+// ************************************************************************* //

@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -54,7 +54,8 @@ namespace collisionKernels
 // * * * * * * * * * * * * * Protected Functions * * * * * * * * * * * * * * //
 
 Foam::symmTensor
-Foam::populationBalanceSubModels::collisionKernels::esBGKCollision::covariance
+Foam::populationBalanceSubModels::collisionKernels::esBGKCollision
+::equilibriumCovariance
 (
     const label celli,
     const scalar& u,
@@ -62,97 +63,40 @@ Foam::populationBalanceSubModels::collisionKernels::esBGKCollision::covariance
     const scalar& w
 )
 {
-    symmTensor sigma(Zero);
+    const symmTensor sigma(cellCovariance(celli, u, v, w));
+    const symmTensor I(identity());
 
-    const volVelocityMomentFieldSet& moments = quadrature_.moments();
-    scalar m0 = max(moments(0)[celli], SMALL);
+    // Granular temperature of the cell, on which the time scale is taken
+    Theta_[celli] = tr(sigma)/nDimensions_;
 
-    // Variances of velocities
-    scalar sigma1 = max(moments(2)[celli]/m0 - sqr(u), scalar(0));
-    scalar sigma2 = 0.0;
-    scalar sigma3 = 0.0;
-    Theta_[celli] = sigma1;
+    // The second moments at the end of the step over which the moments
+    // are relaxed; those of the cell otherwise
+    const scalar r =
+        implicitDeltaT_ > 0 ? implicitDeltaT_/tau(celli) : scalar(0);
 
-    if (nDimensions_ > 1)
-    {
-        sigma2 = max(moments(0,2)[celli]/m0 - sqr(v), scalar(0));
-        Theta_[celli] += sigma2;
-    }
+    const scalar Theta = Theta_[celli]/(1 + r*(1 - a1_ - b1_));
 
-    if (nDimensions_ > 2)
-    {
-        sigma3 = max(moments(0,0,2)[celli]/m0 - sqr(w), scalar(0));
-        Theta_[celli] += sigma3;
-    }
-
-    Theta_[celli] /= nDimensions_;
-    sigma.xx() = a1_*Theta_[celli] + b1_*sigma1;
-
-    if (nDimensions_ > 1)
-    {
-        sigma.yy() = a1_*Theta_[celli] + b1_*sigma2;
-        sigma.xy() = b1_*(moments(1,1)[celli]/m0 - u*v);
-    }
-
-    if (nDimensions_ > 2)
-    {
-        sigma.zz() = a1_*Theta_[celli] + b1_*sigma3;
-        sigma.xz() = b1_*(moments(1,0,1)[celli]/m0 - u*w);
-        sigma.yz() = b1_*(moments(0,1,1)[celli]/m0 - v*w);
-    }
-
-    return sigma;
+    return
+        a1_*Theta*I
+      + b1_*(sigma + r*a1_*Theta*I)/(1 + r*(1 - b1_));
 }
 
 
-Foam::symmTensor
-Foam::populationBalanceSubModels::collisionKernels::esBGKCollision::covariance
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernels::esBGKCollision::tau
 (
-    const mappedScalarList& moments,
-    const scalar& u,
-    const scalar& v,
-    const scalar& w
-)
+    const label celli
+) const
 {
-    symmTensor sigma(Zero);
-    scalar m0 = max(moments(0), SMALL);
+    // Radial distribution of collisionKernel, which stops the run at or
+    // above packing
+    const scalar alpha = quadrature_.moments()(0)[celli];
 
-    // Variances of velocities
-    scalar sigma1 = max(moments(2)/m0 - sqr(u), scalar(0));
-    scalar sigma2 = 0.0;
-    scalar sigma3 = 0.0;
-    scalar Theta = sigma1;
-
-    if (nDimensions_ > 1)
-    {
-        sigma2 = max(moments(0,2)/m0 - sqr(v), scalar(0));
-        Theta += sigma2;
-    }
-
-    if (nDimensions_ > 2)
-    {
-        sigma3 = max(moments(0,0,2)/m0 - sqr(w), scalar(0));
-        Theta += sigma3;
-    }
-
-    Theta /= nDimensions_;
-    sigma.xx() = a1_*Theta + b1_*sigma1;
-
-    if (nDimensions_ > 1)
-    {
-        sigma.yy() = a1_*Theta + b1_*sigma2;
-        sigma.xy() = b1_*(moments(1,1)/m0 - u*v);
-    }
-
-    if (nDimensions_ > 2)
-    {
-        sigma.zz() = a1_*Theta + b1_*sigma3;
-        sigma.xz() = b1_*(moments(1,0,1)/m0 - u*w);
-        sigma.yz() = b1_*(moments(0,1,1)/m0 - v*w);
-    }
-
-    return sigma;
+    return
+        zeta_*sqrt(Foam::constant::mathematical::pi)*dp_()[celli]
+       /max(12.0*g0(alpha)*alpha*sqrt(Theta_[celli]), 1e-10);
 }
+
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
@@ -184,6 +128,18 @@ Foam::populationBalanceSubModels::collisionKernels::esBGKCollision
     scalar gamma = 1.0 - b_;
     a1_ = gamma*sqr(omega);
     b1_ = a1_ - 2.0*gamma*omega + 1.0;
+
+    // The covariance of the equilibrium, a1 Theta I + b1 sigma, is not
+    // negative for any covariance sigma of trace nD Theta
+    if (a1_ < 0 || a1_ + nDimensions_*b1_ < 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "b = " << b_ << " with e = " << e_ << " gives a covariance "
+            << "of the equilibrium that can be negative: a1 = " << a1_
+            << ", b1 = " << b1_ << "." << nl
+            << "    b is at most one, and such that a1 + " << nDimensions_
+            << " b1 is not negative." << exit(FatalIOError);
+    }
 }
 
 
@@ -214,56 +170,12 @@ Foam::populationBalanceSubModels::collisionKernels::esBGKCollision
         return Meq_(momentOrder)[celli];
     }
 
-    scalar c = quadrature_.moments()(0)[celli]/0.63;
-    scalar gs0 = (2.0 - c)/(2.0*pow3(1.0 - c)) + 1.1603*c;
-
-    scalar tauC =
-        zeta_*sqrt(Foam::constant::mathematical::pi)*dp_()[celli]
-       /max
-        (
-            12.0*gs0*quadrature_.moments()[0][celli]*sqrt(Theta_[celli]),
-            1e-10
-        );
-
     return
         (
             Meq_(momentOrder)[celli]
           - quadrature_.moments()(momentOrder)[celli]
-        )/tauC;
+        )/tau(celli);
 }
 
-Foam::tmp<Foam::fvScalarMatrix>
-Foam::populationBalanceSubModels::collisionKernels::esBGKCollision
-::implicitCollisionSource(const volVelocityMoment& m) const
-{
-    if (!implicit_)
-    {
-        return tmp<fvScalarMatrix>
-        (
-            new fvScalarMatrix
-            (
-                m,
-                m.dimensions()*dimVolume/dimTime
-            )
-        );
-    }
 
-    volScalarField c(quadrature_.moments()[0]/0.63);
-    volScalarField gs0((2.0 - c)/(2.0*pow3(1.0 - c)) + 1.1603*c);
-    volScalarField tauC
-    (
-        zeta_*sqrt(Foam::constant::mathematical::pi)*dp_()
-       /max
-        (
-            12.0*gs0*quadrature_.moments()[0]*sqrt(Theta_),
-            dimensionedScalar("SMALL", dimVelocity, 1e-10)
-        )
-    );
-
-    return
-    (
-        Meq_(m.cmptOrders())/tauC
-      - fvm::Sp(1/tauC, m)
-    );
-}
 // ************************************************************************* //

@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -60,10 +60,11 @@ Foam::mixingSubModels::mixingKernels::IEM::IEM
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const volScalarMomentFieldSet& moments
+    const labelListList& momentOrders,
+    const UPtrList<const volScalarField>& moments
 )
 :
-    mixingKernel(dict, mesh, moments)
+    mixingKernel(dict, mesh, momentOrders, moments)
 {}
 
 
@@ -78,24 +79,48 @@ Foam::mixingSubModels::mixingKernels::IEM::~IEM()
 Foam::scalar
 Foam::mixingSubModels::mixingKernels::IEM::mixingSource
 (
-    const label& momentOrder,
+    const labelList& momentOrder,
     const label celli,
     const label environment
 ) const
 {
-    if (momentOrder == 0)
+    // Every value relaxes to its mean at the rate w = Cphi/2 epsilon/k, so
+    // the variance decays at Cphi epsilon/k. The moment of orders k of any
+    // number of coordinates has the source
+    //
+    //     -w sum_i k_i (m(k) - <phi_i> m(k - e_i)),
+    //
+    // every term of which is a moment: the mixing needs no quadrature.
+    const scalar m0 = moment(labelList(momentOrder.size(), 0), celli);
+
+    if (m0 <= 0)
     {
         return 0.0;
     }
 
-    scalar source = 
-        momentOrder*Cphi_.value()*epsilon_[celli]/k_[celli]
-       *(
-            (moments_(momentOrder - 1)[celli]*moments_(1)[celli])
-          - moments_(momentOrder)[celli]
-        );
+    const scalar omega = 0.5*Cphi_.value()*epsilon()[celli]/k()[celli];
+    const scalar m = moment(momentOrder, celli);
 
-    return source;
+    scalar source = 0;
+
+    forAll(momentOrder, dimi)
+    {
+        if (momentOrder[dimi] == 0)
+        {
+            continue;
+        }
+
+        labelList firstOrder(momentOrder.size(), 0);
+        firstOrder[dimi] = 1;
+
+        const scalar mean = moment(firstOrder, celli)/m0;
+
+        source +=
+            momentOrder[dimi]
+           *(mean*momentBelow(momentOrder, dimi, celli) - m);
+    }
+
+    return omega*source;
 }
 
 // ************************************************************************* //

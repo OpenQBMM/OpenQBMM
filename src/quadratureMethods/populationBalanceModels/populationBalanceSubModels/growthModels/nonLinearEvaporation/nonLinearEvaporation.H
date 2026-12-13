@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,17 +27,25 @@ Class
     Foam::populationBalanceSubModels::growthModels::nonLinearEvaporation
 
 Description
-    Non-linear evaporation model.
+    Evaporation of a drop by the d-square law,
 
     \f[
-        K_g = -\frac{E_v}{2} \left( \frac{3 V_i}{4 \pi} \right) ^{1/3}
+        \frac{d v}{d t} = -\frac{E_v}{2}
+            \left( \frac{3 v}{4 \pi} \right)^{1/3} = -\frac{E_v d}{4},
+        \qquad
+        \frac{d d}{d t} = \frac{2}{\pi d^2} \frac{d v}{d t}
+          = -\frac{E_v}{2 \pi d},
     \f]
 
+    so that d^2 falls at the rate E_v/pi. The model gives dd/dt in this
+    closed form, at a diameter bounded below by SMALL, where the rate is
+    singular, and the growth model takes it to the abscissa (growthModel),
     where
 
     \vartable
-        E_v         |  Evaporation coefficient [1/s]
-        V_i         |  Volume of droplet i [m^3]
+        E_v         |  Evaporation coefficient, the entry Cg [m^2/s]
+        v           |  Volume of a drop, pi d^3/6 [m^3]
+        d           |  Diameter of a drop [m]
     \endvartable
 
 SourceFiles
@@ -89,12 +97,12 @@ public:
 
     // Member Functions
 
-        //- Growth kernel
+        //- Rate of change of the diameter of a particle of diameter d,
+        //  dd/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
-            const bool lengthBased,
-            const label environment
+            const label environment = 0
         ) const;
 
 };

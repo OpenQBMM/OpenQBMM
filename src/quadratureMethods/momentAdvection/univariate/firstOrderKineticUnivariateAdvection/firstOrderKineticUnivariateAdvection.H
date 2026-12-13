@@ -27,7 +27,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::firstOrderKinetic
+    Foam::univariateAdvection::firstOrderKinetic
 
 Description
     First-order univariate moment advection with kinetic scheme.

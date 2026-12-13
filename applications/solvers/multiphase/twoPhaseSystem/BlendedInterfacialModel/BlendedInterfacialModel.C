@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 2017-05-24 Jeff Heylmun:    Added return functions for acceleration
@@ -34,7 +37,7 @@ License
 
 template<class modelType>
 template<class GeometricField>
-void Foam::BlendedInterfacialModel<modelType>::correctFixedFluxBCs
+void Foam::denseAG::BlendedInterfacialModel<modelType>::correctFixedFluxBCs
 (
     GeometricField& field
 ) const
@@ -61,7 +64,7 @@ void Foam::BlendedInterfacialModel<modelType>::correctFixedFluxBCs
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 template<class modelType>
-Foam::BlendedInterfacialModel<modelType>::BlendedInterfacialModel
+Foam::denseAG::BlendedInterfacialModel<modelType>::BlendedInterfacialModel
 (
     const phasePair::dictTable& modelTable,
     const blendingMethod& blending,
@@ -118,7 +121,7 @@ Foam::BlendedInterfacialModel<modelType>::BlendedInterfacialModel
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
 template<class modelType>
-Foam::BlendedInterfacialModel<modelType>::~BlendedInterfacialModel()
+Foam::denseAG::BlendedInterfacialModel<modelType>::~BlendedInterfacialModel()
 {}
 
 
@@ -126,7 +129,7 @@ Foam::BlendedInterfacialModel<modelType>::~BlendedInterfacialModel()
 
 template<class modelType>
 Foam::tmp<Foam::volScalarField>
-Foam::BlendedInterfacialModel<modelType>::K
+Foam::denseAG::BlendedInterfacialModel<modelType>::K
 (
     const label nodei,
     const label nodej
@@ -192,7 +195,7 @@ Foam::BlendedInterfacialModel<modelType>::K
 
 template<class modelType>
 Foam::tmp<Foam::volScalarField>
-Foam::BlendedInterfacialModel<modelType>::K() const
+Foam::denseAG::BlendedInterfacialModel<modelType>::K() const
 {
     tmp<volScalarField> f1, f2;
 
@@ -254,7 +257,7 @@ Foam::BlendedInterfacialModel<modelType>::K() const
 
 template<class modelType>
 Foam::tmp<Foam::surfaceScalarField>
-Foam::BlendedInterfacialModel<modelType>::Kf
+Foam::denseAG::BlendedInterfacialModel<modelType>::Kf
 (
     const label nodei,
     const label nodej
@@ -326,7 +329,7 @@ Foam::BlendedInterfacialModel<modelType>::Kf
 
 template<class modelType>
 Foam::tmp<Foam::surfaceScalarField>
-Foam::BlendedInterfacialModel<modelType>::Kf() const
+Foam::denseAG::BlendedInterfacialModel<modelType>::Kf() const
 {
     tmp<surfaceScalarField> f1, f2;
 
@@ -395,7 +398,7 @@ Foam::BlendedInterfacialModel<modelType>::Kf() const
 template<class modelType>
 template<class Type>
 Foam::tmp<Foam::GeometricField<Type, Foam::fvPatchField, Foam::volMesh>>
-Foam::BlendedInterfacialModel<modelType>::F
+Foam::denseAG::BlendedInterfacialModel<modelType>::F
 (
     const label nodei,
     const label nodej
@@ -462,7 +465,7 @@ Foam::BlendedInterfacialModel<modelType>::F
 template<class modelType>
 template<class Type>
 Foam::tmp<Foam::GeometricField<Type, Foam::fvPatchField, Foam::volMesh>>
-Foam::BlendedInterfacialModel<modelType>::F() const
+Foam::denseAG::BlendedInterfacialModel<modelType>::F() const
 {
     tmp<volScalarField> f1, f2;
 
@@ -524,7 +527,7 @@ Foam::BlendedInterfacialModel<modelType>::F() const
 
 template<class modelType>
 Foam::tmp<Foam::surfaceScalarField>
-Foam::BlendedInterfacialModel<modelType>::Ff
+Foam::denseAG::BlendedInterfacialModel<modelType>::Ff
 (
     const label nodei,
     const label nodej
@@ -596,7 +599,7 @@ Foam::BlendedInterfacialModel<modelType>::Ff
 
 template<class modelType>
 Foam::tmp<Foam::surfaceScalarField>
-Foam::BlendedInterfacialModel<modelType>::Ff() const
+Foam::denseAG::BlendedInterfacialModel<modelType>::Ff() const
 {
     tmp<surfaceScalarField> f1, f2;
 
@@ -664,7 +667,7 @@ Foam::BlendedInterfacialModel<modelType>::Ff() const
 
 template<class modelType>
 Foam::tmp<Foam::volScalarField>
-Foam::BlendedInterfacialModel<modelType>::D
+Foam::denseAG::BlendedInterfacialModel<modelType>::D
 (
     const label nodei,
     const label nodej
@@ -730,7 +733,7 @@ Foam::BlendedInterfacialModel<modelType>::D
 
 template<class modelType>
 Foam::tmp<Foam::volScalarField>
-Foam::BlendedInterfacialModel<modelType>::D() const
+Foam::denseAG::BlendedInterfacialModel<modelType>::D() const
 {
     tmp<volScalarField> f1, f2;
 
@@ -791,7 +794,7 @@ Foam::BlendedInterfacialModel<modelType>::D() const
 
 
 template<class modelType>
-bool Foam::BlendedInterfacialModel<modelType>::hasModel
+bool Foam::denseAG::BlendedInterfacialModel<modelType>::hasModel
 (
     const class phaseModel& phase
 ) const
@@ -804,7 +807,7 @@ bool Foam::BlendedInterfacialModel<modelType>::hasModel
 
 
 template<class modelType>
-const modelType& Foam::BlendedInterfacialModel<modelType>::phaseModel
+const modelType& Foam::denseAG::BlendedInterfacialModel<modelType>::phaseModel
 (
     const class phaseModel& phase
 ) const

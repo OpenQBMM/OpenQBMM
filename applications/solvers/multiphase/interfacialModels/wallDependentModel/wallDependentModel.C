@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -28,7 +31,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallDependentModel::wallDependentModel(const fvMesh& mesh)
+Foam::denseAG::wallDependentModel::wallDependentModel(const fvMesh& mesh)
 :
     mesh_(mesh)
 {}
@@ -36,19 +39,19 @@ Foam::wallDependentModel::wallDependentModel(const fvMesh& mesh)
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallDependentModel::~wallDependentModel()
+Foam::denseAG::wallDependentModel::~wallDependentModel()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-const Foam::volScalarField& Foam::wallDependentModel::yWall() const
+const Foam::volScalarField& Foam::denseAG::wallDependentModel::yWall() const
 {
     return wallDist::New(mesh_).y();
 }
 
 
-const Foam::volVectorField& Foam::wallDependentModel::nWall() const
+const Foam::volVectorField& Foam::denseAG::wallDependentModel::nWall() const
 {
     return wallDist::New(mesh_).n();
 }

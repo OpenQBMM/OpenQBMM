@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,6 +30,15 @@ License
 
 #include "BoltzmannCollision.H"
 #include "constants.H"
+#include "velocityMomentAdvection.H"
+#include "reflectiveFvQuadraturePatch.H"
+#include "symmetryFvQuadraturePatch.H"
+#include "firstOrderKineticVelocityAdvection.H"
+#include "emptyFvPatch.H"
+#include "cyclicFvPatch.H"
+#include "processorFvPatch.H"
+#include "processorCyclicFvPatch.H"
+#include "linear.H"
 #include "addToRunTimeSelectionTable.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -53,20 +62,18 @@ namespace collisionKernels
 }
 
 
-// * * * * * * * * * * * * * * Static Functions  * * * * * * * * * * * * * * //
+// * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * * //
 
 void
 Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision::updateI
 (
-    const label celli,
-    const label node1,
-    const label node2,
-    const scalar omega
+    const vector& u1,
+    const vector& u2,
+    const scalar omega,
+    const bool zeroOrder,
+    const bool firstOrder
 )
 {
-    const vector& u1 = quadrature_.nodes()[node1].velocityAbscissae()[celli];
-    const vector& u2 = quadrature_.nodes()[node2].velocityAbscissae()[celli];
-
     // Store powers of velocities to reduce evaluations
     vector g = u1 - u2;
     scalarList omegaPow(6, omega);
@@ -85,34 +92,152 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision::updateI
     }
 
     // Update coefficients for zero order terms
-    forAllIter(List<momentFunction>, coefficientFunctions_, iter)
+    if (zeroOrder)
     {
-        (*iter)(Is_, omegaPow, gPow, gMagSqr, vPow);
+        forAllIter(List<momentFunction>, coefficientFunctions_, iter)
+        {
+            (*iter)(Is_, omegaPow, gPow, gMagSqr, vPow);
+        }
     }
 
-    // Update first order (Enskog) terms if used
-    if (Enskog_)
+    // Update first order (Enskog) terms
+    if (firstOrder)
     {
-        forAllIter(List<momentFunction>, enskogFunctions_[0], iter)
+        forAll(enskogFunctions_, cmpt)
         {
-            (*iter)(I1s_[0], omegaPow, gPow, gMagSqr, vPow);
-        }
-
-        if (nDimensions_ > 1)
-        {
-            forAllIter(List<momentFunction>, enskogFunctions_[1], iter)
+            forAllIter(List<momentFunction>, enskogFunctions_[cmpt], iter)
             {
-                (*iter)(I1s_[1], omegaPow, gPow, gMagSqr, vPow);
-            }
-        }
-        if (nDimensions_ > 2)
-        {
-            forAllIter(List<momentFunction>, enskogFunctions_[2], iter)
-            {
-                (*iter)(I1s_[2], omegaPow, gPow, gMagSqr, vPow);
+                (*iter)(I1s_[cmpt], omegaPow, gPow, gMagSqr, vPow);
             }
         }
     }
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::waveSpeed
+(
+    const scalar alpha,
+    const scalar Theta
+) const
+{
+    // With Z = 1 + 4 omega g0 alpha and the energy (nD/2) Theta of nD
+    // velocity components, the acoustic waves of the dense gas have
+    // c^2 = Theta (d(alpha Z)/dalpha + 2 Z^2/nD), of which
+    // (1 + 2/nD) Theta is the share of the free transport, which its own
+    // flux carries, and the rest that of the collisional flux. It vanishes
+    // with g0 alpha
+    const scalar g = g0(alpha);
+
+    const scalar dg0 = dg0dAlpha(alpha);
+    const scalar Z = 1.0 + 4.0*omega_*g*alpha;
+
+    const scalar dalphaZ =
+        1.0 + 8.0*omega_*alpha*g + 4.0*omega_*sqr(alpha)*dg0;
+
+    return sqrt
+    (
+        max(Theta, scalar(0))
+       *(dalphaZ - 1.0 + 2.0*(sqr(Z) - 1.0)/nDimensions_)
+    );
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::nodeMoment
+(
+    const label momenti,
+    const scalarList& w,
+    const List<vector>& u
+) const
+{
+    const labelList& momentOrder = momentOrders_[momenti];
+
+    scalar moment = 0;
+
+    forAll(w, a)
+    {
+        scalar psi = w[a];
+
+        forAll(velocityIndexes_, cmpt)
+        {
+            psi *= pow(u[a][cmpt], momentOrder[velocityIndexes_[cmpt]]);
+        }
+
+        moment += psi;
+    }
+
+    return moment;
+}
+
+
+void
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::addPairSum
+(
+    const scalarList& wA,
+    const List<vector>& uA,
+    const scalarList& wB,
+    const List<vector>& uB,
+    const vector& S,
+    const scalar factor,
+    scalarList& sum
+)
+{
+    forAll(wA, a)
+    {
+        if (wA[a] <= 0)
+        {
+            continue;
+        }
+
+        forAll(wB, b)
+        {
+            if (wB[b] <= 0)
+            {
+                continue;
+            }
+
+            updateI(uA[a], uB[b], omega_, false, true);
+
+            const scalar coeff = factor*wA[a]*wB[b];
+
+            forAll(sum, momenti)
+            {
+                const label orderi = velocityOrderIndex_[momenti];
+
+                scalar IS = 0;
+
+                forAll(I1s_, m)
+                {
+                    IS += I1s_[m][orderi]*S[m];
+                }
+
+                sum[momenti] += coeff*IS;
+            }
+        }
+    }
+}
+
+
+void
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::faceFlux
+(
+    const scalarList& wOwn,
+    const List<vector>& uOwn,
+    const scalarList& wNei,
+    const List<vector>& uNei,
+    const vector& S,
+    scalarList& flux
+)
+{
+    // The pairs of particles in contact through the face are those of a
+    // particle of one side and one of the other
+    addPairSum(wOwn, uOwn, wNei, uNei, S, 0.5, flux);
+    addPairSum(wNei, uNei, wOwn, uOwn, S, 0.5, flux);
 }
 
 
@@ -134,8 +259,10 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
     Is_(velocityMomentOrders_.size(), velocityMomentOrders_, Zero),
     I1s_(velocityIndexes_.size()),
     Cs_(momentOrders_.size(), momentOrders_),
-    gradWs_(),
-    Gs_(momentOrders_.size(), momentOrders_)
+    velocityOrderIndex_(momentOrders_.size(), 0),
+    phiGs_(momentOrders_.size(), momentOrders_),
+    C1s_(momentOrders_.size(), momentOrders_),
+    spatialTermsTimeIndex_(-1)
 {
     implicit_ = false;
     forAll(Cs_, mi)
@@ -166,6 +293,20 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
 
     if (Enskog_)
     {
+        // The first-order terms are those of a monodisperse system of one
+        // velocity distribution
+        if (sizeIndex_ != -1 || scalarIndexes_.size())
+        {
+            FatalIOErrorInFunction(dict)
+                << "The first-order terms of the Boltzmann collision "
+                << "integral (Enskog on) are available for a monodisperse "
+                << "system with no internal coordinate other than the "
+                << "velocity." << exit(FatalIOError);
+        }
+
+        // One list of functions for each component of the velocity
+        enskogFunctions_.setSize(velocityIndexes_.size());
+
         forAll(velocityIndexes_, cmpt)
         {
             I1s_.set
@@ -180,28 +321,14 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
             );
         }
 
-        gradWs_.resize(quadrature_.nodes().size());
-
-        forAll(gradWs_, nodei)
-        {
-            gradWs_.set
-            (
-                nodei,
-                new volVectorField
-                (
-                    fvc::grad(quadrature.nodes()[nodei].weight())
-                )
-            );
-        }
-
-        forAll(Gs_, mi)
+        forAll(momentOrders_, mi)
         {
             const labelList& momentOrder = momentOrders_[mi];
 
-            Gs_.set
+            phiGs_.set
             (
                 mi,
-                new volVectorField
+                new surfaceScalarField
                 (
                     IOobject
                     (
@@ -218,16 +345,41 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
                         mesh
                     ),
                     mesh,
-                    dimensionedVector
+                    dimensionedScalar
                     (
                         "zero",
-                        quadrature_.moments()(momentOrder).dimensions()*dimLength/dimTime,
+                        quadrature_.moments()[mi].dimensions()
+                       *dimVelocity*dimArea,
                         Zero
-                    ),
-                    wordList
+                    )
+                )
+            );
+
+            C1s_.set
+            (
+                mi,
+                new volScalarField
+                (
+                    IOobject
                     (
-                        quadrature_.moments()[0].boundaryField().size(), 
-                        "zeroGradient"
+                        IOobject::groupName
+                        (
+                            IOobject::groupName
+                            (
+                                "collisionalSource1",
+                                mappedScalarList::listToWord(momentOrder)
+                            ),
+                            quadrature_.moments()[0].group()
+                        ),
+                        mesh.time().timeName(),
+                        mesh
+                    ),
+                    mesh,
+                    dimensionedScalar
+                    (
+                        "zero",
+                        quadrature_.moments()[mi].dimensions()/dimTime,
+                        Zero
                     )
                 )
             );
@@ -309,6 +461,55 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
 //     addIFunction2(map, 2,5)
 //     addIFunction3(map, 5,0,2)
 //     addIFunction2(map, 5,2)
+
+    forAll(momentOrders_, mi)
+    {
+        labelList vMomentOrder(velocityIndexes_.size(), 0);
+
+        forAll(velocityIndexes_, cmpt)
+        {
+            vMomentOrder[cmpt] = momentOrders_[mi][velocityIndexes_[cmpt]];
+        }
+
+        forAll(velocityMomentOrders_, vmi)
+        {
+            if (velocityMomentOrders_[vmi] == vMomentOrder)
+            {
+                velocityOrderIndex_[mi] = vmi;
+            }
+        }
+    }
+
+    // A velocity moment left unmarked has no coefficient function, and the
+    // kernel would give it no source
+    labelListList missingOrders;
+
+    forAll(map, mi)
+    {
+        if (map[mi] == 0)
+        {
+            missingOrders.append(velocityMomentOrders_[mi]);
+        }
+    }
+
+    if (missingOrders.size())
+    {
+        FatalIOErrorInFunction(dict)
+            << "The Boltzmann collision kernel has no coefficients for the "
+            << "velocity moments of orders" << nl;
+
+        forAll(missingOrders, mi)
+        {
+            FatalIOError
+                << "        " << missingOrders[mi] << nl;
+        }
+
+        FatalIOError
+            << "    of the moment set." << nl
+            << "    Its coefficients cover the orders up to three, and "
+            << "(4 0 0), (0 4 0) and (0 0 4)." << nl
+            << exit(FatalIOError);
+    }
 }
 
 
@@ -321,20 +522,6 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision::
-preUpdate()
-{
-    if (Enskog_)
-    {
-        forAll(gradWs_, nodei)
-        {
-            gradWs_[nodei] = 
-                fvc::grad(quadrature_.nodes()[nodei].weight());
-        }
-    }
-}
-
-
 void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
 ::updateCells
 (
@@ -346,22 +533,12 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
         Cs_[momenti][celli] = Zero;
     }
 
-    if (Enskog_)
-    {
-        forAll(Gs_, momenti)
-        {
-            Gs_[momenti][celli] = Zero;
-        }
-    }
-
-    scalar alpha = quadrature_.moments()(0)[celli];
-    scalar alphac = 1.0 - alpha;
+    const scalar alpha = quadrature_.moments()(0)[celli];
 
     // Monodisperse case
     if (sizeIndex_ == -1)
     {
-        scalar c = min(alpha/0.63, 0.999);
-        scalar g0 = (2.0 - c)/(2.0*pow3(1.0 - c)) + 1.1603*c;
+        const scalar g0c = g0(alpha);
 
         forAll(quadrature_.nodes(), nodei)
         {
@@ -370,7 +547,14 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
             forAll(quadrature_.nodes(), nodej)
             {
                 const volVelocityNode& node2 = quadrature_.nodes()[nodej];
-                updateI(celli, nodei, nodej, omega_);
+                updateI
+                (
+                    node1.velocityAbscissae()[celli],
+                    node2.velocityAbscissae()[celli],
+                    omega_,
+                    true,
+                    false
+                );
 
                 forAll(Cs_, momenti)
                 {
@@ -385,7 +569,7 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
 
                     //- Zero order source term
                     scalar cSource =
-                        6.0*g0/dp_()[celli]
+                        6.0*g0c/dp_()[celli]
                        *node1.weight()[celli]
                        *node2.weight()[celli]
                        *mag
@@ -394,33 +578,6 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
                           - node2.velocityAbscissae()[celli]
                         )
                        *Is_(vMomentOrder);
-
-                    //- Enskog term
-                    if (Enskog_)
-                    {
-                        scalar eSource(0);
-
-                        forAll(velocityIndexes_, m)
-                        {
-                            scalar I1m = I1s_[m](vMomentOrder);
-                            eSource +=
-                                I1m
-                               *(
-                                    node2.weight()[celli]
-                                   *gradWs_[nodei][celli][m]
-                                  - node1.weight()[celli]
-                                   *gradWs_[nodej][celli][m]
-                                );
-
-                            Gs_[momenti][celli][m] +=
-                                3.0*g0
-                               *I1m
-                               *node1.weight()[celli]
-                               *node2.weight()[celli];
-                        }
-
-                        cSource += 3.0*g0*eSource;
-                    }
 
                     // Integrate over non-velocity components
                     forAll(scalarIndexes_, cmpt)
@@ -433,11 +590,6 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
                             );
 
                         cSource *= absCmpt;
-
-                        if (Enskog_)
-                        {
-                            Gs_[momenti][celli] *= absCmpt;
-                        }
                     }
 
                     Cs_[momenti][celli] += cSource;
@@ -448,7 +600,33 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
         return;
     }
 
-    // Polydisperse case
+    // Polydisperse case. The radial distribution of a pair is that of
+    // Santos et al., on the Sauter mean diameter of all the nodes of the
+    // cell, of every size and velocity, that carry particles, as in BGK:
+    // the diameter of a node of residual weight collapses on minD, and
+    // would weigh on the sum through 1/d. The weight of a node is its
+    // volume fraction, so that the diameter is sum_k w_k/sum_k (w_k/d_k).
+    scalar sumW = 0;
+    scalar sumWByD = 0;
+
+    forAll(quadrature_.nodes(), nodei)
+    {
+        const scalar w = quadrature_.nodes()[nodei].weight()[celli];
+
+        if (w > minM0_)
+        {
+            sumW += w;
+            sumWByD += w/d(nodeIndexes_[nodei][sizeIndex_], celli);
+        }
+    }
+
+    if (sumWByD <= 0)
+    {
+        return;
+    }
+
+    const scalar d32 = sumW/sumWByD;
+
     forAll(quadrature_.nodes(), nodei)
     {
         const label sizei = nodeIndexes_[nodei][sizeIndex_];
@@ -456,7 +634,6 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
         scalar d1 = d(sizei, celli);
         scalar V1 = Foam::constant::mathematical::pi/6.0*pow3(d1);
         scalar mass1 = V1*rhos_[sizei];
-        scalar n1 = node1.weight()[celli]/V1;
 
         forAll(quadrature_.nodes(), nodej)
         {
@@ -465,23 +642,23 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
             scalar d2 = d(sizej, celli);
             scalar V2 = Foam::constant::mathematical::pi/6.0*pow3(d2);
             scalar mass2 = V2*rhos_[sizej];
-            scalar n2 = node2.weight()[celli]/V2;
 
             scalar d12 = (d1 + d2)*0.5;
             scalar XiSqr = sqr(d12/d2);
             scalar omega = mass2*(1.0 + e_)/(mass1 + mass2);
 
-            scalar xi = Foam::constant::mathematical::pi*(n1*sqr(d1) 
-                + n2*sqr(d2))/6.0;
-
-            scalar g012 =
-                1.0/alphac
-              + 1.5*xi*d1*d2/(sqr(alphac)*(d12))
-              + 0.5*sqr(xi)/pow3(alphac)*sqr(d1*d2/d12);
+            const scalar g012 = g0Pair(alpha, d32, d1, d2);
 
             if (omega > SMALL)
             {
-                updateI(celli, nodei, nodej, omega);
+                updateI
+                (
+                    node1.velocityAbscissae()[celli],
+                    node2.velocityAbscissae()[celli],
+                    omega,
+                    true,
+                    false
+                );
 
                 forAll(Cs_, momenti)
                 {
@@ -506,31 +683,6 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
                         )
                        *Is_(vMomentOrder);
 
-                    //- Enskog term
-                    if (Enskog_)
-                    {
-                        scalar enskogCoeff = 3.0*XiSqr*g012*d1/d2;
-                        scalar eSource(0);
-                        forAll(velocityIndexes_, m)
-                        {
-                            scalar I1m = I1s_[m](vMomentOrder);
-                            eSource +=
-                                I1m
-                               *(
-                                    d1*node2.weight()[celli]
-                                   *gradWs_[nodei][celli][m]
-                                  - d2*node1.weight()[celli]
-                                   *gradWs_[nodej][celli][m]
-                                );
-                            Gs_[momenti][celli][m] =
-                                enskogCoeff
-                               *I1m
-                               *node1.weight()[celli]
-                               *node2.weight()[celli];
-                        }
-                        cSource += enskogCoeff*eSource;
-                    }
-
                     // Integrate over non-velocity abscissae
                     forAll(scalarIndexes_, cmpt)
                     {
@@ -541,11 +693,6 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
                                 momentOrder[scalarIndexes_[cmpt]]
                             );
                         cSource *= absCmpt;
-
-                        if (Enskog_)
-                        {
-                            Gs_[momenti][celli] *= absCmpt;
-                        }
                     }
 
                     Cs_[momenti][celli] += cSource;
@@ -553,6 +700,448 @@ void Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
             }
         }
     }
+}
+
+
+void
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::checkPatches(const velocityMomentAdvection& advection) const
+{
+    // The flux is that of the nodes a kinetic scheme puts on the faces
+    if (!isA<velocityAdvection::firstOrderKinetic>(advection))
+    {
+        FatalErrorInFunction
+            << "The first-order terms of the collision integral (Enskog on) "
+            << "are available with the kinetic advection schemes, not with "
+            << advection.type() << abort(FatalError);
+    }
+
+    const fvBoundaryMesh& bMesh = mesh_.boundary();
+    const PtrList<fvQuadraturePatch>& boundaries = advection.boundaries();
+
+    forAll(bMesh, patchi)
+    {
+        const fvPatch& patch = bMesh[patchi];
+
+        // Across a cyclic or a processor patch the nodes are those of the
+        // cell of the other side. Those of a processor patch that is part
+        // of a cyclic one with a rotation are not turned
+        if
+        (
+            isA<emptyFvPatch>(patch)
+         || isA<cyclicFvPatch>(patch)
+         || (
+                isA<processorFvPatch>(patch)
+             && (
+                    !isA<processorCyclicFvPatch>(patch)
+                 || refCast<const coupledFvPatch>(patch).parallel()
+                )
+            )
+        )
+        {
+            continue;
+        }
+
+        if (patch.coupled())
+        {
+            FatalErrorInFunction
+                << "The first-order terms of the collision integral (Enskog "
+                << "on) are not available on the coupled patch "
+                << patch.name() << " of type " << patch.type()
+                << abort(FatalError);
+        }
+
+        const fvQuadraturePatch& qPatch = boundaries[patchi];
+
+        // A plane of symmetry and a specular wall put the mirrored nodes
+        // on the other side of the face
+        if
+        (
+            isType<symmetryFvQuadraturePatch>(qPatch)
+         || (
+                isType<reflectiveFvQuadraturePatch>(qPatch)
+             && refCast<const reflectiveFvQuadraturePatch>(qPatch).e() == 1
+            )
+        )
+        {
+            continue;
+        }
+
+        FatalErrorInFunction
+            << "The first-order terms of the collision integral (Enskog on) "
+            << "are available on cyclic and processor patches, on symmetry "
+            << "patches and on reflective patches of unit restitution "
+            << "coefficient." << nl
+            << "    Patch " << patch.name() << " has the condition "
+            << qPatch.type() << " on a patch of type " << patch.type()
+            << abort(FatalError);
+    }
+}
+
+
+void
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::updateSpatialTerms(const velocityMomentAdvection& advection)
+{
+    if (spatialTermsTimeIndex_ == -1)
+    {
+        checkPatches(advection);
+    }
+
+    spatialTermsTimeIndex_ = mesh_.time().timeIndex();
+
+    const PtrList<volVelocityNode>& nodes = quadrature_.nodes();
+    const PtrList<surfaceVelocityNode>& nodesOwn = advection.nodesOwn();
+    const PtrList<surfaceVelocityNode>& nodesNei = advection.nodesNei();
+
+    const label nNodes = nodes.size();
+
+    const volScalarField& alpha = quadrature_.moments()(0);
+
+    // The radial distribution function of a face is that of the volume
+    // fraction at the face, where the particles are in contact
+    const surfaceScalarField alphaf(linearInterpolate(alpha));
+
+    const labelUList& own = mesh_.owner();
+    const labelUList& nei = mesh_.neighbour();
+    const surfaceVectorField& Sf = mesh_.Sf();
+    const surfaceScalarField& weights = mesh_.weights();
+
+    forAll(phiGs_, mi)
+    {
+        phiGs_[mi] = dimensionedScalar(phiGs_[mi].dimensions(), Zero);
+        C1s_[mi] = dimensionedScalar(C1s_[mi].dimensions(), Zero);
+    }
+
+    scalarList wO(nNodes);
+    scalarList wN(nNodes);
+    List<vector> uO(nNodes);
+    List<vector> uN(nNodes);
+    scalarList sum(momentOrders_.size());
+
+    // Speed of the waves of the collisional flux in every cell
+    const volScalarField cs(waveSpeeds());
+
+    const PtrList<volVelocityMoment>& moments = quadrature_.moments();
+
+    forAll(own, facei)
+    {
+        const label o = own[facei];
+        const label n = nei[facei];
+        const vector& S = Sf[facei];
+
+        // Collisional flux, on the nodes the advection put on the face
+        forAll(nodes, a)
+        {
+            wO[a] = nodesOwn[a].weight()[facei];
+            uO[a] = nodesOwn[a].velocityAbscissae()[facei];
+            wN[a] = nodesNei[a].weight()[facei];
+            uN[a] = nodesNei[a].velocityAbscissae()[facei];
+        }
+
+        sum = Zero;
+        faceFlux(wO, uO, wN, uN, S, sum);
+
+        const scalar g0f = g0(alphaf[facei]);
+
+        // The collisional flux carries waves of its own, which the nodes
+        // do not: it is given the dissipation of their speed, the flux of
+        // the moments from the cell that holds more of them to the one
+        // that holds less
+        const scalar af = max(cs[o], cs[n])*mag(S);
+
+        forAll(sum, mi)
+        {
+            phiGs_[mi][facei] =
+                3.0*g0f*sum[mi]
+              - 0.5*af*(moments[mi][n] - moments[mi][o]);
+        }
+
+        // First-order source. The sums over the nodes of a cell of
+        // n_i I(v_i, v_i - v_j) and of n_j I(v_i, v_i - v_j), with the
+        // other velocity that of a node of the cell the source is of, are
+        // linear in the moments of the nodes, of orders up to one above
+        // that of the moment: their gradient is taken by the theorem of
+        // Gauss on linear face values. The sums of a cell with itself
+        // cancel, and those with the cell across the face are left
+        forAll(nodes, a)
+        {
+            wO[a] = nodes[a].weight()[o];
+            uO[a] = nodes[a].velocityAbscissae()[o];
+            wN[a] = nodes[a].weight()[n];
+            uN[a] = nodes[a].velocityAbscissae()[n];
+        }
+
+        sum = Zero;
+        addPairSum(wN, uN, wO, uO, S, 1.0, sum);
+        addPairSum(wO, uO, wN, uN, S, -1.0, sum);
+
+        const scalar w = weights[facei];
+
+        forAll(sum, mi)
+        {
+            C1s_[mi][o] += (1.0 - w)*sum[mi];
+            C1s_[mi][n] += w*sum[mi];
+        }
+    }
+
+    forAll(mesh_.boundary(), patchi)
+    {
+        const fvPatch& patch = mesh_.boundary()[patchi];
+
+        if (isA<emptyFvPatch>(patch) || !patch.size())
+        {
+            continue;
+        }
+
+        const labelUList& faceCells = patch.faceCells();
+        const vectorField& pSf = patch.Sf();
+        const scalarField& pWeights = weights.boundaryField()[patchi];
+        const scalarField& pAlphaf = alphaf.boundaryField()[patchi];
+
+        // Fluxes of the moments through the patch
+        UPtrList<scalarField> pPhiGs(phiGs_.size());
+
+        forAll(phiGs_, mi)
+        {
+            pPhiGs.set(mi, &phiGs_[mi].boundaryFieldRef()[patchi]);
+        }
+
+        // Nodes of the cells across a coupled patch
+        List<scalarField> wAcross(nNodes);
+        List<vectorField> uAcross(nNodes);
+
+        scalarField aAcross;
+
+        if (patch.coupled())
+        {
+            aAcross = cs.boundaryField()[patchi].patchNeighbourField();
+
+            forAll(nodes, a)
+            {
+                wAcross[a] =
+                    nodes[a].weight().boundaryField()[patchi]
+                   .patchNeighbourField();
+
+                uAcross[a] =
+                    nodes[a].velocityAbscissae().boundaryField()[patchi]
+                   .patchNeighbourField();
+            }
+        }
+
+        forAll(faceCells, i)
+        {
+            const label celli = faceCells[i];
+            const vector& S = pSf[i];
+
+            forAll(nodes, a)
+            {
+                wO[a] = nodesOwn[a].weight().boundaryField()[patchi][i];
+                uO[a] =
+                    nodesOwn[a].velocityAbscissae().boundaryField()[patchi][i];
+                wN[a] = nodesNei[a].weight().boundaryField()[patchi][i];
+                uN[a] =
+                    nodesNei[a].velocityAbscissae().boundaryField()[patchi][i];
+            }
+
+            sum = Zero;
+            faceFlux(wO, uO, wN, uN, S, sum);
+
+            // Against its mirror image the cell is at its own volume
+            // fraction
+            const scalar g0f =
+                g0(patch.coupled() ? pAlphaf[i] : alpha[celli]);
+
+            forAll(sum, mi)
+            {
+                pPhiGs[mi][i] = 3.0*g0f*sum[mi];
+            }
+
+            // Across a coupled patch the cell of the other side; on a
+            // plane of symmetry or a specular wall the nodes of the cell
+            // mirrored, the face value being the mean of the two
+            scalar faceShare = 0.5;
+
+            forAll(nodes, a)
+            {
+                wO[a] = nodes[a].weight()[celli];
+                uO[a] = nodes[a].velocityAbscissae()[celli];
+            }
+
+            if (patch.coupled())
+            {
+                faceShare = 1.0 - pWeights[i];
+
+                forAll(nodes, a)
+                {
+                    wN[a] = wAcross[a][i];
+                    uN[a] = uAcross[a][i];
+                }
+            }
+            else
+            {
+                const vector nf(S/mag(S));
+
+                forAll(nodes, a)
+                {
+                    wN[a] = wO[a];
+                    uN[a] = uO[a] - 2.0*(uO[a] & nf)*nf;
+                }
+            }
+
+            sum = Zero;
+            addPairSum(wN, uN, wO, uO, S, 1.0, sum);
+            addPairSum(wO, uO, wN, uN, S, -1.0, sum);
+
+            // Dissipation of the flux, on the moments of the cell and of
+            // the nodes across the patch
+            const scalar af =
+                mag(S)
+               *(patch.coupled() ? max(cs[celli], aAcross[i]) : cs[celli]);
+
+            forAll(sum, mi)
+            {
+                C1s_[mi][celli] += faceShare*sum[mi];
+
+                pPhiGs[mi][i] -=
+                    0.5*af*(nodeMoment(mi, wN, uN) - nodeMoment(mi, wO, uO));
+            }
+        }
+    }
+
+    const scalarField& V = mesh_.V();
+
+    forAll(C1s_, mi)
+    {
+        scalarField& C1 = C1s_[mi].primitiveFieldRef();
+
+        forAll(C1, celli)
+        {
+            C1[celli] *= 3.0*g0(alpha[celli])/V[celli];
+        }
+    }
+}
+
+
+Foam::tmp<Foam::volScalarField>
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::waveSpeeds() const
+{
+    const PtrList<volVelocityNode>& nodes = quadrature_.nodes();
+
+    tmp<volScalarField> tcs
+    (
+        new volScalarField
+        (
+            IOobject
+            (
+                "collisionalWaveSpeed",
+                mesh_.time().timeName(),
+                mesh_
+            ),
+            mesh_,
+            dimensionedScalar(dimVelocity, Zero)
+        )
+    );
+
+    volScalarField& cs = tcs.ref();
+
+    // The volume fraction and the granular temperature of the nodes
+    forAll(cs, celli)
+    {
+        scalar n = 0;
+        vector U(Zero);
+
+        forAll(nodes, nodei)
+        {
+            n += nodes[nodei].weight()[celli];
+            U +=
+                nodes[nodei].weight()[celli]
+               *nodes[nodei].velocityAbscissae()[celli];
+        }
+
+        if (n > SMALL)
+        {
+            U /= n;
+
+            scalar Theta = 0;
+
+            forAll(nodes, nodei)
+            {
+                Theta +=
+                    nodes[nodei].weight()[celli]
+                   *magSqr(nodes[nodei].velocityAbscissae()[celli] - U);
+            }
+
+            cs[celli] = waveSpeed(n, Theta/(nDimensions_*n));
+        }
+    }
+
+    cs.correctBoundaryConditions();
+
+    return tcs;
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
+::CoNum() const
+{
+    if (!Enskog_)
+    {
+        return 0;
+    }
+
+    // The dissipation of the collisional flux takes out of a cell, over a
+    // step, the share sum_f a_f |S_f| dt/(2 V) of its moments
+    const volScalarField cs(waveSpeeds());
+
+    const labelUList& own = mesh_.owner();
+    const labelUList& nei = mesh_.neighbour();
+    const surfaceScalarField& magSf = mesh_.magSf();
+
+    scalarField rate(mesh_.nCells(), Zero);
+
+    forAll(own, facei)
+    {
+        const scalar af = 0.5*max(cs[own[facei]], cs[nei[facei]])*magSf[facei];
+
+        rate[own[facei]] += af;
+        rate[nei[facei]] += af;
+    }
+
+    forAll(mesh_.boundary(), patchi)
+    {
+        const fvPatch& patch = mesh_.boundary()[patchi];
+
+        if (isA<emptyFvPatch>(patch) || !patch.size())
+        {
+            continue;
+        }
+
+        const labelUList& faceCells = patch.faceCells();
+        const scalarField& pMagSf = magSf.boundaryField()[patchi];
+
+        scalarField csAcross;
+
+        if (patch.coupled())
+        {
+            csAcross = cs.boundaryField()[patchi].patchNeighbourField();
+        }
+
+        forAll(faceCells, i)
+        {
+            const label celli = faceCells[i];
+
+            rate[celli] +=
+                0.5*pMagSf[i]
+               *(patch.coupled() ? max(cs[celli], csAcross[i]) : cs[celli]);
+        }
+    }
+
+    rate /= mesh_.V().field();
+
+    return gMax(rate)*mesh_.time().deltaTValue();
 }
 
 
@@ -581,11 +1170,23 @@ Foam::populationBalanceSubModels::collisionKernels::BoltzmannCollision
         )
     );
 
-    if (sizeIndex_ != -1 && Enskog_)
+    // The first-order terms are those of the spatial operator: minus the
+    // divergence of the collisional flux, and the source in the gradients
+    // of the moments
+    if (Enskog_)
     {
-        iSource.ref() -= fvc::div(Gs_(m.cmptOrders()))();
+        if (spatialTermsTimeIndex_ != mesh_.time().timeIndex())
+        {
+            FatalErrorInFunction
+                << "The first-order terms of the collision integral were "
+                << "not updated in this time step."
+                << abort(FatalError);
+        }
+
+        iSource.ref() -= fvc::div(phiGs_(m.cmptOrders()))();
+        iSource.ref() += C1s_(m.cmptOrders());
     }
-    
+
     return iSource;
 
 }

@@ -1,0 +1,71 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases
+(
+    gas
+);
+
+boundaries
+{
+    innerWall
+    {
+        type    zeroGradient;
+    }
+    outerWall
+    {
+        type    zeroGradient;
+    }
+    ends
+    {
+        type    zeroGradient;
+    }
+    back
+    {
+        type    wedge;
+    }
+    front
+    {
+        type    wedge;
+    }
+}
+
+// The gas at rest, the node all of it (its volume fraction that of
+// 0/alpha.gas, 0.95): the drag of the drops of the water, in solid-body
+// rotation, turns it within a few of its relaxation times of 2e-4 s
+gas
+{
+    type                alphaAndDiameterVelocity;
+    Radau               false;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension   [1 0 0 0 0 0 0];
+    abscissaDimension1  [0 1 -1 0 0 0 0];
+    abscissaDimension2  [0 1 -1 0 0 0 0];
+    abscissaDimension3  [0 1 -1 0 0 0 0];
+
+    internal
+    {
+        node0
+        {
+            rho         uniform 1.2;
+            diameter    uniform 3e-3;
+            alpha       uniform 1;
+            U           uniform (0 0 0);
+        }
+    }
+}
+
+// ************************************************************************* //

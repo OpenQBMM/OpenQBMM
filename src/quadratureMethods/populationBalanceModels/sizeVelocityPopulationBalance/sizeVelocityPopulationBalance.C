@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -65,7 +65,10 @@ Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
     aggregationKernel_(),
     breakupKernel_(),
     growthModel_(),
-    nucleationModel_()
+    nucleationModel_(),
+    Uc_(),
+    sourceShareName_(IOobject::groupName("sourceShare", name)),
+    sourceShare_(nullptr)
 {
     if (aggregation_)
     {
@@ -108,12 +111,51 @@ Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
 
     if (nucleation_)
     {
+        const dictionary& nucleationDict = dict.subDict("nucleationModel");
+
         nucleationModel_ =
             Foam::populationBalanceSubModels::nucleationModel::New
             (
-                dict.subDict("nucleationModel"),
+                nucleationDict,
                 phi_.mesh()
             );
+
+        // The nuclei form out of the continuous phase and follow it without
+        // slip at the size they appear with: in velocity space the source is
+        // a delta at Uc. Only the mean velocity is inherited, so nucleation
+        // adds no granular temperature.
+        const word continuousPhase
+        (
+            nucleationDict.lookupOrDefault("continuousPhase", word::null)
+        );
+
+        const word UcName(IOobject::groupName("U", continuousPhase));
+        const fvMesh& mesh = phi_.mesh();
+
+        if (!mesh.foundObject<volVectorField>(UcName))
+        {
+            FatalIOErrorInFunction(nucleationDict)
+                << "The nuclei are born with the velocity of the phase they "
+                << "form out of, and the field " << UcName << " does not "
+                << "exist." << nl
+                << "    Set continuousPhase to the name of that phase." << nl
+                << exit(FatalIOError);
+        }
+
+        Uc_.cref(mesh.lookupObject<volVectorField>(UcName));
+
+        // The size the nuclei are born with comes from the nucleation model,
+        // the value of any other internal coordinate is not modelled
+        const volVelocityNode& node0 = quadrature_.nodes()[0];
+
+        if (node0.sizeIndex() == -1 || node0.scalarIndexes().size() > 1)
+        {
+            FatalIOErrorInFunction(nucleationDict)
+                << "Nucleation needs a quadrature in which the size of the "
+                << "particles is the only internal coordinate other than "
+                << "their velocity." << nl
+                << exit(FatalIOError);
+        }
     }
 }
 
@@ -177,22 +219,21 @@ Foam::PDFTransportModels::populationBalanceModels
 {
     scalar source(0);
 
-//     if (nucleation_)
-//     {
-//         source += nucleationModel_->nucleationSource(momentOrder[0], celli);
-//     }
-
     // Collision source term
     if (collision_)
     {
         source += collisionKernel_->explicitCollisionSource(momentOrder, celli);
     }
 
+    // The share of the cell on which aggregation and breakup act
+    const scalar share = sourceShare_ ? (*sourceShare_)[celli] : scalar(1);
+
     // Aggregation source term
-    if (aggregation_)
+    if (aggregation_ && share > 0)
     {
         source +=
-            aggregationKernel_->aggregationSource
+            share
+           *aggregationKernel_->aggregationSource
             (
                 momentOrder,
                 celli,
@@ -201,11 +242,12 @@ Foam::PDFTransportModels::populationBalanceModels
             );
     }
 
-    // Breaku source term
-    if (breakup_)
+    // Breakup source term
+    if (breakup_ && share > 0)
     {
         source +=
-            breakupKernel_->breakupSource
+            share
+           *breakupKernel_->breakupSource
             (
                 momentOrder,
                 celli,
@@ -225,7 +267,91 @@ Foam::PDFTransportModels::populationBalanceModels
             );
     }
 
+    // Nucleation source term
+    if (nucleation_)
+    {
+        const volVelocityNode& node0 = quadrature.nodes()[0];
+
+        // J times the share of a nucleus in the moment, c x_0^(k + q)
+        // (quadratureNode)
+        scalar nSource =
+            node0.shareCoefficient(celli)
+           *nucleationModel_->nucleationSource
+            (
+                momentOrder[node0.sizeIndex()] + node0.shareOrder(),
+                celli,
+                environment
+            );
+
+        // The delta in velocity space multiplies the source of the size
+        // moment by the velocity of the nuclei, raised to the order of
+        // the moment in each of its components
+        const vector& Uc = Uc_()[celli];
+        const labelList& velocityIndexes = node0.velocityIndexes();
+
+        forAll(velocityIndexes, cmpt)
+        {
+            nSource *= pow(Uc[cmpt], momentOrder[velocityIndexes[cmpt]]);
+        }
+
+        source += nSource;
+    }
+
     return source;
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
+::lookupSourceShare()
+{
+    const fvMesh& mesh = phi_.mesh();
+
+    sourceShare_ =
+        mesh.foundObject<volScalarField>(sourceShareName_)
+      ? &mesh.lookupObject<volScalarField>(sourceShareName_)
+      : nullptr;
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
+::solve()
+{
+    lookupSourceShare();
+
+    // The kernels read the flow as it is at the start of the step
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+
+    velocityPopulationBalance::solve();
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
+::integrateSources()
+{
+    lookupSourceShare();
+
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+
+    velocityPopulationBalance::integrateSources();
 }
 
 // ************************************************************************* //

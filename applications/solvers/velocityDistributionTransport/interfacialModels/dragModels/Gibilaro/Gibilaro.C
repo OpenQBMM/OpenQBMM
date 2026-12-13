@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(Gibilaro, 0);
     addToRunTimeSelectionTable(dragModel, Gibilaro, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::Gibilaro::Gibilaro
+Foam::vdf::dragModels::Gibilaro::Gibilaro
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -56,13 +62,13 @@ Foam::dragModels::Gibilaro::Gibilaro
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::Gibilaro::~Gibilaro()
+Foam::vdf::dragModels::Gibilaro::~Gibilaro()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::Gibilaro::CdRe
+Foam::tmp<Foam::volScalarField> Foam::vdf::dragModels::Gibilaro::CdRe
 (
     const label nodei,
     const label nodej

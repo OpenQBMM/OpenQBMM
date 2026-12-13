@@ -1,0 +1,64 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      breakupProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The breakup of air bubbles in water of Luo and Svendsen (1996), which
+// Test-LuoSvendsen evaluates in every cell of the case
+
+// The defaults of the paper: 20 nodes on each integral
+LuoSvendsen
+{
+    breakupKernel       LuoSvendsen;
+    continuousPhase     water;
+    sigma               0.072;
+
+    daughterDistribution
+    {
+        daughterDistribution LuoSvendsen;
+    }
+}
+
+// The same with 64 nodes on each integral, close to the integrals
+converged
+{
+    breakupKernel       LuoSvendsen;
+    continuousPhase     water;
+    sigma               0.072;
+    nFractionNodes      64;
+    nEddySizeNodes      64;
+
+    daughterDistribution
+    {
+        daughterDistribution LuoSvendsen;
+    }
+}
+
+// The daughter distribution with entries of its own, which it does not take
+// from the kernel that holds it
+ownEntries
+{
+    breakupKernel       constant;
+    Cb                  Cb [0 0 -1 0 0 0 0] 3.0;
+
+    daughterDistribution
+    {
+        daughterDistribution LuoSvendsen;
+        continuousPhase     water;
+        sigma               0.072;
+    }
+}
+
+// ************************************************************************* //

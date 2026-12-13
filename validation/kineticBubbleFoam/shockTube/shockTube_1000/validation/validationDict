@@ -1,0 +1,86 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "validation";
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// The volume fraction of gas along the column, held against the kinematic
+// reference of the series (../kinematicReference.py): the six size classes
+// of the column as a drift-flux system, without virtual mass or dispersion,
+// on 8000 cells. The reference lacks what the solver has, so the difference
+// is reported and not judged.
+
+figures
+{
+    alpha
+    {
+        xLabel      "Height, $y$ [m]";
+        yLabel      "Volume fraction of gas, $\alpha$";
+        xRange      (0 1);
+        legend      "upper left";
+        curves
+        {
+            reference_0_3
+            {
+                file        "../../validationData/kinematicReference_0.3.dat";
+                label       "kinematic reference, $t = 0.3$ s";
+                color       "#1d1f20";
+            }
+            reference_0_6
+            {
+                file        "../../validationData/kinematicReference_0.6.dat";
+                label       "kinematic reference, $t = 0.6$ s";
+                color       "#5b5c60";
+            }
+            reference_1
+            {
+                file        "../../validationData/kinematicReference_1.dat";
+                label       "kinematic reference, $t = 1$ s";
+                color       "#9a9b9f";
+            }
+            OpenQBMM_0_3
+            {
+                file        "../postProcessing/sampleDict/0.3/column_alpha.air_d.air.xy";
+                label       "OpenQBMM, $t = 0.3$ s";
+                compare
+                {
+                    reference_0_3   report;
+                }
+            }
+            OpenQBMM_0_6
+            {
+                file        "../postProcessing/sampleDict/0.6/column_alpha.air_d.air.xy";
+                label       "OpenQBMM, $t = 0.6$ s";
+                compare
+                {
+                    reference_0_6   report;
+                }
+            }
+            OpenQBMM_1
+            {
+                file        "../postProcessing/sampleDict/1/column_alpha.air_d.air.xy";
+                label       "OpenQBMM, $t = 1$ s";
+                compare
+                {
+                    reference_1   report;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

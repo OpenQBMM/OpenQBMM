@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -37,6 +40,14 @@ License
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    //- The phase model under a name of its own: the macros below build the
+    //  names of the selection tables and of their entries from it, which
+    //  would otherwise be those of OpenFOAM's phaseModel
+    typedef vdf::phaseModel vdfTransportPhaseModel;
+}
+
 makeTurbulenceModelTypes
 (
     volScalarField,
@@ -44,7 +55,7 @@ makeTurbulenceModelTypes
     compressibleTurbulenceModel,
     PhaseCompressibleTurbulenceModel,
     ThermalDiffusivity,
-    phaseModel
+    vdfTransportPhaseModel
 );
 
 makeBaseTurbulenceModel
@@ -54,20 +65,20 @@ makeBaseTurbulenceModel
     compressibleTurbulenceModel,
     PhaseCompressibleTurbulenceModel,
     ThermalDiffusivity,
-    phaseModel
+    vdfTransportPhaseModel
 );
 
 #define makeLaminarModel(Type)                                                 \
     makeTemplatedLaminarModel                                                  \
-    (phaseModelPhaseCompressibleTurbulenceModel, laminar, Type)
+    (vdfTransportPhaseModelPhaseCompressibleTurbulenceModel, laminar, Type)
 
 #define makeRASModel(Type)                                                     \
     makeTemplatedTurbulenceModel                                               \
-    (phaseModelPhaseCompressibleTurbulenceModel, RAS, Type)
+    (vdfTransportPhaseModelPhaseCompressibleTurbulenceModel, RAS, Type)
 
 #define makeLESModel(Type)                                                     \
     makeTemplatedTurbulenceModel                                               \
-    (phaseModelPhaseCompressibleTurbulenceModel, LES, Type)
+    (vdfTransportPhaseModelPhaseCompressibleTurbulenceModel, LES, Type)
 
 #include "Stokes.H"
 makeLaminarModel(Stokes);

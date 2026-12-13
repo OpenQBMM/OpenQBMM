@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -41,6 +41,12 @@ namespace populationBalanceSubModels
     defineRunTimeSelectionTable(collisionKernel, dictionary);
 }
 }
+
+const Foam::scalar
+Foam::populationBalanceSubModels::collisionKernel::alphaFreezing = 0.49;
+
+const Foam::scalar
+Foam::populationBalanceSubModels::collisionKernel::alphaPacking = 0.64;
 
 
 // * * * * * * * * * * * * * * Static Functions  * * * * * * * * * * * * * * //
@@ -77,6 +83,72 @@ Foam::populationBalanceSubModels::collisionKernel::lookupOrInitialize
 }
 
 Foam::scalar
+Foam::populationBalanceSubModels::collisionKernel::g0(const scalar alpha)
+{
+    // A volume fraction at or above packing has no radial distribution,
+    // and would give an infinite or a negative collision frequency
+    if (alpha >= alphaPacking)
+    {
+        FatalErrorInFunction
+            << "Volume fraction " << alpha << " of the particles is not "
+            << "below packing, " << alphaPacking
+            << ": the radial distribution is not defined"
+            << exit(FatalError);
+    }
+
+    // Carnahan and Starling up to the freezing point
+    if (alpha <= alphaFreezing)
+    {
+        return (2.0 - alpha)/(2.0*pow3(1.0 - alpha));
+    }
+
+    const scalar g0f =
+        (2.0 - alphaFreezing)/(2.0*pow3(1.0 - alphaFreezing));
+
+    return g0f*(alphaPacking - alphaFreezing)/(alphaPacking - alpha);
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernel::dg0dAlpha
+(
+    const scalar alpha
+)
+{
+    // Called after g0, which stops the run at or above packing
+    // The derivative is discontinuous at the freezing point, where the
+    // radial distribution is continuous
+    if (alpha <= alphaFreezing)
+    {
+        return (5.0 - 2.0*alpha)/(2.0*pow4(1.0 - alpha));
+    }
+
+    const scalar g0f =
+        (2.0 - alphaFreezing)/(2.0*pow3(1.0 - alphaFreezing));
+
+    return g0f*(alphaPacking - alphaFreezing)/sqr(alphaPacking - alpha);
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernel::g0Pair
+(
+    const scalar alpha,
+    const scalar d32,
+    const scalar di,
+    const scalar dj
+)
+{
+    // The part of g0 above the radial distribution of the point particles,
+    // 1/(1 - alpha), scaled by the diameter of the pair relative to the
+    // Sauter mean diameter, which is one with a single size
+    const scalar gPoint = 1.0/(1.0 - alpha);
+
+    return gPoint + (g0(alpha) - gPoint)*2.0*di*dj/((di + dj)*d32);
+}
+
+
+Foam::scalar
 Foam::populationBalanceSubModels::collisionKernel::d
 (
     const label nodei,
@@ -97,7 +169,14 @@ Foam::populationBalanceSubModels::collisionKernel::d
     }
     else
     {
-        return cbrt(abscissa/rhos_[nodei]/Foam::constant::mathematical::pi*6.0);
+        // The diameter of a mass coordinate is floored as that of a length
+        // one is: the collision kernels divide by the volume and by the
+        // diameter of every size, including one whose abscissa is zero.
+        return max
+        (
+            cbrt(abscissa/rhos_[nodei]/Foam::constant::mathematical::pi*6.0),
+            minD_
+        );
     }
 }
 
@@ -122,6 +201,7 @@ Foam::populationBalanceSubModels::collisionKernel::collisionKernel
     nSizes_(0),
     rhos_(1),
     minD_(dict.lookupOrDefault("minD", SMALL)),
+    minM0_(dict.lookupOrDefault("minM0", 1.0e-10)),
     implicit_(dict_.lookupOrDefault("implicit", true))
 {
     if (sizeIndex_ != -1)
@@ -263,23 +343,5 @@ Foam::populationBalanceSubModels::collisionKernel::~collisionKernel()
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
-
-void Foam::populationBalanceSubModels::collisionKernel::preUpdate()
-{}
-
-
-void Foam::populationBalanceSubModels::collisionKernel::updateFields()
-{
-    if (!implicit_)
-    {
-        return;
-    }
-
-    forAll(quadrature_.moments()[0], celli)
-    {
-        updateCells(celli);
-    }
-}
-
 
 // ************************************************************************* //

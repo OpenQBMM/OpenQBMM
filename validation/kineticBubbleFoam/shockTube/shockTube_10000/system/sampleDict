@@ -1,0 +1,37 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      sampleDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+type            sets;
+libs            (sampling);
+
+setFormat       raw;
+interpolationScheme cell;
+
+// A raw set writes its fields in the order of their names: y, then
+// alpha.air and d.air
+fields          (alpha.air d.air);
+
+sets
+(
+    column
+    {
+        type        cellCentre;
+        axis        y;
+    }
+);
+
+// ************************************************************************* //

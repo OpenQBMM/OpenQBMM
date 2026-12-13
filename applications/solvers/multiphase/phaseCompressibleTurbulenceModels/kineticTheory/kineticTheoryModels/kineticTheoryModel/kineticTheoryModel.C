@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-05  Jeff Heylmun:   Modified to allow for use of anisotropic Gaussian
                             model.
@@ -36,13 +39,16 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     defineTypeNameAndDebug(kineticTheoryModel, 0);
     defineRunTimeSelectionTable(kineticTheoryModel, dictionary);
+}
 }
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModel::kineticTheoryModel
+Foam::denseAG::kineticTheoryModel::kineticTheoryModel
 (
     const dictionary& dict,
     const phaseModel& phase
@@ -210,20 +216,21 @@ Foam::kineticTheoryModel::kineticTheoryModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModel::~kineticTheoryModel()
+Foam::denseAG::kineticTheoryModel::~kineticTheoryModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volSymmTensorField> Foam::kineticTheoryModel::Sigma() const
+Foam::tmp<Foam::volSymmTensorField>
+Foam::denseAG::kineticTheoryModel::Sigma() const
 {
     tmp<volTensorField> gradU(fvc::grad(phase_.U()));
     return nu_*(twoSymm(gradU()) - (2.0/3.0)*tr(gradU())*I);
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::kineticTheoryModel::nuEff() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::kineticTheoryModel::nuEff() const
 {
     tmp<volScalarField> nuEff(nu_ + nuFric_);
     nuEff.ref().min(100);
@@ -231,14 +238,15 @@ Foam::tmp<Foam::volScalarField> Foam::kineticTheoryModel::nuEff() const
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::kineticTheoryModel::g0Prime() const
+Foam::tmp<Foam::volScalarField>
+Foam::denseAG::kineticTheoryModel::g0Prime() const
 {
     return radialModel_->g0prime(phase_, alphaMinFriction_, alphaMax_);
 }
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModel::pPrime() const
+Foam::denseAG::kineticTheoryModel::pPrime() const
 {
     const volScalarField& rho = phase_.rho();
 
@@ -277,13 +285,13 @@ Foam::kineticTheoryModel::pPrime() const
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::kineticTheoryModel::pPrimef() const
+Foam::denseAG::kineticTheoryModel::pPrimef() const
 {
     return fvc::interpolate(pPrime());
 }
 
 
-void Foam::kineticTheoryModel::update()
+void Foam::denseAG::kineticTheoryModel::update()
 {
     g0_ = radialModel_->g0
     (

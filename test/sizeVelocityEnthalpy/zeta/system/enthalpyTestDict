@@ -1,0 +1,131 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      enthalpyTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The bubbles of a column, 1, 2 and 3 mm of air, each size rising at its
+// own velocity and at its own sensible enthalpy: 290, 330 and 360 K for a
+// heat capacity of 1007 J/kg/K about 298.15 K, one of them below it
+groups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        enthalpies  (-8207 32071 62276);
+        velocities  ((0.15 0.01 -0.02) (0.25 -0.01 0) (0.3 0.02 0.01));
+    }
+
+    {
+        centre      0.6;
+        width       0.4;
+        weights     (4.1e7 1.2e7 9.1e5);
+        masses      (1.1e-9 7.2e-9 2.5e-8);
+        enthalpies  (12000 -3000 45000);
+        velocities  ((0.12 -0.02 0.01) (0.2 0.0 0.02) (0.33 -0.01 0));
+    }
+);
+
+// The enthalpy every bubble has in the check of a uniform temperature
+uniformEnthalpy 20000;
+
+// The share of the zero-order moment the negligible node of that check
+// carries, below smallVelocityWeight
+negligibleShare 1e-13;
+
+// Below the realizable limit of the zeta kinetic scheme, a node's share of
+// its weight through one face of 1/(F + 1), a third on this line
+Co              0.25;
+
+// The enthalpy of a node is the round-off of its moments over its weight,
+// and the reconstruction of the scheme adds its own to the first order's
+uniformTolerance 1e-11;
+
+// The groups transported on the fluxes of the nodes a solver sets, the
+// enthalpies they leave the cells with bounded on the faces
+scalarBound     yes;
+
+// A front the bound has to act on: two groups that fill the line, each the
+// other's complement, with enthalpies varying along it, and a third of
+// heavier and hotter bubbles, flat over the middle of its width and
+// vanishing over edges of ten cells. Where its front enters a cell, the
+// heaviest node leaves through faces whose reconstructed enthalpy is not
+// the cell's with three quarters of its mass in a step, and what stays
+// would leave the bounds by 3 % of the span. The weight limiter cuts
+// nothing in these six steps, from the seventh it does
+boundFrontGroups
+(
+    {
+        centre      0.25;
+        width       1.0;
+        weights     (1e7 1e7 1e7);
+        masses      (1e-9 2e-9 3e-9);
+        enthalpies  (0 1000 2000);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+    {
+        centre      0.75;
+        width       1.0;
+        weights     (1e7 1e7 1e7);
+        masses      (1.2e-9 2.5e-9 3.5e-9);
+        enthalpies  (20000 25000 30000);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+    {
+        centre      0.6;
+        width       0.3;
+        edge        0.1;
+        weights     (1e7 1e7 1e7);
+        masses      (3e-9 6e-9 1.2e-8);
+        enthalpies  (60000 65000 70000);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+);
+
+boundFrontCo    0.3;
+boundFrontSteps 6;
+
+// Two groups that fill the line, each the other's complement, with
+// enthalpies of their own and one velocity: the distribution and the
+// enthalpy of every size vary smoothly and never vanish, and the exact
+// solution after a period is the start. The scalars conditioned on the
+// size are reconstructed as the size is: left to the node of the cell they
+// were first order, 0.53 of the error of the first-order scheme here
+accuracyGroups
+(
+    {
+        centre      0.25;
+        width       1.0;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        enthalpies  (10000 20000 30000);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+    {
+        centre      0.75;
+        width       1.0;
+        weights     (2e7 3e7 1e7);
+        masses      (1.2e-9 4e-9 2.5e-8);
+        enthalpies  (40000 5000 60000);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+);
+
+accuracyCo              0.1;
+accuracyRatio           0.3;
+enthalpyAccuracyRatio   0.3;
+
+// ************************************************************************* //

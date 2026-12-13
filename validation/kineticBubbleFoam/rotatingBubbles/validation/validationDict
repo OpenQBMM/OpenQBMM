@@ -1,0 +1,68 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Bubbles of 0.1 mm in water in solid-body rotation at 300 rpm, no gravity,
+// on a wedge of the annulus between 25 and 50 mm: their radial slip against
+// the balance of their drag with their buoyancy in the centrifugal field
+// (validation/slipProfile), which holds only with the centripetal
+// acceleration of the bubbles counted once. Compared over the cells three
+// or more from either cylinder, 29 to 46 mm, where the bubbles neither pile
+// up nor leave; it agrees there to 0.021 %, and the tolerance is 0.5 %.
+figures
+{
+    slip
+    {
+        xLabel      "Radius, $r$ [mm]";
+        yLabel      "Slip towards the axis, $w$ [mm/s]";
+        legend      "upper left";
+
+        curves
+        {
+            balance
+            {
+                file        "slipBalance.dat";
+                label       "drag balance";
+                color       "#1d1f20";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "slip.dat";
+                label       "OpenQBMM";
+                style       points;
+            }
+
+            OpenQBMMInterior
+            {
+                file        "slip.dat";
+                y           "c2 if 29 < c1 < 46 else None";
+                label       "OpenQBMM, compared";
+                style       linesPoints;
+
+                compare
+                {
+                    balance     0.005;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

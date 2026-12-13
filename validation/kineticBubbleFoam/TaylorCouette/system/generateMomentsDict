@@ -1,0 +1,82 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases
+(
+    gas
+);
+
+boundaries
+{
+    bottom
+    {
+        type    zeroGradient;
+    }
+    innerWall
+    {
+        type    zeroGradient;
+    }
+    innerBand
+    {
+        type    zeroGradient;
+    }
+    outerWall
+    {
+        type    zeroGradient;
+    }
+    outerBand
+    {
+        type    zeroGradient;
+    }
+    top
+    {
+        type    zeroGradient;
+    }
+    back
+    {
+        type    wedge;
+    }
+    front
+    {
+        type    wedge;
+    }
+}
+
+// The air of the headspace, at rest; its volume fraction is that of
+// setFields, its size of no consequence where it is the continuous phase
+gas
+{
+    type                alphaAndDiameterVelocity;
+    Radau               false;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension   [1 0 0 0 0 0 0];
+    abscissaDimension1  [0 1 -1 0 0 0 0];
+    abscissaDimension2  [0 1 -1 0 0 0 0];
+    abscissaDimension3  [0 1 -1 0 0 0 0];
+
+    internal
+    {
+        node0
+        {
+            rho         uniform 1.2;
+            diameter    uniform 3e-3;
+            alpha       uniform 1;
+            U           uniform (0 0 0);
+        }
+    }
+}
+
+// ************************************************************************* //

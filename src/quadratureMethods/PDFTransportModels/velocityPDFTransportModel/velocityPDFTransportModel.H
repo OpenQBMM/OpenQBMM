@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,11 +27,20 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::velocityPDFTransportModel
+    Foam::PDFTransportModels::velocityPDFTransportModel
 
 Description
-    Solve a velocity PDF transport equation with the hyperbolic conditional
-    quadrature method of moments
+    Solve the transport equation of the moments of a velocity distribution,
+    or of a joint distribution of velocity and other coordinates: the
+    advection of the moments by a velocity moment advection scheme, and
+    their sources, implicit ones in the moment equations and explicit ones
+    integrated by the model after the transport.
+
+    solve does the two in sequence. A solver that couples the transport to
+    its pressure uses them apart: it sets the flux of every node on the
+    advection scheme (momentAdvection), advects the moments from the start
+    of the step on those fluxes with advect, as many times as it corrects
+    them, and integrates the sources once with integrateSources.
 
 SourceFiles
     velocityPDFTransportModel.C
@@ -65,16 +74,34 @@ protected:
 
     // Protected data
 
-        //- velocity quadrature approximation used to solve PDF transport
+        //- Velocity quadrature approximation of the distribution
         velocityQuadratureApproximation quadrature_;
 
         //- Moment advection
         autoPtr<velocityMomentAdvection> momentAdvection_;
 
+        //- Name of the density of the fluid, read where the advection is
+        //  that of a mass-weighted distribution
+        const word rhoName_;
+
     // Protected member functions
 
-        //- Update implicit collison source terms
+        //- Whether the distribution is mass-weighted, its advection carried
+        //  by a mass flux: the moments obey d(rho m)/dt + div(rho U m) =
+        //  sources, and the implicit source of a moment is that of rho m
+        bool densityWeighted() const;
+
+        //- The density of the fluid, of a mass-weighted distribution
+        const volScalarField& rho() const;
+
+
+        //- Update implicit collision source terms
         virtual void updateImplicitMomentSource() = 0;
+
+        //- Relax the transported moments over the step towards the
+        //  equilibrium of a source that is implicit in the moments
+        virtual void relaxMoments()
+        {}
 
         //- Calculate implicit source terms
         virtual tmp<fvScalarMatrix> implicitMomentSource
@@ -88,8 +115,14 @@ protected:
         //- Are moments updated due to sources
         virtual bool solveMomentSources() const = 0;
 
-        //- Is the realizable ode solver used to solve sources
+        //- Whether the realizable ODE solver integrates the sources
         virtual bool solveMomentOde() const = 0;
+
+        //- Solve the moment equations on the advection terms the scheme
+        //  holds, from the moments at the start of the step, relax the
+        //  moments towards the equilibrium of an implicit source, and
+        //  update the quadrature
+        void solveMomentEquations();
 
 
 public:
@@ -120,14 +153,39 @@ public:
             //- Return the maximum Courant number ensuring moment realizability
             virtual inline scalar realizableCo() const;
 
+            //- The factor on the present step up to which the transport of
+            //  the moments is realizable, the scheme's
+            virtual inline scalar realizableDeltaTFactor() const;
+
             //- Return the maximum Courant number based on velocities
             virtual inline scalar CoNum() const;
+
+            //- The advection scheme of the moments
+            const velocityMomentAdvection& momentAdvection() const
+            {
+                return momentAdvection_();
+            }
+
+            //- Non-const access to the advection scheme, whose node fluxes
+            //  a solver sets
+            velocityMomentAdvection& momentAdvection()
+            {
+                return momentAdvection_();
+            }
 
 
         //-Edit
 
-            //- Solve velocity PDF transport equation
+            //- Solve velocity PDF transport equation: advect the moments
+            //  with the velocities of the nodes, then integrate the sources
             virtual void solve();
+
+            //- Advect the moments from the start of the step on the fluxes
+            //  of the nodes set on the advection scheme
+            virtual void advect();
+
+            //- Integrate the explicit sources of the moments
+            virtual void integrateSources();
 };
 
 

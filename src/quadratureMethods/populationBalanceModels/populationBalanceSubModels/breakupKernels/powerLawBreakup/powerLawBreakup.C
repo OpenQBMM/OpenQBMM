@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -62,7 +62,7 @@ Foam::populationBalanceSubModels::breakupKernels::powerLawBreakup
 )
 :
     breakupKernel(dict, mesh),
-    minAbscissa_(dict.lookupOrDefault<scalar>("minAbscissa", 1.0)),
+    minAbscissa_(dict.lookupOrDefault<scalar>("minAbscissa", scalar(0))),
     abscissaExponent_(dict.lookupOrDefault<scalar>("abscissaExponent", 3.0))
 {}
 
@@ -84,8 +84,27 @@ Foam::populationBalanceSubModels::breakupKernels::powerLawBreakup::Kb
     const label environment
 ) const
 {
-    return Cb_.value()*pos0(abscissa - minAbscissa_.value())
-            *pow(abscissa, abscissaExponent_);
+    FatalErrorInFunction
+        << "The kernel " << typeName << " is written on the diameter of a "
+        << "particle, which the nodes of a quadrature give it"
+        << abort(FatalError);
+
+    return 0;
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::breakupKernels::powerLawBreakup::nodeKb
+(
+    const scalar& abscissa,
+    const scalar& d,
+    const scalar& rho,
+    const label celli,
+    const label environment
+) const
+{
+    return Cb_.value()*pos0(abscissa - minAbscissa_)
+            *pow(d, abscissaExponent_);
 }
 
 // ************************************************************************* //

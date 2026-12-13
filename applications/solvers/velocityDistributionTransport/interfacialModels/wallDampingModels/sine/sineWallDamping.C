@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-25 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace wallDampingModels
 {
     defineTypeNameAndDebug(sine, 0);
@@ -44,12 +49,13 @@ namespace wallDampingModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::wallDampingModels::sine::limiter(const label nodei) const
+Foam::vdf::wallDampingModels::sine::limiter(const label nodei) const
 {
     return sin
     (
@@ -61,7 +67,7 @@ Foam::wallDampingModels::sine::limiter(const label nodei) const
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallDampingModels::sine::sine
+Foam::vdf::wallDampingModels::sine::sine
 (
     const dictionary& dict,
     const phasePair& pair
@@ -74,7 +80,7 @@ Foam::wallDampingModels::sine::sine
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallDampingModels::sine::~sine()
+Foam::vdf::wallDampingModels::sine::~sine()
 {}
 
 

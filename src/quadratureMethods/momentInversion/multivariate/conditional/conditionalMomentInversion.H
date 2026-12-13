@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,9 +30,9 @@ Class
     Foam::multivariateMomentInversions::conditional
 
 Description
-    Implementation of the conditional quadrature method of moments
+    Implementation of the conditional quadrature method of moments.
 
-    References
+    Reference
     \verbatim
         "Conditional quadrature method of moments for kinetic equations"
         C Yuan, R O Fox
@@ -92,14 +92,16 @@ class conditional
         //- Stored conditional moments
         PtrList<PtrList<mappedList<scalar>>> conditionalMoments_;
 
-        //- Inverted VanderMonde matricies
+        //- Inverted Vandermonde matrices
         PtrList<mappedList<scalarSquareMatrix> > invVR_;
 
         //- Univariate moment inversion method
         PtrList<univariateMomentInversion> momentInverters_;
 
-        //- Current indexes
+        //- Current index among the velocity components
         label vi_;
+
+        //- Current index among the scalar components
         label si_;
 
         //- Minimum accepted value for m0
@@ -111,14 +113,14 @@ class conditional
 
     // Private member functions
 
-        //- Create map for nodes
-        void setNodeMap
+        //- Append the indexes of every node of the first nDimensions
+        //  directions, the last direction varying fastest
+        void setNodeIndexes
         (
-            Map<label>& map,
+            DynamicList<labelList>& indexes,
             const label nDimensions,
             const labelList& nNodes,
             label dimi,
-            label& mi,
             labelList& pos
         );
 
@@ -131,8 +133,10 @@ class conditional
             labelList& pos
         );
 
-        //- Sets the Vandermonde matricies for the previous dimension
-        void setVR
+        //- Sets the Vandermonde matricies for the previous dimension.
+        //  Returns false if a conditional quadrature has collapsed onto
+        //  repeated abscissae, which leaves the matrix singular.
+        bool setVR
         (
             const label dimi,
             labelList& pos,

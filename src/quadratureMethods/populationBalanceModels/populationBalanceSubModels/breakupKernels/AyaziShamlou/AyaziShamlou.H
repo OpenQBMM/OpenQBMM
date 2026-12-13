@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,6 +31,16 @@ Class
 
 Description
     Breakup kernel for liquid-solid systems.
+
+    The rate is \f$\sqrt{\epsilon/15\nu}\exp(-\sigma/\tau)\f$: an aggregate
+    breaks when the stress of the turbulence around it, \f$\tau = \mu
+    \sqrt{\epsilon/\nu}\f$, reaches the strength \f$\sigma\f$ that the van
+    der Waals force between its primary particles gives it. The strength
+    grows as the aggregate shrinks, through the volume fraction of solid
+    within it, \f$(x/d_p)^{d_f - 3}\f$ for a fractal dimension \f$d_f\f$.
+
+    An aggregate of zero size, as that of an empty node, and a fluid at rest
+    break nothing: the rate is zero for both.
 
     Reference
     \verbatim
@@ -91,14 +101,25 @@ private:
         //- Turbulence model
         const turbulenceModel& flTurb_;
 
-        //- Turbulent dissipation rate
-        const volScalarField& epsilon_;
+        //- Turbulent dissipation rate of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
+        mutable tmp<volScalarField> epsilon_;
+
+        //- Time step epsilon_ was taken at
+        mutable label turbulenceTimeIndex_;
 
         //- Dynamic viscosity
         const volScalarField& mu_;
 
         //- Density
         const volScalarField& rho_;
+
+
+    // Private Member Functions
+
+        //- Turbulent dissipation rate, taken from the turbulence model once
+        //  per time step
+        const volScalarField& epsilon() const;
 
 
 public:

@@ -1,0 +1,67 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel sizeVelocity;
+
+sizeVelocityCoeffs
+{
+    // Coalescence at a constant rate and breakup by the turbulence of the
+    // liquid, for the share of the cells on which the sources act; the
+    // kernels themselves are built by the test from dictionaries of its own
+    aggregation on;
+    breakup     on;
+
+    aggregationKernel
+    {
+        aggregationKernel   constant;
+        Ca                  1e-10;
+    }
+
+    breakupKernel
+    {
+        breakupKernel       LaakkonenAlopaeusAittamaa;
+        continuousPhase     water;
+        sigma               0.07;
+
+        daughterDistribution
+        {
+            daughterDistribution uniform;
+        }
+    }
+
+    growth      off;
+    nucleation  off;
+    collision   off;
+
+    collisionKernel
+    {
+        collisionKernel noCollision;
+    }
+
+    odeCoeffs
+    {
+        solveOde   on;
+        ATol       1.0e-8;
+        RTol       1.0e-6;
+        fac        0.9;
+        facMin     0.2;
+        facMax     5.0;
+        minLocalDt 1.0e-8;
+    }
+}
+
+// ************************************************************************* //

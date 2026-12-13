@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-09 Alberto Passalacqua: Templated class on the type of field used to
                                 store the moment and on the type of quadrature
@@ -48,29 +48,53 @@ template <class fieldType, class nodeType>
 Foam::word
 Foam::moment<fieldType, nodeType>::listToWord(const labelList &lst)
 {
-    word w;
-
-    forAll(lst, dimi)
-    {
-        w += Foam::name(lst[dimi]);
-    }
-
-    return w;
+    return mappedListKey::ordersToWord(lst);
 }
+
 
 template <class fieldType, class nodeType>
-Foam::label
-Foam::moment<fieldType, nodeType>::listToLabel(const labelList &lst)
+Foam::IOobject Foam::moment<fieldType, nodeType>::readIO
+(
+    const word& distributionName,
+    const labelList& cmptOrders,
+    const fvMesh& mesh
+)
 {
-    label l = 0;
+    IOobject io
+    (
+        momentName("moment", listToWord(cmptOrders), distributionName),
+        mesh.time().timeName(),
+        mesh,
+        IOobject::MUST_READ,
+        IOobject::AUTO_WRITE
+    );
 
-    forAll(lst, dimi)
+    // A case of the legacy format names a moment of several dimensions by
+    // its orders written one after another. Its field is read under that
+    // name, and renamed and written under the one with underscores.
+    const word legacyName
+    (
+        momentName
+        (
+            "moment",
+            mappedListKey::legacyOrdersToWord(cmptOrders),
+            distributionName
+        )
+    );
+
+    if (legacyName != io.name() && !io.typeHeaderOk<fieldType>(true))
     {
-        l += lst[dimi] * pow(scalar(10), lst.size() - dimi - 1);
+        IOobject legacyIo(io, legacyName);
+
+        if (legacyIo.typeHeaderOk<fieldType>(true))
+        {
+            return legacyIo;
+        }
     }
 
-    return l;
+    return io;
 }
+
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
@@ -80,14 +104,7 @@ Foam::moment<fieldType, nodeType>::moment(
     const labelList &cmptOrders,
     const fvMesh &mesh,
     const autoPtr<mappedPtrList<nodeType>> &nodes)
-    : fieldType(
-          IOobject(
-              momentName("moment", listToWord(cmptOrders), distributionName),
-              mesh.time().timeName(),
-              mesh,
-              IOobject::MUST_READ,
-              IOobject::AUTO_WRITE),
-          mesh),
+    : fieldType(readIO(distributionName, cmptOrders, mesh), mesh),
       distributionName_(distributionName),
       nodes_(nodes),
       cmptOrders_(cmptOrders),
@@ -95,6 +112,28 @@ Foam::moment<fieldType, nodeType>::moment(
       nDimensions_(cmptOrders_.size()),
       order_(sum(cmptOrders_))
 {
+    // The moment's own name() is name_, so the name the field was read
+    // under is asked of the field
+    if (fieldType::name() != name_)
+    {
+        // Once for the moments of a distribution, rather than for each
+        static wordHashSet warned;
+
+        if (warned.insert(distributionName_))
+        {
+            WarningInFunction
+                << "The moments of " << distributionName_ << " were read "
+                << "under the names they had before their orders were "
+                << "joined by underscores, as " << fieldType::name()
+                << " for " << name_ << "." << nl
+                << "    They are renamed, and will be written under the new "
+                << "names. Convert the case with "
+                << "bin/qbmmConvertMomentNames." << nl
+                << endl;
+        }
+
+        this->rename(name_);
+    }
 }
 
 template <class fieldType, class nodeType>

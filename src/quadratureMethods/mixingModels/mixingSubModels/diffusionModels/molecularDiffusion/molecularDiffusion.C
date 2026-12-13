@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -84,5 +84,20 @@ Foam::mixingSubModels::mixingDiffusionModels::molecularDiffusion
 
     return fvm::laplacian(gammaLam_, moment);
 }
+
+
+Foam::tmp<Foam::fvScalarMatrix>
+Foam::mixingSubModels::mixingDiffusionModels::molecularDiffusion
+::momentDiff
+(
+    const volScalarField& rho,
+    const volScalarField& moment
+) const
+{
+    volScalarField gamma(rho*gammaLam_);
+
+    return fvm::laplacian(gamma, moment);
+}
+
 
 // ************************************************************************* //

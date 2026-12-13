@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2021-2023 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,11 +27,18 @@ Class
     Foam::populationBalanceSubModels::growthModels::LageCondensation
 
 Description
-    Condensation model of Lage (2011). 
+    Condensation at a rate proportional to the diameter of a particle,
+
+    \f[
+        \frac{d d}{d t} = C_g d,
+    \f]
+
+    with C_g the entry Cg [1/s], 0.5 by default, the growth law of the test
+    problem of Lage (2011).
 
     Reference
     \verbatim
-        "On the representation of QMOM as aweighted-residual method — 
+        "On the representation of QMOM as a weighted-residual method -
         The dual-quadrature method of generalized moments"
         P L C Lage
         Computers & Chemical Engineering
@@ -87,11 +94,11 @@ public:
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the diameter of a particle of diameter d,
+        //  dd/dt [m/s]
         virtual scalar Kg
         (
-            const scalar& abscissa,
-            const bool lengthBased,
+            const scalar& d,
             const label environment = 0
         ) const;
 

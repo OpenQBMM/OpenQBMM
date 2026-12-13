@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
-    Copyright (C) 2021 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -25,13 +25,23 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::ButcherTables::RK3
+    Foam::ButcherTables::RK3SSP
 
 Description
-    Second order Runge-Kutta ode time integrater
+    Strong-stability-preserving Runge-Kutta scheme of three stages and third
+    order (Shu and Osher, 1988).
+
+    Reference
+    \verbatim
+        "Efficient implementation of essentially non-oscillatory
+        shock-capturing schemes"
+        C-W Shu, S Osher
+        Journal of Computational Physics
+        Volume 77, Pages 439-471, 1988
+    \endverbatim
 
 SourceFiles
-    RK3.C
+    RK3SSP.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -49,7 +59,7 @@ namespace ButcherTables
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class RK3 Declaration
+                        Class RK3SSP Declaration
 \*---------------------------------------------------------------------------*/
 
 class RK3SSP : public ButcherTable

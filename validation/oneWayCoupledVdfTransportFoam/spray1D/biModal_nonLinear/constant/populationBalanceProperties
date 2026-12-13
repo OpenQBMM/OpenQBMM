@@ -32,7 +32,7 @@ sizeVelocityCoeffs
     breakup off;
     breakupKernel
     {
-        breakupKernel LuoSvendsen;
+        breakupKernel turbulentPowerLaw;
 
         Cb        Cb        [ 0 0 0 0 0 0 0 ] 0.6e-3;
         epsilonExp          0.75;
@@ -75,9 +75,9 @@ sizeVelocityCoeffs
 
     odeCoeffs
     {
-        solveOde off;
-        ATol    1.0e-6;
-        RTol    1.0e-3;
+        solveOde on;
+        ATol    1.0e-8;
+        RTol    1.0e-5;
         fac     0.7;
         facMin  0.2;
         facMax  5.0;

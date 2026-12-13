@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -29,7 +32,7 @@ License
 
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::EoH
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::EoH
 (
     const volScalarField& d
 ) const
@@ -44,7 +47,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::EoH
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::phasePair::phasePair
+Foam::vdf::phasePair::phasePair
 (
     const phaseModel& phase1,
     const phaseModel& phase2,
@@ -63,13 +66,13 @@ Foam::phasePair::phasePair
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::phasePair::~phasePair()
+Foam::vdf::phasePair::~phasePair()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-const Foam::phaseModel& Foam::phasePair::dispersed() const
+const Foam::vdf::phaseModel& Foam::vdf::phasePair::dispersed() const
 {
     FatalErrorInFunction
         << "Requested dispersed phase from an unordered pair."
@@ -79,7 +82,7 @@ const Foam::phaseModel& Foam::phasePair::dispersed() const
 }
 
 
-const Foam::phaseModel& Foam::phasePair::continuous() const
+const Foam::vdf::phaseModel& Foam::vdf::phasePair::continuous() const
 {
     FatalErrorInFunction
         << "Requested continuous phase from an unordered pair."
@@ -89,7 +92,7 @@ const Foam::phaseModel& Foam::phasePair::continuous() const
 }
 
 
-Foam::word Foam::phasePair::name() const
+Foam::word Foam::vdf::phasePair::name() const
 {
     word name2(phase2().name());
     name2[0] = toupper(name2[0]);
@@ -97,13 +100,13 @@ Foam::word Foam::phasePair::name() const
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::rho() const
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::rho() const
 {
     return phase1()*phase1().rho() + phase2()*phase2().rho();
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::magUr
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::magUr
 (
     const label nodei,
     const label nodej
@@ -113,7 +116,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::magUr
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::phasePair::Ur
+Foam::tmp<Foam::volVectorField> Foam::vdf::phasePair::Ur
 (
     const label nodei,
     const label nodej
@@ -123,7 +126,7 @@ Foam::tmp<Foam::volVectorField> Foam::phasePair::Ur
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::Re
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::Re
 (
     const label nodei, const label nodej
 ) const
@@ -132,7 +135,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::Re
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::Pr
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::Pr
 (
     const label nodei,
     const label nodej
@@ -145,7 +148,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::Pr
         /continuous().kappa();
 }
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::We
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::We
 (
     const label nodei, const label nodej
 ) const
@@ -156,7 +159,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::We
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::Eo
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::Eo
 (
     const label nodei,
     const label nodej
@@ -166,7 +169,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::Eo
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::EoH1
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::EoH1
 (
     const label nodei,
     const label nodej
@@ -181,7 +184,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::EoH1
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::EoH2
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::EoH2
 (
     const label nodei,
     const label nodej
@@ -191,7 +194,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::EoH2
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::Mo() const
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::Mo() const
 {
     return
         mag(g())
@@ -200,7 +203,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::Mo() const
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::Ta
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::Ta
 (
     const label nodei,
     const label nodej
@@ -209,7 +212,7 @@ Foam::tmp<Foam::volScalarField> Foam::phasePair::Ta
     return Re(nodei, nodej)*pow(Mo(), 0.23);
 }
 
-Foam::tmp<Foam::volScalarField> Foam::phasePair::E
+Foam::tmp<Foam::volScalarField> Foam::vdf::phasePair::E
 (
     const label nodei,
     const label nodej

@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2019 OpenFOAM Foundation
-    Copyright (C) 2020 Alberto Passalacqua - Implemented Cunningham correction.
+    Copyright (C) 2020-2026 Alberto Passalacqua - Implemented Cunningham correction.
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -36,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(CunninghamSchillerNaumann, 0);
     addToRunTimeSelectionTable(dragModel, CunninghamSchillerNaumann, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::CunninghamSchillerNaumann::CunninghamSchillerNaumann
+Foam::vdf::dragModels::CunninghamSchillerNaumann::CunninghamSchillerNaumann
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -73,13 +76,14 @@ Foam::dragModels::CunninghamSchillerNaumann::CunninghamSchillerNaumann
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::CunninghamSchillerNaumann::~CunninghamSchillerNaumann()
+Foam::vdf::dragModels::CunninghamSchillerNaumann::~CunninghamSchillerNaumann()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::CunninghamSchillerNaumann::CdRe
+Foam::tmp<Foam::volScalarField>
+Foam::vdf::dragModels::CunninghamSchillerNaumann::CdRe
 (
     const label nodei,
     const label nodej
@@ -102,14 +106,14 @@ Foam::tmp<Foam::volScalarField> Foam::dragModels::CunninghamSchillerNaumann::CdR
         )/p
     );
 
-    // Calculate Cunnigham correction factor to account for rarefaction effects
+    // Calculate Cunningham correction factor to account for rarefaction effects
     volScalarField CunninghamCorrection
     (
         scalar(1) + 2.0*meanFreePath*(A1_ + A2_*exp(-A3_*dp/meanFreePath))/dp
     );
 
     // Return the standard Schiller-Naumann coefficient divided by the
-    // Cunnigham correction factor.
+    // Cunningham correction factor.
     return SchillerNaumann_->CdRe(nodei, nodej)/CunninghamCorrection;
 }
 

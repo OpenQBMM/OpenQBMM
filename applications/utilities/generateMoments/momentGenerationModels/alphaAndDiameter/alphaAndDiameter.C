@@ -5,9 +5,9 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2016-2018 Alberto Passalacqua
+    Copyright (C) 2016-2026 Alberto Passalacqua
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -28,6 +28,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "alphaAndDiameter.H"
+#include "rhoReactionThermo.H"
 #include "constants.H"
 #include "addToRunTimeSelectionTable.H"
 
@@ -47,6 +48,76 @@ namespace momentGenerationSubModels
     );
 }
 }
+
+
+// * * * * * * * * * * * * * Static Member Functions * * * * * * * * * * * * //
+
+Foam::autoPtr<Foam::rhoThermo>
+Foam::momentGenerationSubModels::alphaAndDiameter::newThermo
+(
+    const fvMesh& mesh,
+    const word& phaseName
+)
+{
+    // A thermo with species is a rhoReactionThermo, which the selection
+    // table of rhoThermo does not hold: the mixture of the thermo says which
+    // of the two to select
+    const IOdictionary thermoDict
+    (
+        IOobject
+        (
+            IOobject::groupName(basicThermo::dictName, phaseName),
+            mesh.time().constant(),
+            mesh,
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE,
+            false
+        )
+    );
+
+    const word mixture
+    (
+        thermoDict.subDict("thermoType").get<word>("mixture")
+    );
+
+    if (mixture != "pureMixture")
+    {
+        return autoPtr<rhoThermo>(rhoReactionThermo::New(mesh, phaseName).ptr());
+    }
+
+    return rhoThermo::New(mesh, phaseName);
+}
+
+
+// * * * * * * * * * * * * * Local Functions * * * * * * * * * * * * * * * //
+
+namespace
+{
+
+//- Number density of the spheres of diameter d that hold the volume
+//  fraction alpha; zero where the diameter is
+Foam::scalarField numberDensity
+(
+    const Foam::scalarField& alpha,
+    const Foam::scalarField& d
+)
+{
+    Foam::scalarField n(alpha.size(), Foam::Zero);
+
+    forAll(n, i)
+    {
+        if (d[i] > 0)
+        {
+            n[i] =
+                alpha[i]
+               /(Foam::constant::mathematical::pi/6.0*Foam::pow3(d[i]));
+        }
+    }
+
+    return n;
+}
+
+} // End anonymous namespace
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
@@ -76,7 +147,7 @@ Foam::momentGenerationSubModels::alphaAndDiameter::alphaAndDiameter
             IOobject::NO_WRITE
         ),
         mesh,
-        1.0
+        dimensionedScalar(dimless, 1.0)
     ),
     scale_(dict.lookupOrDefault("scale", false)),
     rho_
@@ -101,14 +172,28 @@ Foam::momentGenerationSubModels::alphaAndDiameter::alphaAndDiameter
     sumAlpha_(),
     massBased_(dict.lookupOrDefault("massBased", true))
 {
-    if (!dict.found("rho") && massBased_)
+    // The density makes the mass of a bubble; a size that is a length
+    // needs none
+    if (!massBased_)
     {
-        autoPtr<rhoThermo> thermo = rhoThermo::New(mesh, alpha_.group());
+        return;
+    }
+
+    if (!dict.found("rho"))
+    {
+        autoPtr<rhoThermo> thermo = newThermo(mesh, alpha_.group());
         rho_ = thermo->rho();
     }
     else
     {
         rho_.primitiveFieldRef() = scalarField("rho", dict, mesh.nCells());
+
+        // On the boundary the density of the cells next to it
+        forAll(rho_.boundaryField(), patchi)
+        {
+            rho_.boundaryFieldRef()[patchi] ==
+                rho_.boundaryField()[patchi].patchInternalField();
+        }
     }
 }
 
@@ -121,7 +206,7 @@ Foam::momentGenerationSubModels::alphaAndDiameter::~alphaAndDiameter()
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
+void Foam::momentGenerationSubModels::alphaAndDiameter::setNodes
 (
     const dictionary& dict,
     const label patchi
@@ -142,15 +227,14 @@ void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
         }
         else
         {
-            diameters_[nodei] = 0.0;
-            alphas_[nodei] = 0.0;
+            diameters_[nodei] = scalarField(size, Zero);
+            alphas_[nodei] = scalarField(size, Zero);
         }
     }
 
     sumAlpha_ = max(sumAlpha_, SMALL);
 
-    // Local alpha and rho fields.
-    // Copy from internal field or boundary field
+    // Volume fraction and density on the cells or on the patch
 
     scalarField alpha, rho;
     if (patchi == -1)
@@ -166,34 +250,32 @@ void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
 
     forAll(weights_, nodei)
     {
+        // Volume fraction of the node: its share of alpha, divided by the
+        // sum of the shares where they are scaled
         scalarField alphai(alpha*alphas_[nodei]);
+
         if (scale_)
         {
-            alpha /= sumAlpha_;
+            alphai /= sumAlpha_;
         }
+
+        weights_[nodei] = numberDensity(alphai, diameters_[nodei]);
 
         if (massBased_)
         {
             abscissae_[nodei][0] =
                 Foam::constant::mathematical::pi/6.0*rho*pow3(diameters_[nodei]);
-
-            weights_[nodei] =
-                pos(abscissae_[nodei][0] - SMALL)
-               *alphai*rho/max(abscissae_[nodei][0], SMALL);
         }
         else
         {
             abscissae_[nodei][0] = diameters_[nodei];
-            scalarField V(pow3(diameters_[nodei]));
-            weights_[nodei] = pos(V - SMALL)*alphai/max(V, SMALL);
         }
     }
 
-    momentGenerationModel::updateMoments();
 }
 
 
-void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
+void Foam::momentGenerationSubModels::alphaAndDiameter::setNodes
 (
     const dictionary& dict,
     const labelList& cells
@@ -214,8 +296,8 @@ void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
         }
         else
         {
-            diameters_[nodei] = 0.0;
-            alphas_[nodei] = 0.0;
+            diameters_[nodei] = scalarField(size, Zero);
+            alphas_[nodei] = scalarField(size, Zero);
         }
     }
 
@@ -231,28 +313,50 @@ void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
 
     forAll(weights_, nodei)
     {
+        // Volume fraction of the node: its share of alpha, divided by the
+        // sum of the shares where they are scaled
         scalarField alphai(alpha*alphas_[nodei]);
+
         if (scale_)
         {
-            alpha /= sumAlpha_;
+            alphai /= sumAlpha_;
         }
+
+        weights_[nodei] = numberDensity(alphai, diameters_[nodei]);
 
         if (massBased_)
         {
             abscissae_[nodei][0] =
                 Foam::constant::mathematical::pi/6.0*rho*pow3(diameters_[nodei]);
-
-            weights_[nodei] =
-                pos(abscissae_[nodei][0] - SMALL)
-               *alphai*rho/max(abscissae_[nodei][0], SMALL);
         }
         else
         {
             abscissae_[nodei][0] = diameters_[nodei];
-            scalarField V(pow3(diameters_[nodei]));
-            weights_[nodei] = pos(V - SMALL)*alphai/max(V, SMALL);
         }
     }
+
+}
+
+
+void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
+(
+    const dictionary& dict,
+    const label patchi
+)
+{
+    setNodes(dict, patchi);
+
+    momentGenerationModel::updateMoments();
+}
+
+
+void Foam::momentGenerationSubModels::alphaAndDiameter::updateMoments
+(
+    const dictionary& dict,
+    const labelList& cells
+)
+{
+    setNodes(dict, cells);
 
     momentGenerationModel::updateMoments();
 }

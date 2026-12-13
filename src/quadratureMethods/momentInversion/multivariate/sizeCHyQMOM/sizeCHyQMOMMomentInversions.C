@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -34,6 +34,9 @@ namespace Foam
 {
 namespace multivariateMomentInversions
 {
+    defineTemplateTypeNameWithName(sizeCHyQMOM, "sizeCHyQMOM");
+    defineTemplateTypeNameWithName(sizeCHyQMOMPlus, "sizeCHyQMOMPlus");
+
     addNamedToRunTimeSelectionTable
     (
         multivariateMomentInversion,

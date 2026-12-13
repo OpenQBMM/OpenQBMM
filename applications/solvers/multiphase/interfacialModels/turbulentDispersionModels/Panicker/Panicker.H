@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -24,18 +27,20 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::turbulentDispersionModels::Panicker
+    Foam::denseAG::turbulentDispersionModels::Panicker
 
 Description
     Bubble dispersion model of Panicker et al. Used to describe the drag
     induced by one bubble on neighbour bubbles, and to achieve hyperbolicity
     of the two-phase model.
 
-    References:
+    Reference
     \verbatim
-        "On the hyperbolicity of two-fluid models for gas-liquid flows."
-        Panicker, N., Passalacqua, A., Fox, R. O.,
-        In preparation
+        "On the hyperbolicity of the two-fluid model for gas-liquid bubbly
+        flows"
+        N Panicker, A Passalacqua, R O Fox
+        Applied Mathematical Modelling
+        Volume 57, Pages 432-447, 2018
     \endverbatim
 
 SourceFiles
@@ -51,6 +56,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
 
 class phasePair;
@@ -68,7 +75,7 @@ class Panicker
 {
     // Private data
 
-        //- Schmidt number
+        //- Dispersion coefficient
         const dimensionedScalar Cdis_;
 
         //- Residual phase fraction
@@ -110,6 +117,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace turbulentDispersionModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

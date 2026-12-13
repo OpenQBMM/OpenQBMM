@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -26,11 +29,12 @@ License
 #include "addToRunTimeSelectionTable.H"
 
 #include "phaseModel.H"
-#include "polydispersePhaseModel.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
     typedef phaseModel monodispersePhaseModel;
 
@@ -41,14 +45,7 @@ namespace Foam
         dictionary,
         monodispersePhaseModel
     );
-
-    addNamedToRunTimeSelectionTable
-    (
-        phaseModel,
-        polydispersePhaseModel,
-        dictionary,
-        polydispersePhaseModel
-    );
+}
 }
 
 // ************************************************************************* //

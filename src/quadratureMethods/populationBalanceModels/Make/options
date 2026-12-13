@@ -52,7 +52,6 @@ LIB_LIBS = \
     -lmomentSets \
     -lmomentInversion \
     -lfieldMomentInversion \
-    -lquadratureApproximation \
     -lmomentAdvection \
     -lPDFTransportModel \
     -lmixing

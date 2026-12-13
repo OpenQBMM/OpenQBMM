@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -19,7 +19,7 @@ License
     (at your option) any later version.
 
     OpenFOAM is distributed in the hope that it will be useful, but WITHOUT
-    ANY WARRANTY; without even the implied warranty of MERCHANTAbiLITY or
+    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
     for more details.
 
@@ -29,7 +29,6 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "extendedMomentInversion.H"
-#include "EigenMatrix.H"
 #include "IOmanip.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -51,7 +50,11 @@ Foam::extendedMomentInversion::extendedMomentInversion
 :
     momentInverter_
     (
-        univariateMomentInversion::New(dict.subDict("basicQuadrature"))
+        univariateMomentInversion::New
+        (
+            dict.subDict("basicQuadrature"),
+            (nMoments - 1)/2
+        )
     ),
     nMoments_(nMoments),
     nPrimaryNodes_((nMoments_ - 1)/2),
@@ -62,6 +65,11 @@ Foam::extendedMomentInversion::extendedMomentInversion
     sigma_(0.0),
     secondaryWeights_(nPrimaryNodes_, nSecondaryNodes_),
     secondaryAbscissae_(nPrimaryNodes_, nSecondaryNodes_),
+    golubWelsch_(nSecondaryNodes_),
+    secondaryAlpha_(nSecondaryNodes_, Zero),
+    secondaryBeta_(nSecondaryNodes_, Zero),
+    secondaryNodeAbscissae_(nSecondaryNodes_, Zero),
+    secondaryNodeWeights_(nSecondaryNodes_, Zero),
     minMean_(dict.lookupOrDefault<scalar>("minMean", 1.0e-8)),
     minVariance_(dict.lookupOrDefault<scalar>("minVariance", 1.0e-8)),
     maxSigmaIter_(dict.lookupOrDefault<label>("maxSigmaIter", 1000)),
@@ -76,7 +84,37 @@ Foam::extendedMomentInversion::extendedMomentInversion
     nullSigma_(false),
     smallM0_(momentInverter_().smallM0()),
     smallZeta_(momentInverter_().smallZeta())
-{}
+{
+    // The extended quadrature method of moments determines nPrimaryNodes_
+    // weights, nPrimaryNodes_ abscissae and sigma from nMoments_ = 2 n + 1
+    // moments, so the primary quadrature has to be the Gauss quadrature of
+    // the starred moments. A quadrature that fixes an abscissa builds one
+    // node more, which leaves the moment set over-determined and overruns the
+    // lists of the primary and secondary quadrature. A quadrature that
+    // continues the recurrence relationship with a model distribution builds
+    // as many nodes with all the moments, and more with the fewer a cell
+    // may have realizable, from a distribution that is not the one of the
+    // starred moments: it is asked with two moments fewer as well.
+    if
+    (
+        momentInverter_().nAdditionalQuadraturePoints(nMoments_) != 0
+     || momentInverter_().nAdditionalQuadraturePoints(nMoments_ - 2) != 0
+    )
+    {
+        FatalErrorInFunction
+            << "The primary quadrature is not the Gauss quadrature of the "
+            << "moments it is given, which the extended quadrature method of "
+            << "moments requires." << nl
+            << "    Primary quadrature: " << momentInverter_().type() << nl
+            << "    Number of moments: " << nMoments_ << nl
+            << "    Number of primary nodes: " << nPrimaryNodes_ << nl
+            << nl
+            << "Select a quadrature that neither fixes an abscissa nor adds "
+            << "nodes of a model distribution, such as Gauss, in the "
+            << "basicQuadrature sub-dictionary." << nl
+            << exit(FatalError);
+    }
+}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
@@ -92,9 +130,13 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
 
     reset();
 
+    // The moments are read through the const accessor, so that the
+    // realizability check is not invalidated and recomputed on every access
+    const scalar m0 = m.moment(0);
+
     // Exclude cases where the absolute value of the zero-order moment is very
     // SMALL to avoid problems in the inversion due to round-off error
-    if (mag(m[0]) < smallM0_)
+    if (mag(m0) < smallM0_)
     {
         sigma_ = 0.0;
         nullSigma_ = true;
@@ -104,12 +146,12 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
     }
 
     // Terminate execution if negative number density is encountered
-    if (m[0] < 0.0)
+    if (m0 < 0.0)
     {
         FatalErrorInFunction
             << "The zero-order moment is negative." << nl
-            << "    Moment set: " << m
-            << abort(FatalError);
+            << "    Moment set: " << m << nl
+            << exit(FatalError);
     }
 
     label nRealizableMoments = m.nRealizableMoments();
@@ -155,7 +197,10 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
         // particularly acute in the calculation of the recurrence relationship
         // of the Jacobi orthogonal polynomials used for the beta kernel density
         // function.
-        if (m[1]/m[0] < minMean_ || (m[2]/m[0] - sqr(m[1]/m[0])) < minVariance_)
+        const scalar mean = m.moment(1)/m0;
+        const scalar variance = m.moment(2)/m0 - sqr(mean);
+
+        if (mean < minMean_ || variance < minVariance_)
         {
             sigma_ = 0.0;
             nullSigma_ = true;
@@ -176,6 +221,17 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
 
         // Local set of starred moments
         univariateMomentSet mStar
+        (
+            nRealizableMoments,
+            m.support(),
+            smallM0_,
+            smallZeta_
+        );
+
+        // Moments rebuilt from the starred ones, used to measure the error
+        // of a candidate sigma. It is built here, and not where it is filled,
+        // because the search for sigma below fills it on every iteration.
+        univariateMomentSet approximatedMoments
         (
             nRealizableMoments,
             m.support(),
@@ -210,7 +266,7 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
         scalar sigmaHigh = sigMax;
         scalar fHigh = targetFunction(sigmaHigh, m, mStar);
 
-        // This should not happen with the new algorithm
+        // Not expected where sigmaMax bounds the root
         if (fLow*fHigh > 0)
         {
             // Root not found. Minimize target function in [0, sigma_]
@@ -296,7 +352,14 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
                     return;
                 }
 
-                scalar momentError = normalizedMomentError(sigma_, m, mStar);
+                scalar momentError =
+                    normalizedMomentError
+                    (
+                        sigma_,
+                        m,
+                        mStar,
+                        approximatedMoments
+                    );
 
                 if
                 (
@@ -459,20 +522,13 @@ Foam::scalar Foam::extendedMomentInversion::normalizedMomentError
 (
     scalar sigma,
     const univariateMomentSet& moments,
-    univariateMomentSet& momentsStar
+    univariateMomentSet& momentsStar,
+    univariateMomentSet& approximatedMoments
 )
 {
     scalar norm = 0.0;
 
     targetFunction(sigma, moments, momentsStar);
-
-    univariateMomentSet approximatedMoments
-    (
-        moments.size(),
-        moments.support(),
-        smallM0_,
-        smallZeta_
-    );
 
     momentsStarToMoments(sigma, approximatedMoments, momentsStar);
 
@@ -499,45 +555,38 @@ void Foam::extendedMomentInversion::secondaryQuadrature
 
     if (!nullSigma_)
     {
-        // Coefficients of the recurrence relation
-        scalarDiagonalMatrix a(nSecondaryNodes_, Zero);
-        scalarDiagonalMatrix b(nSecondaryNodes_, Zero);
-
         forAll(pWeights, pNodei)
         {
             // Compute coefficients of the recurrence relation
-            recurrenceRelation(a, b, primaryAbscissae_[pNodei], sigma_);
+            recurrenceRelation
+            (
+                secondaryAlpha_,
+                secondaryBeta_,
+                primaryAbscissae_[pNodei],
+                sigma_
+            );
 
-            // Define the Jacobi matrix
-            scalarSquareMatrix J(nSecondaryNodes_, Zero);
-
-            // Fill diagonal of Jacobi matrix
-            forAll(a, ai)
-            {
-                J[ai][ai] = a[ai];
-            }
-
-            // Fill off-diagonal terms of the Jacobi matrix
-            for (label bi = 0; bi < nSecondaryNodes_ - 1; bi++)
-            {
-                J[bi][bi + 1] = Foam::sqrt(b[bi + 1]);
-                J[bi + 1][bi] = J[bi][bi + 1];
-            }
-
-            // Compute Gaussian quadrature used to find secondary quadrature
-            EigenMatrix<scalar> JEig(J, true);
-
-            const scalarDiagonalMatrix& JEigenvaluesRe(JEig.EValsRe());
+            // Compute the Gaussian quadrature of the kernel density function
+            // of the primary node. Its moment of order zero is one.
+            golubWelsch_.quadrature
+            (
+                secondaryAlpha_,
+                secondaryBeta_,
+                nSecondaryNodes_,
+                1.0,
+                secondaryNodeAbscissae_,
+                secondaryNodeWeights_
+            );
 
             // Compute secondary weights before normalization and calculate sum
             for (label sNodei = 0; sNodei < nSecondaryNodes_; sNodei++)
             {
-                secondaryWeights_[pNodei][sNodei]
-                    = sqr(JEig.EVecs()[0][sNodei]);
+                secondaryWeights_[pNodei][sNodei] =
+                    secondaryNodeWeights_[sNodei];
 
                 secondaryAbscissae_[pNodei][sNodei] =
                     secondaryAbscissa(primaryAbscissae_[pNodei],
-                        JEigenvaluesRe[sNodei], sigma_);
+                        secondaryNodeAbscissae_[sNodei], sigma_);
             }
         }
 

@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      moment.5_0.sizeVelocity;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Moment of order 5 in the size and 0 in the velocity of three sizes, 10,
+// 20 and 40 um, of number densities 2e11, 5e11 and 3e11 1/m^3, moving at
+// 0.1, 0.2 and 0.3 m/s
+
+dimensions      [0 2 0 0 0 0 0];
+
+internalField   uniform 3.2340000000000014e-11;
+
+boundaryField
+{
+    walls
+    {
+        type            zeroGradient;
+    }
+}
+
+// ************************************************************************* //

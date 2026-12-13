@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -63,6 +63,15 @@ Foam::reflectiveFvQuadraturePatch::reflectiveFvQuadraturePatch
         FatalErrorInFunction
             << "Wall physical boundary required, but type "
             << patch_.type() << " specified."
+            << abort(FatalError);
+    }
+
+    // A restitution coefficient outside [0, 1] is not accepted.
+    if (ew_ < 0 || ew_ > 1)
+    {
+        FatalErrorInFunction
+            << "Restitution coefficient of patch " << patch_.name()
+            << " is " << ew_ << ", which is outside [0, 1]."
             << abort(FatalError);
     }
 }
@@ -134,10 +143,21 @@ void Foam::reflectiveFvQuadraturePatch::update()
         Gout -= min(scalar(0), bfUNei & bfSf)*bfwNei;
     }
 
-    //- Scale to ensure zero flux
+    // Scale to ensure zero flux. Where nothing leaves the wall there is
+    // nothing to balance, and the weights are left alone. Leaving is any
+    // outgoing flux at all, not one above SMALL, so that no flux below the
+    // floor is lost.
     if (this->ew_ < 1)
     {
-        scalarField weightScale(Gin/(Gout + SMALL));
+        scalarField weightScale(Gin.size(), scalar(1));
+
+        forAll(weightScale, facei)
+        {
+            if (Gout[facei] > 0)
+            {
+                weightScale[facei] = Gin[facei]/Gout[facei];
+            }
+        }
 
         forAll(quadrature_.nodes(), nodei)
         {

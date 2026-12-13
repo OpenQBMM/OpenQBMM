@@ -20,8 +20,9 @@
 
 # OpenQBMM
 
-OpenQBMM is a suite of solvers for the simulation of polydisperse
-multiphase flows. For additional details, please visit our website at
+OpenQBMM is a suite of solvers to simulate turbulent reacting flows and
+polydisperse multiphase flows using Quadrature-Based Moment Methods (QBMM)
+based on OpenFOAM®. For additional details, please visit our website at
 [www.openqbmm.org](http://www.openqbmm.org).
 
 

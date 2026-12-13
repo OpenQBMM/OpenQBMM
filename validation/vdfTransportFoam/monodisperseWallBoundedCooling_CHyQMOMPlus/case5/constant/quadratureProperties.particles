@@ -1,0 +1,45 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+
+basicMultivariateMomentInversion
+{
+    type CHyQMOMPlus;
+    nVelocityDimensions         3;
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+    }
+}
+T #calc "2.0/3.0";
+momentAdvection
+{
+    velocityMomentAdvection   firstOrderKinetic;
+    left
+    {
+        type    fixedTemperature;
+        T       uniform $T;
+    }
+    right
+    {
+        type    fixedTemperature;
+        T       uniform $T;
+    }
+}
+// ************************************************************************* //

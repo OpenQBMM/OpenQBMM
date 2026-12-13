@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added additional return functions so that class can
                             be extended to polydisperse
@@ -25,11 +28,15 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::phaseModel
+    Foam::denseAG::phaseModel
 
 Description
-    Base class for a moving phase model. Functions are made so that the class
-    can be abstracted to a polydisperse phase.
+    Phase model of the two-phase system: the volume fraction of one phase,
+    which the class is, with its velocity, fluxes, diameter, thermophysical
+    properties and turbulence model. The functions by quadrature node
+    (nNodes, alphas, ds, Us, Vs) and the transport functions are virtual, so
+    that a derived phase can carry several nodes; this class is a single
+    node, whose fields are those of the phase.
 
 SourceFiles
     phaseModel.C
@@ -55,14 +62,17 @@ SourceFiles
 namespace Foam
 {
 
+template<class Phase>
+class PhaseCompressibleTurbulenceModel;
+
+namespace denseAG
+{
+
 /*---------------------------------------------------------------------------*\
                            Class phaseModel Declaration
 \*---------------------------------------------------------------------------*/
 
 class twoPhaseSystem;
-
-template<class Phase>
-class PhaseCompressibleTurbulenceModel;
 
 
 class phaseModel
@@ -73,7 +83,7 @@ class phaseModel
 protected:
     // Protected data
 
-        //- Reference to mesh
+        //- Reference to the two-phase system of the phase
         const twoPhaseSystem& fluid_;
 
         //- Name of phase
@@ -110,7 +120,7 @@ protected:
         //- Turbulence model
         autoPtr<PhaseCompressibleTurbulenceModel<phaseModel>> turbulence_;
 
-        //- Bool to use B&G bubble pressure based viscosity
+        //- Switch for the viscosity induced by the slip of the bubbles
         bool BGviscosity_;
 
 
@@ -173,7 +183,8 @@ public:
             return name_;
         }
 
-        //- Return if B&G viscosity model is used
+        //- Return true if the viscosity induced by the slip of the bubbles
+        //  is used
         bool BGviscosity() const
         {
             return BGviscosity_;
@@ -473,6 +484,7 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

@@ -1,0 +1,18 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.air.orig 0/alpha.air
+
+# The water to 2.7 m, the air above it, and the moments of the bubbles in
+# the volume of air
+runStep setFields
+runStep generateMoments
+
+runStep decomposePar
+runStepParallel kineticBubbleFoam
+
+# ----------------------------------------------------------------- end-of-file

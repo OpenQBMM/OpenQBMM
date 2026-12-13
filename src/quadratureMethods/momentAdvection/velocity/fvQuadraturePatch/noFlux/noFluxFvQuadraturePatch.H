@@ -79,6 +79,18 @@ public:
         //- Update boundary flux
         virtual void update();
 
+        //- No node leaves through the patch
+        virtual bool outflow() const
+        {
+            return false;
+        }
+
+        //- No node of the patch enters through its faces
+        virtual bool patchNodesEnter() const
+        {
+            return false;
+        }
+
 };
 
 

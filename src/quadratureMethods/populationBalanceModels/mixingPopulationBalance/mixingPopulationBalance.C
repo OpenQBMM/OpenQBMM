@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -258,45 +258,62 @@ void Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
     // Difference between abscissae of the mixture fraction
     volScalarField xiDiff(xi1_ - xi2_);
 
-    // Compute moments in the environment
+    // The moments of the two environments solve
+    //
+    //     p1 m1 + p2 m2 = <m>,  p1 xi1 m1 + p2 xi2 m2 = <xi m>,
+    //
+    // which requires the environments apart: the variance of the mixture
+    // fraction, p1 p2 (xi1 - xi2)^2, above minMixtureFractionVariance and
+    // both weights above minEnvironmentWeight. The solution is a population
+    // only where <xi m>/<m> lies between xi1 and xi2 for every moment. In
+    // any other cell the fluid is taken as mixed: both environments hold
+    // the mean moments, which conserves them.
     forAll(xiDiff, celli)
     {
-        // Null or very SMALL variance of the mixture fraction
-        // Moments in the two environments are identical
-        if (xiDiff[celli] > minMixtureFractionVariance_)
+        bool apart =
+            xiVariance[celli] > minMixtureFractionVariance_
+         && p1_[celli] > minEnvironmentWeight_
+         && p2_[celli] > minEnvironmentWeight_;
+
+        if (apart)
         {
             forAll(mEnvOne_, mi)
             {
-                if (p1_[celli] > minEnvironmentWeight_)
-                {
-                    mEnvOne_[mi][celli]
-                        =
-                        (
-                            meanMomentsVariance_[mi][celli]
-                           - meanMoments_[mi][celli]*xi2_[celli]
-                        )/(p1_[celli]*xiDiff[celli]);
-                }
-                else
-                {
-                    mEnvOne_[mi][celli] = 0;
-                }
+                mEnvOne_[mi][celli] =
+                    (
+                        meanMomentsVariance_[mi][celli]
+                      - meanMoments_[mi][celli]*xi2_[celli]
+                    )/(p1_[celli]*xiDiff[celli]);
 
-                if (p2_[celli] > minEnvironmentWeight_)
+                mEnvTwo_[mi][celli] =
+                    (
+                        meanMoments_[mi][celli]*xi1_[celli]
+                      - meanMomentsVariance_[mi][celli]
+                    )/(p2_[celli]*xiDiff[celli]);
+
+                // Round-off of a population that is all in one environment
+                // is not a negative one
+                const scalar small =
+                    1e-12*mag(meanMoments_[mi][celli])
+                   /min(p1_[celli], p2_[celli]);
+
+                if
+                (
+                    mEnvOne_[mi][celli] < -small
+                 || mEnvTwo_[mi][celli] < -small
+                )
                 {
-                    mEnvTwo_[mi][celli]
-                        =
-                        (
-                            meanMoments_[mi][celli]*xi1_[celli]
-                          - meanMomentsVariance_[mi][celli]
-                        )/(p2_[celli]*xiDiff[celli]);
+                    apart = false;
                 }
                 else
                 {
-                    mEnvTwo_[mi][celli] = 0;
+                    mEnvOne_[mi][celli] = max(mEnvOne_[mi][celli], scalar(0));
+                    mEnvTwo_[mi][celli] = max(mEnvTwo_[mi][celli], scalar(0));
                 }
             }
         }
-        else
+
+        if (!apart)
         {
             forAll(mEnvOne_, mi)
             {
@@ -377,7 +394,18 @@ Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
     }
     if (nucleation_)
     {
-        source += nucleationModel_->nucleationSource(momentOrder[0], celli);
+        // J times the share of a nucleus in the moment, c x_0^(k + q)
+        // (quadratureNode), in the environment
+        const volScalarNode& node0 = quadrature.nodes()[0];
+
+        source +=
+            node0.shareCoefficient(celli)
+           *nucleationModel_->nucleationSource
+            (
+                momentOrder[0] + node0.shareOrder(),
+                celli,
+                environment
+            );
     }
 
     return source;
@@ -407,12 +435,45 @@ Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
 void Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
 ::solve()
 {
+    // The old-time moments exist before the sources overwrite the current
+    // ones, so that the time derivative below is the one over the step
+    forAll(meanMoments_, mi)
+    {
+        meanMoments_[mi].oldTime();
+        meanMomentsVariance_[mi].oldTime();
+    }
+
+    // The population is shared out between the environments, changed by
+    // its sources in each and put together again before the mixing model
+    // is solved, so that the moments weighted by the mixture fraction and
+    // the mixture fractions are of the same time. With the mixing model
+    // solved first, a population held by one stream alone gives the other
+    // environment a negative population.
+    Info << "Solving population balance" << endl;
+
+    // The kernels read the flow as it is at the start of the step, and are
+    // shared by the two environments
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+
+    calcEnvironmentMoments();
+
+    odeType::solve(envOneQuadrature_, 1);
+    odeType::solve(envTwoQuadrature_, 2);
+
+    calcMixedMoments();
+
     // Solve mixingModel
     Info << "Solving mixing model" << endl;
 
     mixingModel_().solve();
-
-    Info << "Solving population balance" << endl;
 
     // Update PBE advection
     meanMomentsAdvection_().update();
@@ -473,17 +534,8 @@ void Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
         );
     }
 
-    // Update moment environments to apply ODE solver
-    calcEnvironmentMoments();
-
-    // Solve source terms
-    odeType::solve(envOneQuadrature_, 1);
-    odeType::solve(envTwoQuadrature_, 2);
-
-    // Update mixed moments
-    calcMixedMoments();
-
-    // Finish solving for moments
+    // Finish solving for moments: what the sources changed enters as the
+    // time derivative of the moments they overwrote
     forAll (meanMomentEqns, mEqni)
     {
         const volScalarMoment& meanM

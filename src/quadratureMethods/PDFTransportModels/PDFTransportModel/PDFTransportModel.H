@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -68,6 +68,60 @@ protected:
 
         //- Constant reference to the mesh
         const fvMesh& mesh_;
+
+
+    // Protected Member Functions
+
+        //- Stop if the case discretises the transport of a moment in a way
+        //  that does not keep the moments realizable
+        template<class MomentFieldSet>
+        void checkRealizableTransport(const MomentFieldSet& moments) const
+        {
+            // The explicit Euler step of the divergence an advection scheme
+            // returns keeps every cell realizable under its Courant limit.
+            // Another time scheme mixes old moments into the update, and an
+            // under-relaxed equation blends two realizable sets with factors
+            // that differ cell by cell, which need not be realizable.
+            forAll(moments, mi)
+            {
+                const word& name = moments[mi].name();
+
+                const word ddtName("ddt(" + name + ")");
+                const word scheme
+                (
+                    mesh_.ddtScheme(ddtName).peek().wordToken()
+                );
+
+                if (scheme != "Euler")
+                {
+                    FatalErrorInFunction
+                        << "The moments are transported realizably with the "
+                        << "Euler time scheme only, and " << ddtName
+                        << " is discretised with " << scheme << "." << nl
+                        << "    Set the ddtScheme of the moments to Euler; "
+                        << "the order in time of the transport is chosen "
+                        << "with timeIntegration in momentAdvection." << nl
+                        << exit(FatalError);
+                }
+
+                if
+                (
+                    mesh_.relaxEquation(name)
+                 && mesh_.equationRelaxationFactor(name) != 1
+                )
+                {
+                    FatalErrorInFunction
+                        << "The equation of " << name << " is under-relaxed "
+                        << "with a factor of "
+                        << mesh_.equationRelaxationFactor(name)
+                        << ", which does not keep the moments realizable."
+                        << nl
+                        << "    Remove its relaxation factor, or set it to 1."
+                        << nl
+                        << exit(FatalError);
+                }
+            }
+        }
 
 
 public:

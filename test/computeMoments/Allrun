@@ -1,0 +1,39 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# computeMoments inverts the moments of a case and writes moments of new
+# orders computed from the nodes.
+#
+# Three cases of one cell, whose moments are those of a distribution their
+# quadrature reproduces exactly: two sizes (Gauss, univariate); two
+# velocities in each of two directions, independent (CHyQMOM); two sizes,
+# each with its velocity, the size the first coordinate (monoKinetic). The
+# moments the utility writes, in the cell and on the wall, are those of the
+# distribution to round-off (checkComputeMoments.py).
+#
+# The runs are made in a directory of their own, removed at the end.
+#------------------------------------------------------------------------------
+
+here=$PWD
+run=$(mktemp -d "${TMPDIR:-/tmp}/computeMoments.XXXXXX") || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+for case in univariate velocity sizeVelocity
+do
+    cp -r "$case" "$run/$case"
+
+    (
+        cd "$run/$case" \
+     && blockMesh \
+     && computeMoments
+    ) > "$run/log.$case" 2>&1 || {
+        echo "computeMoments failed on $case; the end of its log:"
+        tail -20 "$run/log.$case"
+        exit 1
+    }
+done
+
+"${QBMM_PYTHON:-python3}" "$here/checkComputeMoments.py" "$run"
+
+#------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -59,5 +59,29 @@ Foam::fvQuadraturePatch::fvQuadraturePatch
 
 Foam::fvQuadraturePatch::~fvQuadraturePatch()
 {}
+
+
+// * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
+
+void Foam::fvQuadraturePatch::copyWeightsFromCells()
+{
+    // The scalar abscissae are not touched here: the advection scheme gives
+    // both sides of a face of a patch with cellSide() those of the cell
+    // next to it, so that the weight, the velocity and the scalars of a
+    // node on the face belong to one quadrature, that of the cell
+    const PtrList<volVelocityNode>& nodes = quadrature_.nodes();
+
+    forAll(nodes, nodei)
+    {
+        const scalarField w
+        (
+            nodes[nodei].weight().boundaryField()[patchi_].patchInternalField()
+        );
+
+        nodesOwn_[nodei].weight().boundaryFieldRef()[patchi_] = w;
+        nodesNei_[nodei].weight().boundaryFieldRef()[patchi_] = w;
+    }
+}
+
 
 // ************************************************************************* //

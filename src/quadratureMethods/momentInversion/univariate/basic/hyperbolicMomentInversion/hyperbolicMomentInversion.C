@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -56,7 +56,10 @@ Foam::hyperbolicMomentInversion::hyperbolicMomentInversion
 )
 :
     univariateMomentInversion(dict, nMaxNodes),
-    etaMin_(dict.lookupOrDefault<scalar>("etaMin", 1.0e-10)),
+    varianceTolerance_
+    (
+        dict.lookupOrDefault<scalar>("varianceTolerance", 1.0e-12)
+    ),
     qMax_(dict.lookupOrDefault<scalar>("qMax", 30.0)),
     smallNegRealizability_
     (
@@ -67,6 +70,21 @@ Foam::hyperbolicMomentInversion::hyperbolicMomentInversion
         )
     )
 {
+    if (varianceTolerance_ < 0 || varianceTolerance_ >= 1)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The value of varianceTolerance must be in [0, 1)." << nl
+            << "    varianceTolerance: " << varianceTolerance_ << nl
+            << exit(FatalIOError);
+    }
+
+    if (dict.found("etaMin"))
+    {
+        WarningInFunction
+            << "Obsolete entry etaMin not used: see varianceTolerance."
+            << endl;
+    }
+
     nInvertibleMoments_ = 5;
     nNodes_ = 3;
     weights_.setSize(nNodes_, Zero);
@@ -74,179 +92,102 @@ Foam::hyperbolicMomentInversion::hyperbolicMomentInversion
 }
 
 
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
-Foam::hyperbolicMomentInversion::~hyperbolicMomentInversion()
-{}
-
-
-// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
-
-void Foam::hyperbolicMomentInversion::correctRecurrence
+Foam::scalar Foam::hyperbolicMomentInversion::ratio
 (
-    univariateMomentSet& moments,
-    scalarList& alpha,
-    scalarList& beta,
-    const scalar minKnownAbscissa,
-    const scalar maxKnownAbscissa
+    const scalar a,
+    const scalar b,
+    const scalar bound
 )
 {
-    NotImplemented;
-    return;
+    // b is positive. The quotient is formed where it is within the range
+    // of the arithmetic, and held to the bound, which only an
+    // unrealizable set reaches
+    scalar r = a > 0 ? VGREAT : -VGREAT;
+
+    if (b >= 1 || mag(a) < VGREAT*b)
+    {
+        r = a/b;
+    }
+
+    return min(max(r, -bound), bound);
 }
 
-void Foam::hyperbolicMomentInversion::calcNQuadratureNodes
+
+Foam::scalar Foam::hyperbolicMomentInversion::skewness
 (
-    univariateMomentSet& moments
+    const scalar c2,
+    const scalar c3
 )
 {
-    nInvertibleMoments_ = 5;
-    nNodes_ = 3;
+    return ratio(ratio(c3, c2, VGREAT), sqrt(c2), ROOTVGREAT);
 }
 
-void Foam::hyperbolicMomentInversion::invert
+
+Foam::scalar Foam::hyperbolicMomentInversion::kurtosis
 (
-    univariateMomentSet& moments,
-    const scalar minKnownAbscissa,
-    const scalar maxKnownAbscissa
+    const scalar c2,
+    const scalar c4
 )
 {
-    if (moments[0] < SMALL)
+    return ratio(ratio(c4, c2, VGREAT), c2, 0.1*VGREAT);
+}
+
+
+void Foam::hyperbolicMomentInversion::standardisedQuadrature
+(
+    const scalar m0,
+    const scalar mean,
+    const scalar sqrtC2,
+    scalar q,
+    scalar eta
+)
+{
+    // Held within the range their squares and sums are formed in
+    q = min(max(q, -ROOTVGREAT), ROOTVGREAT);
+    eta = min(max(eta, -0.1*VGREAT), 0.1*VGREAT);
+
+    // Realizability: eta >= 1 + q^2. A set below it is moved onto the
+    // boundary along the line through (q, eta) and the Gaussian (0, 3)
+    scalar realizability = eta - 1.0 - sqr(q);
+
+    if (realizability < 0)
     {
-        weights_[0] = 0.0;
-        weights_[1] = moments[0];
-        weights_[2] = 0.0;
-
-        abscissae_[0] = 0.0;
-        abscissae_[1] = 0.0;
-        abscissae_[2] = 0.0;
-
-        return;
-    }
-
-    // Compute normalized moments
-    scalarList normalizedMoments(moments);
-
-    forAll(normalizedMoments, mi)
-    {
-        normalizedMoments[mi] /= moments[0];
-    }
-
-    scalar meanVelocity = normalizedMoments[1];
-
-    // Compute central moments
-    scalarList centralMoments(normalizedMoments);
-
-    centralMoments[0] = 1.0;
-    centralMoments[2] -= sqr(meanVelocity);
-
-    centralMoments[3] -=
-        3.0*meanVelocity*normalizedMoments[2]
-      - 2.0*pow3(meanVelocity);
-
-    centralMoments[4] -=
-        4.0*meanVelocity*normalizedMoments[3]
-      - 6.0*sqr(meanVelocity)*normalizedMoments[2]
-      + 3.0*pow4(meanVelocity);
-
-    // Compute realizability condition
-    scalar realizability =
-        centralMoments[2]*centralMoments[4]
-      - pow3(centralMoments[2])
-      - sqr(centralMoments[3]);
-
-    // Manage unrealizable cases
-    if (centralMoments[2] < 0.0)
-    {
-        if (centralMoments[2] < -1e-10)
+        if (mag(q) > SMALL)
         {
-            WarningInFunction
-                << "The second-order central moment is negative. C2 = "
-                << centralMoments[2]
-                << endl;
-        }
+            const scalar slope =
+                sign(q)*ratio(eta - 3.0, mag(q), ROOTVGREAT);
 
-        for (label ci = 2; ci < nInvertibleMoments_; ci++)
-        {
-            centralMoments[ci] = 0.0;
-        }
-    }
-    else if (realizability < 0)
-    {
-        if (centralMoments[2] >= etaMin_)
-        {
-            scalar c2 = centralMoments[2];
-            scalar sqrC2 = sqr(c2);
-            scalar sqrtC2 = sqrt(c2);
+            const scalar sqrtDet = sqrt(8.0 + sqr(slope));
 
-            scalar q = centralMoments[3]/(c2*sqrtC2);
-            scalar eta = centralMoments[4]/sqrC2;
-
-            if (mag(q) > SMALL)
-            {
-                scalar slope = (eta - 3.0)/q;
-                scalar sqrtDet = sqrt(8.0 + sqr(slope));
-
-                if (q > 0.0)
-                {
-                    q = (slope + sqrtDet)/2.0;
-                }
-                else
-                {
-                    q = (slope - sqrtDet)/2.0;
-                }
-            }
-            else
-            {
-                q = 0.0;
-            }
-
-            eta = 1.0 + sqr(q);
-            centralMoments[3] = q*c2*sqrtC2;
-            centralMoments[4] = eta*sqrC2;
-
-            if (realizability < smallNegRealizability_ && debug)
-            {
-                WarningInFunction
-                    << "The fourth-order central moment is too SMALL."
-                    << " Realizability = " << realizability << nl
-                    << endl;
-            }
+            q = q > 0.0 ? (slope + sqrtDet)/2.0 : (slope - sqrtDet)/2.0;
         }
         else
         {
-            centralMoments[3] = 0.0;
-            centralMoments[4] = sqr(centralMoments[2]);
+            q = 0.0;
+        }
+
+        eta = 1.0 + sqr(q);
+
+        if (realizability < smallNegRealizability_ && debug)
+        {
+            WarningInFunction
+                << "The fourth-order central moment is too SMALL."
+                << " Realizability = " << realizability << nl
+                << endl;
         }
     }
 
-    // Find scaled parameters
-    scalar c2 = centralMoments[2];
-    scalar sqrC2 = sqr(c2);
-    scalar sqrtC2 = sqrt(c2);
-    scalar q = 0.0;
-    scalar eta = 0.0;
-
-    if (c2 >= etaMin_)
-    {
-        q = centralMoments[3]/(c2*sqrtC2);
-        eta = centralMoments[4]/sqrC2;
-    }
-    else
-    {
-        q = 0.0;
-        eta = 1.0;
-    }
-
     // Bind skewness
-    if (sqr(q) > sqr(qMax_))
+    if (mag(q) > qMax_)
     {
-        scalar slope = (eta - 3.0)/q;
+        const scalar slope = (eta - 3.0)/q;
+
         q = qMax_*sign(q);
         eta = 3.0 + q*slope;
-        realizability = eta - sqr(q) - 1.0;
 
-        if (realizability < 0.0)
+        if (eta - sqr(q) - 1.0 < 0.0)
         {
             eta = 1.0 + sqr(q);
         }
@@ -296,7 +237,7 @@ void Foam::hyperbolicMomentInversion::invert
 
     forAll(weights_, wi)
     {
-        weights_[wi] *= moments[0];
+        weights_[wi] *= m0;
 
         if (weights_[wi] < 0.0)
         {
@@ -305,7 +246,126 @@ void Foam::hyperbolicMomentInversion::invert
                 << exit(FatalError);
         }
 
-        abscissae_[wi] += meanVelocity;
+        abscissae_[wi] += mean;
+    }
+}
+
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+void Foam::hyperbolicMomentInversion::correctRecurrence
+(
+    univariateMomentSet& moments,
+    scalarList& alpha,
+    scalarList& beta
+)
+{
+    NotImplemented;
+    return;
+}
+
+void Foam::hyperbolicMomentInversion::calcNQuadratureNodes
+(
+    univariateMomentSet& moments
+)
+{
+    nInvertibleMoments_ = 5;
+    nNodes_ = 3;
+}
+
+void Foam::hyperbolicMomentInversion::invert
+(
+    univariateMomentSet& moments
+)
+{
+    if (moments[0] < SMALL)
+    {
+        weights_[0] = 0.0;
+        weights_[1] = moments[0];
+        weights_[2] = 0.0;
+
+        abscissae_[0] = 0.0;
+        abscissae_[1] = 0.0;
+        abscissae_[2] = 0.0;
+
+        return;
+    }
+
+    // Compute normalized moments
+    scalarList normalizedMoments(moments);
+
+    forAll(normalizedMoments, mi)
+    {
+        normalizedMoments[mi] /= moments[0];
+    }
+
+    scalar meanVelocity = normalizedMoments[1];
+
+    // Compute central moments
+    scalarList centralMoments(normalizedMoments);
+
+    centralMoments[0] = 1.0;
+    centralMoments[2] -= sqr(meanVelocity);
+
+    centralMoments[3] -=
+        3.0*meanVelocity*normalizedMoments[2]
+      - 2.0*pow3(meanVelocity);
+
+    centralMoments[4] -=
+        4.0*meanVelocity*normalizedMoments[3]
+      - 6.0*sqr(meanVelocity)*normalizedMoments[2]
+      + 3.0*pow4(meanVelocity);
+
+    // The variance is the difference of the second moment and the square
+    // of the mean: within the round-off of that difference the population
+    // has no spread, and its nodes are at the mean. Above it the variance
+    // is kept, however small, and the set is inverted on its standardised
+    // moments, formed as ratios so that no power of the variance leaves
+    // the range of the arithmetic.
+    const scalar c2 = centralMoments[2];
+    const scalar resolved = varianceTolerance_*normalizedMoments[2];
+
+    if (c2 < -resolved)
+    {
+        WarningInFunction
+            << "The second-order central moment is negative. C2 = "
+            << c2 << endl;
+    }
+
+    if (c2 > resolved)
+    {
+        const scalar sqrtC2 = sqrt(c2);
+
+        standardisedQuadrature
+        (
+            moments[0],
+            meanVelocity,
+            sqrtC2,
+            skewness(c2, centralMoments[3]),
+            kurtosis(c2, centralMoments[4])
+        );
+    }
+    else
+    {
+        standardisedQuadrature(moments[0], meanVelocity, 0, 0, 1);
+    }
+}
+
+
+void Foam::hyperbolicMomentInversion::invert
+(
+    const scalar c2,
+    const scalar q,
+    const scalar eta
+)
+{
+    if (c2 > 0)
+    {
+        standardisedQuadrature(1, 0, sqrt(c2), q, eta);
+    }
+    else
+    {
+        standardisedQuadrature(1, 0, 0, 0, 1);
     }
 }
 

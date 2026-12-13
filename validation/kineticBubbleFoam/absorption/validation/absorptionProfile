@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     absorptionProfile
+#
+# Description
+#     The ammonia bubbles of nitrogen give up at rest in water, from the
+#     equation of the ammonia of the node, which the run solves by its
+#     exponential share over every step:
+#
+#         dM/dt = -(6/d) K (k M - alpha c_L),  1/K = 1/k_L + k/k_G
+#
+#     M the ammonia of the bubbles per unit volume, alpha their volume
+#     fraction, k(T_L) the solubility of Henry's law after van 't Hoff, c_L
+#     the concentration of the ammonia in the water, and K the coefficient of
+#     the two sides of the interface in series: the water around the
+#     bubbles, k_L = Sh_L D_L/d, D_L = nu_L/Sc_L, and the gas inside them,
+#     k_G = Sh_G D_G/d, D_G = nu_G/Sc_G, the gas side taking the solubility
+#     as its weight. The bubbles shrink as they give it up: their number
+#     stays, their volume fraction is that of the perfect gas of their
+#     nitrogen and ammonia, (M_N2/W_N2 + M/W_NH3) R T/p, their diameter
+#     follows, and so do their density and viscosity, mass-weighted as the
+#     mixture of the thermo takes it. Integrated by the fourth-order
+#     Runge-Kutta scheme on steps a hundredth of the step of the run, with
+#     the temperatures, the pressure and the ammonia of the water of the
+#     probes, from the bubbles generateMoments makes at the pressure and
+#     the temperature of 0/.
+#
+#     At the end the water is in equilibrium with the bubbles: the ratio
+#     rho_L Y_L/(k rho_G Y_G) of the run is one.
+#
+#     Writes ammonia.dat and diameter.dat, the time and the mass fraction of
+#     the ammonia or the diameter of the bubbles, and equilibrium.dat, the
+#     time and one from 1.2 s on, with ratio.dat, the ratio of the run, at the
+#     times of the probes. Run it after the run.
+#
+#------------------------------------------------------------------------------
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# The gas (constant/thermophysicalProperties.gas), the water and its
+# solution (constant/thermophysicalProperties.water: perfectFluid), the mass
+# transfer and the solubility (constant/phaseProperties), the bubbles
+# (system/generateMomentsDict, 0/alpha.gas.orig, 0/p, 0/T.gas); the gas
+# constant of OpenFOAM, N_A k of its etc/controlDict
+W_N2 = 28.0134
+W_A = 17.031
+mu_N2 = 1.78e-5
+mu_A = 1.0e-5
+rho0 = 1027.0
+RL = 3000.0
+mu_L = 8.5e-4
+Sc_L = 435.0
+Sh_L = 50.0
+Sh_G = 6.58
+Sc_G = 0.8
+k298 = 1460.0
+CHenry = 4200.0
+Tref = 298.15
+d0 = 5e-3
+alpha0 = 0.03
+Y0 = 0.1
+p0 = 1e5
+T0 = 300.0
+R = 8314.47006650545
+
+
+def henry(T):
+    return k298*(T/Tref)*math.exp(CHenry*(1.0/T - 1.0/Tref))
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+YG = series('NH3.gas')
+YL = series('NH3.water')
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+
+times = [t for t, _ in YG]
+
+# The bubbles at the start, of the mixture of nitrogen and ammonia at the
+# pressure and the temperature of 0/
+Wmix0 = 1.0/((1 - Y0)/W_N2 + Y0/W_A)
+M0 = alpha0*p0*Wmix0/(R*T0)
+M_N2 = (1 - Y0)*M0
+n = alpha0/(math.pi/6.0*d0**3)
+
+
+def state(M, T, P):
+    alpha = (M_N2/W_N2 + M/W_A)*R*T/P
+    d = (6.0*alpha/(math.pi*n))**(1.0/3.0)
+    rho = (M_N2 + M)/alpha
+    Y = M/(M_N2 + M)
+    mu = (1 - Y)*mu_N2 + Y*mu_A
+    return alpha, d, rho, mu
+
+
+def rate(M, Tl, Tg, P, cL):
+    alpha, d, rho, mu = state(M, Tg, P)
+    rhoL = rho0 + P/(RL*Tl)
+    kL = Sh_L*mu_L/(rhoL*Sc_L)/d
+    kG = Sh_G*mu/(rho*Sc_G)/d
+    k = henry(Tl)
+    K = 1.0/(1.0/kL + k/kG)
+    return -6.0/d*K*(k*M - alpha*cL)
+
+
+M = Y0*M0
+t = 0.0
+rows = []
+
+for i, tEnd in enumerate(times):
+    Tl, Tg, P = TL[i][1], TG[i][1], p[i][1]
+    cL = (rho0 + P/(RL*Tl))*YL[i][1]
+    h = (tEnd - t)/100.0
+
+    for _ in range(100):
+        k1 = rate(M, Tl, Tg, P, cL)
+        k2 = rate(M + 0.5*h*k1, Tl, Tg, P, cL)
+        k3 = rate(M + 0.5*h*k2, Tl, Tg, P, cL)
+        k4 = rate(M + h*k3, Tl, Tg, P, cL)
+        M += h*(k1 + 2*k2 + 2*k3 + k4)/6.0
+
+    t = tEnd
+    alpha, d, rho, mu = state(M, Tg, P)
+    rows.append((t, M/(M_N2 + M), d))
+
+with open(os.path.join(here, 'ammonia.dat'), 'w') as f:
+    f.write('0 %.12g\n' % Y0)
+    for t, Y, d in rows:
+        f.write('%.10g %.12g\n' % (t, Y))
+
+with open(os.path.join(here, 'diameter.dat'), 'w') as f:
+    f.write('0 %.12g\n' % d0)
+    for t, Y, d in rows:
+        f.write('%.10g %.12g\n' % (t, d))
+
+# The water over its equilibrium with the gas of the bubbles, whose density
+# is that of the perfect gas of their composition
+with open(os.path.join(here, 'ratio.dat'), 'w') as f:
+    for (t, Yg), (_, Yl), (_, Tl), (_, Tg), (_, P) in zip(YG, YL, TL, TG, p):
+        Wmix = 1.0/((1 - Yg)/W_N2 + Yg/W_A)
+        rhoG = P*Wmix/(R*Tg)
+        rhoL = rho0 + P/(RL*Tl)
+        f.write('%.10g %.12g\n' % (t, rhoL*Yl/(henry(Tl)*rhoG*Yg)))
+
+with open(os.path.join(here, 'equilibrium.dat'), 'w') as f:
+    for t in times:
+        if t >= 1.2:
+            f.write('%.10g 1\n' % t)
+
+print('absorptionProfile: the ammonia of the bubbles at %d times'
+      % len(times))

@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
-    Copyright (C) 2021 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -28,7 +28,18 @@ Class
     Foam::ButcherTables::RKF45
 
 Description
-    Fourth order Runge-Kutta-Feglberg
+    Runge-Kutta scheme of six stages and fifth order: the stages of the
+    embedded pair of Fehlberg (1969), each taken from the state of the start
+    of the step, and the weights of its solution of fifth order. The
+    solution of fourth order of the pair is not formed.
+
+    Reference
+    \verbatim
+        "Low-order classical Runge-Kutta formulas with stepsize control and
+        their application to some heat transfer problems"
+        E Fehlberg
+        NASA, Technical Report R-315, 1969
+    \endverbatim
 
 SourceFiles
     RKF45.C
@@ -49,7 +60,7 @@ namespace ButcherTables
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class RK45 Declaration
+                        Class RKF45 Declaration
 \*---------------------------------------------------------------------------*/
 
 class RKF45 : public ButcherTable

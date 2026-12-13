@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2017-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -24,9 +27,14 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::phasePair
+    Foam::vdf::phasePair
 
 Description
+    A pair of phases, with the dimensionless groups of the interfacial models.
+    A group is evaluated for node nodei of the dispersed phase and node nodej
+    of the continuous phase, the index -1 standing for the mean of a phase.
+    An unordered pair has no dispersed and continuous phase: the groups that
+    need them hold for an ordered pair only.
 
 SourceFiles
     phasePair.C
@@ -42,6 +50,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace vdf
 {
 
 /*---------------------------------------------------------------------------*\
@@ -84,14 +94,15 @@ private:
 
     // Private member functions
 
-        // Etvos number for given diameter
+        //- Eotvos number for given diameter
         tmp<volScalarField> EoH(const volScalarField& d) const;
 
 public:
 
     // Constructors
 
-        //- Construct from two phases, gravity and surface tension table
+        //- Construct from two phases, gravity, surface tension coefficient
+        //  and ordering flag
         phasePair
         (
             const phaseModel& phase1,
@@ -120,19 +131,21 @@ public:
         //- Average density
         tmp<volScalarField> rho() const;
 
-        //- Relative velocity magnitude
+        //- Relative velocity magnitude of node nodei of phase 1 and node
+        //  nodej of phase 2
         tmp<volScalarField> magUr(const label nodei, const label nodej) const;
 
-        //- Relative velocity
+        //- Velocity of node nodei of the dispersed phase relative to node
+        //  nodej of the continuous phase
         tmp<volVectorField> Ur(const label nodei, const label nodej) const;
 
-         //- Reynolds number
+        //- Reynolds number
         tmp<volScalarField> Re(const label nodei, const label nodej) const;
 
         //- Prandtl number
         tmp<volScalarField> Pr(const label nodei, const label nodej) const;
 
-         //- Weber number
+        //- Weber number
         tmp<volScalarField> We(const label nodei, const label nodej) const;
 
         //- Eotvos number
@@ -159,22 +172,23 @@ public:
 
         // Access
 
-            // Phase 1
+            //- Phase 1
             inline const phaseModel& phase1() const;
 
-            // Phase 2
+            //- Phase 2
             inline const phaseModel& phase2() const;
 
-            // Gravitational acceleration
+            //- Gravitational acceleration
             inline const dimensionedVector& g() const;
 
-            // Surface tension coefficient
+            //- Surface tension coefficient
             inline const dimensionedScalar& sigma() const;
 };
 
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace vdf
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

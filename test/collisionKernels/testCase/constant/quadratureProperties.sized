@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.sized;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+//  Two sizes, a diameter, each with the velocities of CHyQMOM in three
+//  dimensions: the BGK kernel with a size coordinate
+
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+basicMultivariateMomentInversion
+{
+    type sizeCHyQMOM;
+    nVelocityDimensions         3;
+    nSizeMoments                4;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection noAdvection;
+}
+
+// ************************************************************************* //

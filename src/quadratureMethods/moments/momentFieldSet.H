@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-10 Alberto Passalacqua: Templated class on the type of moment and of
                                 quadrature node.
@@ -37,18 +37,18 @@ Class
     Foam::momentFieldSet
 
 Description
-    Stores a list of moments, with a Map<label> that takes a label key and
-    returns the index into the list of moments.
+    Stores a list of moments, each reached by its orders as well as by its
+    position in the list (see mappedPtrList).
 
     Example
 
-        Moment  |  Label Key | Index
-         0 0 0         0         0
-         1 0 0       100         1
-         0 1 0        10         2
-         0 0 1         1         3
-         2 0 0       200         4
-         2 1 0       210         5
+        Moment  |  Position
+         0 0 0         0
+         1 0 0         1
+         0 1 0         2
+         0 0 1         3
+         2 0 0         4
+         2 1 0         5
 
     operator() is overloaded in order to hide the above mapping.
 
@@ -63,7 +63,6 @@ SourceFiles
 
 #include "mappedPtrList.H"
 #include "volFields.H"
-#include "Map.H"
 #include "supportType.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -98,40 +97,31 @@ class momentFieldSet
         List<supportType> supports_;
 
 
-    // Private Member Functions
-
-        //- Given the desired dimension, convert to a label.
-        //  e.g., If nDimensions_ = 3;
-        //  0 -> 100
-        //  1 -> 10
-        //  2 -> 1
-        //inline label dimToCmptOrder(label dim) const
-
-
 public:
 
     // Constructors
 
-        //- Construct from dictionary and the quadrature nodes
+        //- Construct from the orders of the moments and the quadrature
+        //  nodes
         momentFieldSet
         (
             const word& distributionName,
-            const dictionary& dict,
+            const labelListList& momentOrders,
             const fvMesh& mesh,
             const autoPtr<mappedPtrList<nodeType>>& nodes,
             const List<supportType>& supports
         );
 
-        //- Construct from size, quadrature nodes, dimensions and moment map
-        //  The list of moments is initialized but moment fields are not
-        //  automatically allocated.
+        //- Construct from size, quadrature nodes, dimensions and the orders
+        //  of each moment; the list of moments is initialised, but the
+        //  moment fields are not allocated
         momentFieldSet
         (
             const word& distributionName,
             const label nMoments,
             const autoPtr<mappedPtrList<nodeType>>& nodes,
             const label nDimensions,
-            const Map<label>& momentMap,
+            const labelListList& momentOrders,
             const List<supportType>& supports
         );
 
@@ -153,6 +143,12 @@ public:
 
             //- Return support of the measure associated to the moment set
             inline const List<supportType>& supports() const;
+
+            //- The dimensions of the abscissa of dimension dimi: those of a
+            //  moment of first order in it over the moment of the same orders
+            //  in the others, as \<m phi\>/\<m\> for a scalar carried by the
+            //  mass
+            dimensionSet abscissaDimensions(const label dimi) const;
 
             //- Recalculate the moments from the quadrature nodes
             void update();

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2021-2023 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -58,7 +58,7 @@ Foam::populationBalanceSubModels::growthModels::diffusionControlledGrowth
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh)
+    growthModel(dict, mesh, dimensionedScalar("Cg", dimArea/dimTime, 1.0))
 {}
 
 
@@ -75,12 +75,11 @@ Foam::scalar
 Foam::populationBalanceSubModels::growthModels::diffusionControlledGrowth
 ::Kg
 (
-    const scalar& abscissa,
-    const bool lengthBased,
+    const scalar& d,
     const label environment
 ) const
 {
-    return Cg_.value()/max(abscissa, SMALL);
+    return Cg_.value()/max(d, SMALL);
 }
 
 // ************************************************************************* //

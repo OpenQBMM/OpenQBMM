@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2021 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -77,6 +77,12 @@ int main(int argc, char *argv[])
          //- Advect conservative variables
         fluid.integrateFluxes(g);
         fluid.calcPrimitiveVariables();
+
+        // Viscous step: the momentum diffused with the effective viscosity
+        // and the internal energy with the effective diffusivity, laminar
+        // and turbulent
+        const volScalarField muEff("muEff", turbulence().muEff());
+        const bool inviscid = (max(muEff).value() < SMALL);
 
         if (!inviscid)
         {

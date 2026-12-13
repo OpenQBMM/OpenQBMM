@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,50 +30,35 @@ License
 
 #include "mappedPtrList.H"
 
-
 // * * * * * * * * * * * * Static Member Functions * * * * * * * * * * * * * //
 
 template <class mappedType>
 Foam::word
 Foam::mappedPtrList<mappedType>::listToWord(const labelList& list)
 {
-    word listWord;
-
-    forAll(list, dimi)
-    {
-        listWord += Foam::name(list[dimi]);
-    }
-
-    return listWord;
+    return mappedListKey::ordersToWord(list);
 }
 
 
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
+
 template <class mappedType>
-Foam::label
-Foam::mappedPtrList<mappedType>::listToLabel
+Foam::label Foam::mappedPtrList<mappedType>::existingPosition
 (
-    const labelList& list,
-    const label nDimensions
-)
+    const labelList& list
+) const
 {
-    label listLabel = 0;
-    label size = max(nDimensions, list.size());
+    const label elemi = index_.find(list);
 
-    forAll(list, dimi)
+    if (elemi < 0)
     {
-        const label exponent = size - dimi - 1;
-
-        // Compute 10^exponent using integer arithmetic
-        label factor = 1;
-        for (label i = 0; i < exponent; ++i)
-        {
-            factor *= 10;
-        }
-
-        listLabel += list[dimi]*factor;
+        FatalErrorInFunction
+            << "No element of orders " << list << " in a mapped list of "
+            << index_.nDimensions() << " dimensions." << nl
+            << exit(FatalError);
     }
 
-    return listLabel;
+    return elemi;
 }
 
 
@@ -86,48 +71,9 @@ template <class mappedType> Foam::mappedPtrList<mappedType>::mappedPtrList
 )
 :
     PtrList<mappedType>(size),
-    map_(size),
-    nDimensions_(0)
+    index_()
 {
-    forAll(indexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, indexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(indexes[elemi], nDimensions_),
-            elemi
-        );
-    }
-}
-
-
-template <class mappedType> Foam::mappedPtrList<mappedType>::mappedPtrList
-(
-    const label size,
-    const Map<label>& map
-)
-:
-    PtrList<mappedType>(size),
-    map_(map),
-    nDimensions_(0)
-{
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-        label nD = 0;
-
-        while (key)
-        {
-            key /= 10;
-            nD++;
-        }
-
-        nDimensions_ = max(nDimensions_, nD);
-    }
+    setMap(indexes);
 }
 
 
@@ -138,99 +84,39 @@ template <class mappedType> Foam::mappedPtrList<mappedType>::mappedPtrList
 )
 :
     PtrList<mappedType>(initList),
-    map_(initList.size()),
-    nDimensions_(0)
+    index_()
 {
-    forAll(indexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, indexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(indexes[elemi], nDimensions_),
-            elemi
-        );
-    }
+    setMap(indexes);
 }
+
 
 template <class mappedType>
 template<class INew>
 Foam::mappedPtrList<mappedType>::mappedPtrList(Istream& is, const INew& iNewt)
 :
     PtrList<mappedType>(is, iNewt),
-    nDimensions_(0)
-{
-    map_.resize(this->size());
-}
-
-
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
-
-template <class mappedType>
-Foam::mappedPtrList<mappedType>::~mappedPtrList()
+    index_()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
 template <class mappedType>
-Foam::label Foam::mappedPtrList<mappedType>::calcMapIndex
-(
-    std::initializer_list<Foam::label> indexes
-) const
+void Foam::mappedPtrList<mappedType>::setMap(const labelListList& indexes)
 {
-    label mapIndex = 0;
-
-    if (indexes.size() > 0)
+    if (indexes.size() != this->size())
     {
-        for
-        (
-            std::initializer_list<label>::iterator iter = indexes.begin();
-            iter < indexes.end();
-            iter++
-        )
-        {
-            const label argIndex = std::distance(indexes.begin(), iter);
-            const label exponent = nDimensions_ - argIndex - 1;
-
-            // Compute 10^exponent using integer arithmetic
-            label factor = 1;
-            for (label i = 0; i < exponent; ++i)
-            {
-                factor *= 10;
-            }
-
-            mapIndex += (*iter) * factor;
-        }
+        FatalErrorInFunction
+            << "Size mismatch: "
+            << endl
+            << "  List size = " << this->size()
+            << endl
+            << "  Indexes list size = " << indexes.size()
+            << exit(FatalError);
     }
 
-    return mapIndex;
+    index_ = mappedListKey(indexes);
 }
-
-
-template <class mappedType>
-void Foam::mappedPtrList<mappedType>::setMap(const Map<label>& map)
-{
-    map_ = map;
-
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-        label nD = 0;
-
-        while (key)
-        {
-            key /= 10;
-            nD++;
-        }
-
-        nDimensions_ = max(nDimensions_, nD);
-    }
-}
-
 
 template <class mappedType>
 bool Foam::mappedPtrList<mappedType>::set(const label i) const
@@ -238,57 +124,28 @@ bool Foam::mappedPtrList<mappedType>::set(const label i) const
     return PtrList<mappedType>::set(i);
 }
 
-
 template <class mappedType>
 bool Foam::mappedPtrList<mappedType>::set(const labelList& list) const
 {
-    return PtrList<mappedType>::set(map_[listToLabel(list, nDimensions_)]);
+    return PtrList<mappedType>::set(existingPosition(list));
 }
 
 template <class mappedType>
 bool Foam::mappedPtrList<mappedType>::found(const labelList& list) const
 {
-    if (list.size() > nDimensions_)
-    {
-        return false;
-    }
-
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-
-        if (key == listToLabel(list, nDimensions_))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    // Access takes zeros past the dimensions of the list as the element
+    // without them; found is asked whether the orders, as given, belong
+    // to the list
+    return list.size() <= index_.nDimensions() && index_.find(list) >= 0;
 }
 
 template <class mappedType>
 template <typename ...ArgsT>
 bool Foam::mappedPtrList<mappedType>::found(ArgsT...args) const
 {
-    if
-    (
-        label(std::initializer_list<Foam::label>({args...}).size()) > nDimensions_
-    )
-    {
-        return false;
-    }
-
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-
-        if (key == calcMapIndex({args...}))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    return
+        label(sizeof...(args)) <= index_.nDimensions()
+     && index_.find({args...}) >= 0;
 }
 
 template <class mappedType>
@@ -301,7 +158,6 @@ void Foam::mappedPtrList<mappedType>::set
     PtrList<mappedType>::set(i, entry);
 }
 
-
 template <class mappedType>
 void Foam::mappedPtrList<mappedType>::set
 (
@@ -309,9 +165,8 @@ void Foam::mappedPtrList<mappedType>::set
     mappedType* entry
 )
 {
-    PtrList<mappedType>::set(map_[listToLabel(list, nDimensions_)], entry);
+    PtrList<mappedType>::set(existingPosition(list), entry);
 }
-
 
 template <class mappedType>
 void Foam::mappedPtrList<mappedType>::set
@@ -320,9 +175,8 @@ void Foam::mappedPtrList<mappedType>::set
     autoPtr<mappedType> entry
 )
 {
-    PtrList<mappedType>::set(map_[listToLabel(list, nDimensions_)], entry);
+    PtrList<mappedType>::set(existingPosition(list), std::move(entry));
 }
-
 
 template <class mappedType>
 void Foam::mappedPtrList<mappedType>::set
@@ -331,9 +185,8 @@ void Foam::mappedPtrList<mappedType>::set
     tmp<mappedType> entry
 )
 {
-    PtrList<mappedType>::set(map_[listToLabel(list, nDimensions_)], entry);
+    PtrList<mappedType>::set(existingPosition(list), entry);
 }
-
 
 template <class mappedType>
 void Foam::mappedPtrList<mappedType>::setSize
@@ -342,37 +195,8 @@ void Foam::mappedPtrList<mappedType>::setSize
     const labelListList& newIndexes
 )
 {
-    if (newIndexes.size() != newSize)
-    {
-        FatalErrorInFunction
-            << "Size mismatch: "
-            << endl
-            << "  New list size =" << newSize
-            << endl
-            << "  New indexes list size = " << newIndexes.size()
-            << exit(FatalError);
-    }
-
-    // Resize the underlying list
     Foam::PtrList<mappedType>::setSize(newSize);
-
-    // Rebuild the map with new indexes
-    map_.clear();
-    nDimensions_ = 0;
-
-    forAll(newIndexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, newIndexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(newIndexes[elemi], nDimensions_),
-            elemi
-        );
-    }
+    setMap(newIndexes);
 }
 
 template <class mappedType>

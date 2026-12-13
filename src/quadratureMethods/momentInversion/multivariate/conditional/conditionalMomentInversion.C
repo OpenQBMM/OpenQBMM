@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -120,15 +120,14 @@ Foam::multivariateMomentInversions::conditional::conditional
     {
         label nDimensions = dimi + 1;
         labelList pos(nDimensions);
-        label mi = 0;
-        Map<label> nodeMap(0);
-        setNodeMap(nodeMap, nDimensions, nNodes_, 0, mi, pos);
-        label nCmpts = nodeMap.size();
+        DynamicList<labelList> nodeIndexes;
+        setNodeIndexes(nodeIndexes, nDimensions, nNodes_, 0, pos);
+        label nCmpts = nodeIndexes.size();
 
         conditionalWeights_.set
         (
             dimi,
-            new mappedScalarList(nCmpts, nodeMap, Zero)
+            new mappedScalarList(nCmpts, nodeIndexes, Zero)
         );
     }
 
@@ -139,11 +138,10 @@ Foam::multivariateMomentInversions::conditional::conditional
 
         label nDimensions = dimi + 1;
         labelList pos(nDimensions);
-        label mi = 0;
-        Map<label> conditionalMap(0);
-        setNodeMap(conditionalMap, nDimensions, nNodesCM, 0, mi, pos);
+        DynamicList<labelList> conditionalIndexes;
+        setNodeIndexes(conditionalIndexes, nDimensions, nNodesCM, 0, pos);
 
-        label nCmpts = conditionalMap.size();
+        label nCmpts = conditionalIndexes.size();
 
         conditionalMoments_.set
         (
@@ -156,7 +154,12 @@ Foam::multivariateMomentInversions::conditional::conditional
             conditionalMoments_[dimi].set
             (
                 dimj,
-                new mappedList<scalar>(nCmpts, conditionalMap, Zero)
+                new mappedList<scalar>
+                (
+                    nCmpts,
+                    conditionalIndexes,
+                    Zero
+                )
             );
         }
     }
@@ -165,10 +168,9 @@ Foam::multivariateMomentInversions::conditional::conditional
     {
         label nDimensions = dimi;
         labelList pos(nDimensions);
-        label mi = 0;
-        Map<label> VRMap(0);
-        setNodeMap(VRMap, nDimensions, nNodes_, 0, mi, pos);
-        label nCmpts = VRMap.size();
+        DynamicList<labelList> VRIndexes;
+        setNodeIndexes(VRIndexes, nDimensions, nNodes_, 0, pos);
+        label nCmpts = VRIndexes.size();
 
         invVR_.set
         (
@@ -176,7 +178,7 @@ Foam::multivariateMomentInversions::conditional::conditional
             new mappedList<scalarSquareMatrix>
             (
                 nCmpts,
-                VRMap,
+                VRIndexes,
                 scalarSquareMatrix(nNodes_[dimi], scalar(0))
             )
         );
@@ -283,8 +285,12 @@ bool Foam::multivariateMomentInversions::conditional::invert
     {
         //- Set invVR matrices
         {
-            labelList pos(dimi, 0);
-            setVR(dimi - 1, pos, 0);
+            labelList posVR(dimi, 0);
+
+            if (!setVR(dimi - 1, posVR, 0))
+            {
+                return false;
+            }
         }
 
         for (label dimj = 0; dimj < dimi; dimj++)
@@ -318,39 +324,28 @@ bool Foam::multivariateMomentInversions::conditional::invert
     return true;
 }
 
-void Foam::multivariateMomentInversions::conditional::setNodeMap
+void Foam::multivariateMomentInversions::conditional::setNodeIndexes
 (
-    Map<label>& map,
+    DynamicList<labelList>& indexes,
     const label nDimensions,
     const labelList& nNodes,
     label dimi,
-    label& mi,
     labelList& pos
 )
 {
-    if (dimi == 0)
-    {
-        label size = 1;
-        for (label nodei = 0; nodei < nDimensions; nodei++)
-        {
-            size *= nNodes[nodei];
-        }
-
-        map = Map<label>(size);
-    }
-
     if (dimi < nDimensions)
     {
         for (label i = 0; i < nNodes[dimi]; i++)
         {
             pos[dimi] = i;
-            setNodeMap(map, nDimensions, nNodes, dimi + 1, mi, pos);
+            setNodeIndexes(indexes, nDimensions, nNodes, dimi + 1, pos);
         }
     }
     else
     {
-        map.insert(mappedList<scalar>::listToLabel(pos), mi);
-        mi++;
+        // The mapped lists take the indexes as they are, whatever the
+        // number of nodes of a direction
+        indexes.append(pos);
     }
 }
 
@@ -441,7 +436,7 @@ Foam::multivariateMomentInversions::conditional::cycleAlphaCM
     }
 }
 
-void Foam::multivariateMomentInversions::conditional::setVR
+bool Foam::multivariateMomentInversions::conditional::setVR
 (
     const label dimj,
     labelList& pos,
@@ -453,13 +448,19 @@ void Foam::multivariateMomentInversions::conditional::setVR
         for (label i = 0; i < nNodes_[ai]; i++)
         {
             pos[ai] = i;
-            setVR(dimj, pos, ai + 1);
+
+            if (!setVR(dimj, pos, ai + 1))
+            {
+                return false;
+            }
         }
+
+        return true;
     }
     else
     {
-        scalarDiagonalMatrix weights;
-        scalarDiagonalMatrix x;
+        scalarList weights(nNodes_[dimj], Zero);
+        scalarList x(nNodes_[dimj], Zero);
 
         for (label nodei = 0; nodei < nNodes_[dimj]; nodei++)
         {
@@ -475,34 +476,50 @@ void Foam::multivariateMomentInversions::conditional::setVR
                 abscissa = abscissae_(pos)[si_];
             }
 
-            if (mag(abscissa) > SMALL && weight > SMALL)
-            {
-                x.append(abscissa);
-                weights.append(weight);
-            }
+            x[nodei] = abscissa;
+            weights[nodei] = weight;
         }
 
-        scalarSquareMatrix invR(weights.size(), Zero);
+        // The conditional solve all the quadratures share. A node carrying
+        // no weight contributes nothing, and its reciprocal weight is not
+        // finite, so it is left out: the weight is the only criterion, since
+        // zero is an ordinary abscissa, the central node of every symmetric
+        // distribution. Two nodes kept at the same abscissa are a
+        // conditional quadrature that has collapsed, which the inversion
+        // reports rather than solving a singular system.
+        labelList solvedNodes;
+        scalarSquareMatrix invVRSolved;
 
-        forAll(weights, nodei)
+        if
+        (
+            !Vandermonde::conditionalInverse
+            (
+                x,
+                weights,
+                SMALL,
+                SMALL,
+                solvedNodes,
+                invVRSolved
+            )
+        )
         {
-            invR[nodei][nodei] = 1.0/weights[nodei];
+            return false;
         }
 
-        Vandermonde V(x);
-        scalarSquareMatrix invV(V.invert());
         labelList posVR(max(1, dimj), 0);
 
         if (dimj > 0)
         {
-            for (label ai = 0; ai < posVR.size(); ai++)
+            for (label posi = 0; posi < posVR.size(); posi++)
             {
-                posVR[ai] = pos[ai];
+                posVR[posi] = pos[posi];
             }
         }
 
-        invVR_[dimj](posVR) = invR*invV;
+        invVR_[dimj](posVR) = invVRSolved;
     }
+
+    return true;
 }
 
 bool Foam::multivariateMomentInversions::conditional::cycleAlphaWheeler
@@ -517,7 +534,14 @@ bool Foam::multivariateMomentInversions::conditional::cycleAlphaWheeler
         for (label i = 0; i < nNodes_[ai]; i++)
         {
             pos[ai] = i;
-            cycleAlphaWheeler(dimi, ai + 1, pos);
+
+            // An unrealizable conditional moment set found deeper in the
+            // recursion has to reach invert(), which reports the failed
+            // inversion to the caller
+            if (!cycleAlphaWheeler(dimi, ai + 1, pos))
+            {
+                return false;
+            }
         }
 
         return true;
@@ -601,6 +625,11 @@ bool Foam::multivariateMomentInversions::conditional::cycleAlphaWheeler
             }
             else if (sameNode && nodei != 0)
             {
+                // The direction carries fewer quadrature nodes than the
+                // case declares, so this one has nothing to be weighted
+                // by. Node zero is left alone: when the direction carries
+                // none at all it is the only one that keeps a weight, and
+                // zeroing it too would lose what the node set holds.
                 weights_[nodei] = 0;
             }
         }

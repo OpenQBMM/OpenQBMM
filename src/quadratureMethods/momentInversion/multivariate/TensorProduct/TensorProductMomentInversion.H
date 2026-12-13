@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +27,7 @@ Class
     Foam::multivariateMomentInversions::TensorProduct
 
 Description
-    Tensor product moment inversion for multidimensional moment sets
+    Tensor product moment inversion for multidimensional moment sets.
 
 SourceFiles
     TensorProductMomentInversion.C
@@ -74,10 +74,12 @@ class TensorProduct
         //- Univariate moment inversion method
         PtrList<univariateMomentInversion> univariateInverters_;
 
-        //- Minimum value of m0 to be considered
+        //- Smallest of the thresholds on m0 of the quadratures of the
+        //  directions, which is what the inversion reports as its own
         scalar smallM0_;
 
-        //- Minimum accepted value for zeta_k
+        //- Smallest of the thresholds on the zeta_k of the quadratures of the
+        //  directions, which is what the inversion reports as its own
         scalar smallZeta_;
 
 
@@ -92,6 +94,18 @@ class TensorProduct
             label& nodei,
             labelList& index
         );
+
+        //- Return true if dimension dimi is the velocity dimension the
+        //  running index vi points at; vi may run past the end of
+        //  velocityIndexes_ where the velocities are not the last dimensions
+        inline bool isVelocityDimension
+        (
+            const label dimi,
+            const label vi
+        ) const
+        {
+            return vi < velocityIndexes_.size() && dimi == velocityIndexes_[vi];
+        }
 
 
 public:

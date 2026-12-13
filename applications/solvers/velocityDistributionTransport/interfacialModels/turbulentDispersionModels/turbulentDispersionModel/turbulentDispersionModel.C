@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,22 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
     defineTypeNameAndDebug(turbulentDispersionModel, 0);
     defineRunTimeSelectionTable(turbulentDispersionModel, dictionary);
 }
+}
 
-const Foam::dimensionSet Foam::turbulentDispersionModel::dimD(1, -1, -2, 0, 0);
-const Foam::dimensionSet Foam::turbulentDispersionModel::dimF(1, -2, -2, 0, 0);
+const Foam::dimensionSet
+Foam::vdf::turbulentDispersionModel::dimD(1, -1, -2, 0, 0);
+const Foam::dimensionSet
+Foam::vdf::turbulentDispersionModel::dimF(1, -2, -2, 0, 0);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModel::turbulentDispersionModel
+Foam::vdf::turbulentDispersionModel::turbulentDispersionModel
 (
     const dictionary& dict,
     const phasePair& pair
@@ -55,14 +63,14 @@ Foam::turbulentDispersionModel::turbulentDispersionModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModel::~turbulentDispersionModel()
+Foam::vdf::turbulentDispersionModel::~turbulentDispersionModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volVectorField>
-Foam::turbulentDispersionModel::F
+Foam::vdf::turbulentDispersionModel::F
 (
     const label nodei,
     const label nodej

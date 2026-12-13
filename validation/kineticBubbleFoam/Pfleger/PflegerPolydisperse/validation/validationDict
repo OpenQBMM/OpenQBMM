@@ -1,0 +1,143 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// A tolerance applies to the root mean square difference, as a fraction of
+// the scale of the reference, and was set from the agreement the case was
+// seen to have, with room for a change of the discretisation to move it. A
+// tolerance of report is a disagreement known and still to be understood.
+
+// The time-averaged vertical velocity of the liquid across the width of
+// the column at three heights, against the LDA measurements of Pfleger,
+// Gomes, Gilbert and Wagner (1999), Chemical Engineering Science 54,
+// 5091-5099, shared by the Pfleger cases in ../../validationData. The
+// lines of system/sampleDict are written to a file per height, in the
+// order of the names of the fields with the scalars first:
+//     1: x   2: alpha.airMean   3-5: U.waterMean
+// Averaged from 30 s to 150 s the run was 0.14, 0.12 and 0.27 of the scale
+// of the measurements from them at 0.37, 0.25 and 0.13 m: at 0.37 m the
+// averaged plume is broader than measured, its centre at half the measured
+// velocity, and at 0.13 m the downflow at the walls is some 0.13 m/s where
+// the measurements have 0.02 to 0.04. The plume swings with a period of 10
+// to 20 s, so that 120 s average only some ten swings, and two runs that
+// differ little can differ by as much: the tolerances leave that room.
+
+figures
+{
+    Uy_h0.37
+    {
+        xLabel      "Column width, $x$ [m]";
+        yLabel      "Vertical liquid velocity at $h = 0.37$ m [m/s]";
+        xRange      (0 0.2);
+        yRange      (-0.2 0.2);
+        legend      "upper right";
+
+        curves
+        {
+            Pfleger1999
+            {
+                file        "../../validationData/Pfleger1999_Uy_h0.37.dat";
+                label       "LDA (Pfleger et al., 1999)";
+                style       points;
+                marker      o;
+                color       "#1d1f20";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/h0.37_*";
+                y           "c4";
+                label       "OpenQBMM";
+
+                compare
+                {
+                    Pfleger1999     0.2;
+                }
+            }
+        }
+    }
+
+    Uy_h0.25
+    {
+        xLabel      "Column width, $x$ [m]";
+        yLabel      "Vertical liquid velocity at $h = 0.25$ m [m/s]";
+        xRange      (0 0.2);
+        yRange      (-0.2 0.2);
+        legend      "upper right";
+
+        curves
+        {
+            Pfleger1999
+            {
+                file        "../../validationData/Pfleger1999_Uy_h0.25.dat";
+                label       "LDA (Pfleger et al., 1999)";
+                style       points;
+                marker      o;
+                color       "#1d1f20";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/h0.25_*";
+                y           "c4";
+                label       "OpenQBMM";
+
+                compare
+                {
+                    Pfleger1999     0.2;
+                }
+            }
+        }
+    }
+
+    Uy_h0.13
+    {
+        xLabel      "Column width, $x$ [m]";
+        yLabel      "Vertical liquid velocity at $h = 0.13$ m [m/s]";
+        xRange      (0 0.2);
+        yRange      (-0.2 0.2);
+        legend      "upper right";
+
+        curves
+        {
+            Pfleger1999
+            {
+                file        "../../validationData/Pfleger1999_Uy_h0.13.dat";
+                label       "LDA (Pfleger et al., 1999)";
+                style       points;
+                marker      o;
+                color       "#1d1f20";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/h0.13_*";
+                y           "c4";
+                label       "OpenQBMM";
+
+                compare
+                {
+                    Pfleger1999     0.4;
+                }
+            }
+        }
+    }
+}
+
+
+// ************************************************************************* //

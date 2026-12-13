@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     classicalNucleationProfile
+#
+# Description
+#     The supersaturation of the water in carbon dioxide along the run, and
+#     what it is held against. The water starts 1.3 times supersaturated
+#     with no bubbles in it; it forms nuclei at the rate of the classical
+#     theory of nucleation,
+#
+#         J = N_L f0 exp(-16 pi sigma^3 phi/(3 k T ((S - 1) p)^2))
+#
+#     per unit volume of water and time, N_L = c/m the molecules of carbon
+#     dioxide dissolved, m = W/N_A the mass of one, f0 = (2 sigma/(pi m))^1/2
+#     the frequency factor of Blander and Katz, and phi the factor of the
+#     barrier of the case; the nuclei grow as the carbon dioxide crosses
+#     into them, which takes the supersaturation down and with it the rate,
+#     until the water is saturated:
+#
+#         S = rho_L Y_L/(k(T_L) rho_G(p, T_G))
+#
+#     the concentration of the water over the one it has in equilibrium
+#     with the gas of the bubbles, the solubility of Henry's law at the
+#     temperature of the water and the density of pure carbon dioxide, a
+#     perfect gas, at the pressure and temperature of the bubbles, from the
+#     probes of the bottom cell. Its exact values:
+#
+#     - after the first step, alpha_L J dt nuclei per unit volume, the water
+#       whole and in its initial state, J at the supersaturation, pressure,
+#       temperature and concentration of 0/;
+#     - at the end, S = 1: the bubbles are in equilibrium with the water.
+#
+#     The gas and the water are those of constant/thermophysicalProperties.*,
+#     the solubility and the nucleation those of constant/phaseProperties,
+#     the constants those of OpenFOAM (N_A and k of its etc/controlDict,
+#     whose product is its gas constant).
+#
+#     Writes supersaturation.dat, the time and the supersaturation of the
+#     run, equilibrium.dat, the time and 1 from 35 s on, and firstStep.dat,
+#     the time of the first step and the number of nuclei it forms. Run it
+#     after the run.
+#
+#------------------------------------------------------------------------------
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# Carbon dioxide (constant/thermophysicalProperties.gas), the water and its
+# solution (constant/thermophysicalProperties.water: perfectFluid), Henry's
+# law and the nucleation (constant/phaseProperties), the initial state (0/);
+# the constants of OpenFOAM
+W = 44.01
+NA = 6.0221417930e23
+kB = 1.38065e-23
+R = 1e3*NA*kB
+rho0 = 1027.0
+RL = 3000.0
+k298 = 0.83
+CHenry = 2400.0
+Tref = 298.15
+sigma = 0.07
+phi = 3.77e-8
+p0 = 1e5
+T0 = 300.0
+Y0 = 0.001774711902
+
+
+def henry(T):
+    return k298*(T/Tref)*math.exp(CHenry*(1.0/T - 1.0/Tref))
+
+
+def rate(S, p, T, c):
+    if S <= 1:
+        return 0.0
+    m = W/(1e3*NA)
+    f0 = math.sqrt(2*sigma/(math.pi*m))
+    barrier = 16*math.pi*sigma**3*phi/(3*kB*T*((S - 1)*p)**2)
+    return c/m*f0*math.exp(-barrier)
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+Y = series('CO2.water')
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+
+with open(os.path.join(here, 'supersaturation.dat'), 'w') as f:
+    for (t, y), (_, Tl), (_, Tg), (_, pi) in zip(Y, TL, TG, p):
+        k = henry(Tl)
+        rhoG = pi*W/(R*Tg)
+        rhoL = rho0 + pi/(RL*Tl)
+        f.write('%.10g %.12g\n' % (t, rhoL*y/(k*rhoG)))
+
+with open(os.path.join(here, 'equilibrium.dat'), 'w') as f:
+    for t, _ in Y:
+        if t >= 35:
+            f.write('%.10g 1\n' % t)
+
+dt = Y[0][0]
+
+rhoL0 = rho0 + p0/(RL*T0)
+c0 = rhoL0*Y0
+S0 = c0/(henry(T0)*p0*W/(R*T0))
+J0 = rate(S0, p0, T0, c0)
+
+with open(os.path.join(here, 'firstStep.dat'), 'w') as f:
+    f.write('%.10g %.12g\n' % (dt, J0*dt))
+
+print(
+    'classicalNucleationProfile: the supersaturation at %d times; S0 = %.6g,'
+    ' J0 = %.6g 1/m^3/s' % (len(Y), S0, J0)
+)

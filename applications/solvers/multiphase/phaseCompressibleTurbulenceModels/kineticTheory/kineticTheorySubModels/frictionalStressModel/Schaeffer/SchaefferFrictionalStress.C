@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,6 +33,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace frictionalStressModels
@@ -45,11 +50,12 @@ namespace frictionalStressModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::Schaeffer
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::Schaeffer::Schaeffer
 (
     const dictionary& dict
 )
@@ -64,14 +70,15 @@ Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::Schaeffer
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::~Schaeffer()
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::Schaeffer::
+~Schaeffer()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::Schaeffer::
 frictionalPressure
 (
     const phaseModel& phase,
@@ -88,7 +95,7 @@ frictionalPressure
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::Schaeffer::
 frictionalPressurePrime
 (
     const phaseModel& phase,
@@ -105,7 +112,7 @@ frictionalPressurePrime
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::nu
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::Schaeffer::nu
 (
     const phaseModel& phase,
     const dimensionedScalar& alphaMinFriction,
@@ -176,7 +183,8 @@ Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::nu
 }
 
 
-bool Foam::kineticTheoryModels::frictionalStressModels::Schaeffer::read()
+bool
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::Schaeffer::read()
 {
     coeffDict_ <<= dict_.optionalSubDict(typeName + "Coeffs");
 

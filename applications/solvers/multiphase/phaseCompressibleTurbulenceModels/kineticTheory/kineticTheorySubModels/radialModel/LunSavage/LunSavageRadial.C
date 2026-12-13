@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2015 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2015 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,6 +33,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace radialModels
@@ -45,11 +50,12 @@ namespace radialModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::radialModels::LunSavage::LunSavage
+Foam::denseAG::kineticTheoryModels::radialModels::LunSavage::LunSavage
 (
     const dictionary& dict
 )
@@ -60,14 +66,14 @@ Foam::kineticTheoryModels::radialModels::LunSavage::LunSavage
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::radialModels::LunSavage::~LunSavage()
+Foam::denseAG::kineticTheoryModels::radialModels::LunSavage::~LunSavage()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::radialModels::LunSavage::g0
+Foam::denseAG::kineticTheoryModels::radialModels::LunSavage::g0
 (
     const volScalarField& alpha,
     const dimensionedScalar& alphaMinFriction,
@@ -80,7 +86,7 @@ Foam::kineticTheoryModels::radialModels::LunSavage::g0
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::radialModels::LunSavage::g0prime
+Foam::denseAG::kineticTheoryModels::radialModels::LunSavage::g0prime
 (
     const volScalarField& alpha,
     const dimensionedScalar& alphaMinFriction,

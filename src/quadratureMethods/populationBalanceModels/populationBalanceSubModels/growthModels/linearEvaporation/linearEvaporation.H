@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,17 +27,22 @@ Class
     Foam::populationBalanceSubModels::growthModels::linearEvaporation
 
 Description
-    Linear evaporation model.
+    Evaporation of a drop at a rate proportional to its volume,
 
     \f[
-        C_g = -E_v \frac{\pi d_i^3}{6}
+        \frac{d v}{d t} = -E_v v,
+        \qquad
+        \frac{d d}{d t} = \frac{2}{\pi d^2} \frac{d v}{d t}
+          = -\frac{E_v d}{3},
     \f]
 
-    where
+    the model giving dd/dt in this closed form, which the growth model
+    takes to the abscissa (growthModel), where
 
     \vartable
-        E_v         |  Evaporation coefficient [m^2/s]
-        d_i         |  Diameter of droplet i [m^3]
+        E_v         |  Evaporation coefficient, the entry Cg [1/s]
+        v           |  Volume of a drop, pi d^3/6 [m^3]
+        d           |  Diameter of a drop [m]
     \endvartable
 
 SourceFiles
@@ -89,12 +94,12 @@ public:
 
     // Member Functions
 
-        //- Aggregation kernel
+        //- Rate of change of the diameter of a particle of diameter d,
+        //  dd/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
-            const bool lengthBased,
-            const label environment
+            const label environment = 0
         ) const;
 
 };

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -24,10 +27,17 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::dragModels::lengthBased
+    Foam::vdf::dragModels::lengthBased
 
 Description
-    Length based drag model.
+    Drag of particles with a relaxation time proportional to the square of
+    the diameter:
+    \f[
+        K = \frac{4 C \rho_d}{d^2}
+    \f]
+    where \f$ \rho_d \f$ and d are the density and the diameter of the
+    dispersed phase and C the keyword C [m^2/s]. The drag coefficient CdRe
+    is not defined.
 
 SourceFiles
     lengthBased.C
@@ -42,6 +52,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace vdf
 {
 
 class phasePair;
@@ -59,7 +71,7 @@ class lengthBased
 {
     // Private data
 
-        //- C coefficient
+        //- Coefficient C [m^2/s]
         const dimensionedScalar C_;
 
 
@@ -97,6 +109,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace dragModels
+} // End namespace vdf
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

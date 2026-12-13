@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2013-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2013-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,7 +33,6 @@ License
 #include "liftModel.H"
 #include "wallLubricationModel.H"
 #include "turbulentDispersionModel.H"
-#include "bubblePressureModel.H"
 #include "surfaceInterpolate.H"
 #include "fvMatrix.H"
 #include "MULES.H"
@@ -44,7 +46,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::twoPhaseSystem::twoPhaseSystem
+Foam::denseAG::twoPhaseSystem::twoPhaseSystem
 (
     const fvMesh& mesh,
     const dimensionedVector& g
@@ -199,7 +201,7 @@ Foam::twoPhaseSystem::twoPhaseSystem
             pair_,
             pair1In2_,
             pair2In1_,
-            false // Do not zero drag coefficent at fixed-flux BCs
+            false // Do not zero drag coefficient at fixed-flux BCs
         )
     );
 
@@ -267,35 +269,19 @@ Foam::twoPhaseSystem::twoPhaseSystem
         )
     );
 
-    bubblePressure_.reset
-    (
-        new BlendedInterfacialModel<bubblePressureModel>
-        (
-            lookup("bubblePressure"),
-            (
-                blendingMethods_.found("bubblePressure")
-              ? blendingMethods_["bubblePressure"]
-              : blendingMethods_["default"]
-            ),
-            pair_,
-            pair1In2_,
-            pair2In1_
-        )
-    );
-
     phase1_->setModels();
 }
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::twoPhaseSystem::~twoPhaseSystem()
+Foam::denseAG::twoPhaseSystem::~twoPhaseSystem()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::rho() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::twoPhaseSystem::rho() const
 {
     return
         phase1_()*phase1_->thermo().rho()
@@ -303,13 +289,14 @@ Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::rho() const
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::twoPhaseSystem::U() const
+Foam::tmp<Foam::volVectorField> Foam::denseAG::twoPhaseSystem::U() const
 {
     return phase1_()*phase1_->U() + phase2_()*phase2_->U();
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::twoPhaseSystem::calcPhi() const
+Foam::tmp<Foam::surfaceScalarField>
+Foam::denseAG::twoPhaseSystem::calcPhi() const
 {
     return
         fvc::interpolate(phase1_())*phase1_->phi()
@@ -318,13 +305,13 @@ Foam::tmp<Foam::surfaceScalarField> Foam::twoPhaseSystem::calcPhi() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::twoPhaseSystem::Kd(const label nodei) const
+Foam::denseAG::twoPhaseSystem::Kd(const label nodei) const
 {
     return drag_->K(nodei, 0);
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::Kd() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::twoPhaseSystem::Kd() const
 {
     tmp<volScalarField> tKd
     (
@@ -357,14 +344,14 @@ Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::Kd() const
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::twoPhaseSystem::Kdf(const label nodei) const
+Foam::denseAG::twoPhaseSystem::Kdf(const label nodei) const
 {
     return drag_->Kf(nodei, 0);
 }
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::twoPhaseSystem::Kdf() const
+Foam::denseAG::twoPhaseSystem::Kdf() const
 {
     tmp<surfaceScalarField> tKdf
     (
@@ -397,13 +384,13 @@ Foam::twoPhaseSystem::Kdf() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::twoPhaseSystem::Vm(const label nodei) const
+Foam::denseAG::twoPhaseSystem::Vm(const label nodei) const
 {
     return virtualMass_->K(nodei, 0);
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::Vm() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::twoPhaseSystem::Vm() const
 {
     tmp<volScalarField> tVm
     (
@@ -436,14 +423,14 @@ Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::Vm() const
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::twoPhaseSystem::Vmf(const label nodei) const
+Foam::denseAG::twoPhaseSystem::Vmf(const label nodei) const
 {
     return virtualMass_->Kf(nodei, 0);
 }
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::twoPhaseSystem::Vmf() const
+Foam::denseAG::twoPhaseSystem::Vmf() const
 {
     tmp<surfaceScalarField> tVmf
     (
@@ -476,7 +463,7 @@ Foam::twoPhaseSystem::Vmf() const
 
 
 Foam::tmp<Foam::volVectorField>
-Foam::twoPhaseSystem::F(const label nodei) const
+Foam::denseAG::twoPhaseSystem::F(const label nodei) const
 {
     volVectorField DDtU1
     (
@@ -494,7 +481,6 @@ Foam::twoPhaseSystem::F(const label nodei) const
     return
         lift_->F<vector>(nodei, 0)
       + wallLubrication_->F<vector>(nodei, 0)
-      - bubblePressure_->F<vector>(nodei, 0)
 
       // Force due to deviation from mean velocity
       - Kd(nodei)*phase1_->Vs(nodei)
@@ -506,7 +492,7 @@ Foam::twoPhaseSystem::F(const label nodei) const
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::twoPhaseSystem::F() const
+Foam::tmp<Foam::volVectorField> Foam::denseAG::twoPhaseSystem::F() const
 {
     tmp<volVectorField> tF
     (
@@ -539,7 +525,7 @@ Foam::tmp<Foam::volVectorField> Foam::twoPhaseSystem::F() const
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::twoPhaseSystem::Ff(const label nodei) const
+Foam::denseAG::twoPhaseSystem::Ff(const label nodei) const
 {
     volVectorField DDtU1
     (
@@ -556,7 +542,6 @@ Foam::twoPhaseSystem::Ff(const label nodei) const
     return
         lift_->Ff(nodei, 0)
       + wallLubrication_->Ff(nodei, 0)
-      - bubblePressure_->Ff(nodei, 0)
 
       // Force due to deviation from mean velocity
       + fvc::flux
@@ -570,7 +555,7 @@ Foam::twoPhaseSystem::Ff(const label nodei) const
         );
 }
 
-Foam::tmp<Foam::surfaceScalarField> Foam::twoPhaseSystem::Ff() const
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::twoPhaseSystem::Ff() const
 {
     tmp<surfaceScalarField> tFf
     (
@@ -602,19 +587,20 @@ Foam::tmp<Foam::surfaceScalarField> Foam::twoPhaseSystem::Ff() const
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::D(const label nodei) const
+Foam::tmp<Foam::volScalarField>
+Foam::denseAG::twoPhaseSystem::D(const label nodei) const
 {
     return turbulentDispersion_->D(nodei, 0);
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::twoPhaseSystem::D() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::twoPhaseSystem::D() const
 {
     return turbulentDispersion_->D();
 }
 
 
-Foam::tmp<Foam::fvVectorMatrix> Foam::twoPhaseSystem::divDevRhoReff1()
+Foam::tmp<Foam::fvVectorMatrix> Foam::denseAG::twoPhaseSystem::divDevRhoReff1()
 {
     if (phase1_().BGviscosity())
     {
@@ -641,7 +627,7 @@ Foam::tmp<Foam::fvVectorMatrix> Foam::twoPhaseSystem::divDevRhoReff1()
 }
 
 
-Foam::tmp<Foam::fvVectorMatrix> Foam::twoPhaseSystem::divDevRhoReff2()
+Foam::tmp<Foam::fvVectorMatrix> Foam::denseAG::twoPhaseSystem::divDevRhoReff2()
 {
     if (phase2_().BGviscosity())
     {
@@ -676,7 +662,7 @@ Foam::tmp<Foam::fvVectorMatrix> Foam::twoPhaseSystem::divDevRhoReff2()
 }
 
 
-void Foam::twoPhaseSystem::solve()
+void Foam::denseAG::twoPhaseSystem::solve()
 {
     const Time& runTime = mesh_.time();
 
@@ -864,7 +850,7 @@ void Foam::twoPhaseSystem::solve()
 }
 
 
-void Foam::twoPhaseSystem::relativeTransport()
+void Foam::denseAG::twoPhaseSystem::relativeTransport()
 {
     if (nNodes_ > 1)
     {
@@ -873,7 +859,7 @@ void Foam::twoPhaseSystem::relativeTransport()
 }
 
 
-void Foam::twoPhaseSystem::averageTransport()
+void Foam::denseAG::twoPhaseSystem::averageTransport()
 {
     PtrList<fvVectorMatrix> AEqns(nNodes_);
 
@@ -940,11 +926,10 @@ void Foam::twoPhaseSystem::averageTransport()
                 )
             )
 
-            // Dispersion, lift, wall lubrication, and bubble pressure
+            // Dispersion, lift and wall lubrication
           - turbulentDispersion_->F<vector>(nodei, 0)
           - lift_->F<vector>(nodei, 0)
-          - wallLubrication_->F<vector>(nodei, 0)
-          + bubblePressure_->F<vector>(nodei, 0);
+          - wallLubrication_->F<vector>(nodei, 0);
 
     }
 
@@ -955,21 +940,21 @@ void Foam::twoPhaseSystem::averageTransport()
 }
 
 
-void Foam::twoPhaseSystem::correct()
+void Foam::denseAG::twoPhaseSystem::correct()
 {
     phase1_->correct();
     phase2_->correct();
 }
 
 
-void Foam::twoPhaseSystem::correctTurbulence()
+void Foam::denseAG::twoPhaseSystem::correctTurbulence()
 {
     phase1_->turbulence().correct();
     phase2_->turbulence().correct();
 }
 
 
-bool Foam::twoPhaseSystem::read()
+bool Foam::denseAG::twoPhaseSystem::read()
 {
     bool readOK = regIOobject::read();
 
@@ -980,26 +965,27 @@ bool Foam::twoPhaseSystem::read()
 }
 
 
-const Foam::dragModel& Foam::twoPhaseSystem::drag(const phaseModel& phase) const
+const Foam::denseAG::dragModel&
+Foam::denseAG::twoPhaseSystem::drag(const phaseModel& phase) const
 {
     return drag_->phaseModel(phase);
 }
 
 
-const Foam::virtualMassModel&
-Foam::twoPhaseSystem::virtualMass(const phaseModel& phase) const
+const Foam::denseAG::virtualMassModel&
+Foam::denseAG::twoPhaseSystem::virtualMass(const phaseModel& phase) const
 {
     return virtualMass_->phaseModel(phase);
 }
 
 
-const Foam::dimensionedVector& Foam::twoPhaseSystem::g() const
+const Foam::dimensionedVector& Foam::denseAG::twoPhaseSystem::g() const
 {
     return g_;
 }
 
 
-const Foam::dimensionedScalar& Foam::twoPhaseSystem::sigma() const
+const Foam::dimensionedScalar& Foam::denseAG::twoPhaseSystem::sigma() const
 {
     return pair_->sigma();
 }

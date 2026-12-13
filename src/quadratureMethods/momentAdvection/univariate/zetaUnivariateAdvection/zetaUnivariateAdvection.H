@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,19 +27,19 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::zeta
+    Foam::univariateAdvection::zeta
 
 Description
-    Second-order univariate moment advection with zeta simplified scheme for
-    moments of NDF supported on R+ or [0, 1].
+    Second-order univariate moment advection with the simplified zeta scheme
+    for the moments of a distribution supported on R+ or [0, 1].
 
-    Auxiliary quantities are used to perform the reconstruction. These
-    quantities are the zeta_k scalars determined when verifying the
-    realizability of the moment vector, in the case of support over R+.
-    Canonical moments are used when suppor is over [0, 1].
+    The moments are reconstructed on the faces through auxiliary quantities:
+    m0 and the zeta_k of the realizability check on R+, the canonical
+    moments on [0, 1], each with a Minmod limiter. The limiters are reduced
+    in the cells where the moments reconstructed on the faces the flux
+    leaves through would leave the cell unrealizable.
 
-    This scheme is suitable, for example, for population balance and turbulent
-    mixing applications.
+    The scheme suits population balance and turbulent mixing applications.
 
     References
     \verbatim
@@ -105,13 +105,13 @@ class zeta
         //- List of interpolated zeta_k or p_k values (neighbour)
         PtrList<surfaceScalarField> auxiliaryFieldsNei_;
 
-        //- List of interpolated nodes (owner)
+        //- List of interpolated zeta_k or p_k values (owner)
         PtrList<surfaceScalarField> auxiliaryFieldsOwn_;
 
-        //- List of interpolated zeta_k or p_k values (neighbour)
+        //- List of upwind zeta_k or p_k values (neighbour)
         PtrList<surfaceScalarField> auxiliaryFieldsUpwindNei_;
 
-        //- List of interpolated zeta_k or p_k (owner)
+        //- List of upwind zeta_k or p_k values (owner)
         PtrList<surfaceScalarField> auxiliaryFieldsUpwindOwn_;
 
         //- List of second-order correction for zeta_k or p_k values (neighbour)
@@ -141,8 +141,16 @@ class zeta
         //- List of cell limiters
         PtrList<volScalarField> cellLimiters_;
 
-        //- Face velocity
-        const surfaceScalarField& phi_;
+        //- Zero-order moment below which a cell is treated as empty; the
+        //  value of the inversion that produced the moments, so that the
+        //  two agree on which cells carry a distribution
+        scalar smallM0_;
+
+        //- Value of zeta below which the chain is taken to have ended
+        scalar smallZeta_;
+
+        //- Value below which an auxiliary quantity is clipped to zero
+        scalar smallAuxiliaryQuantity_;
 
 
     // Private member functions
@@ -159,22 +167,6 @@ class zeta
             PtrList<surfaceScalarField>& mf
         );
 
-        //- Compute n + 1 moments from n values of zeta_k
-        void zetaToMoments
-        (
-            const scalarList& zetaf,
-            scalarList& mf,
-            scalar m0 = 1.0
-        );
-
-        //- Compute n + 1 moments from n canonical moments
-        void canonicalMomentsToMoments
-        (
-            const scalarList& canononicalMomentsf,
-            scalarList& mf,
-            scalar m0
-        );
-
         //- Compute n + 1 moments from n values of the auxiliary quantity
         void auxiliaryQuantitiesToMoments
         (
@@ -183,12 +175,32 @@ class zeta
             scalar m0 = 1.0
         );
 
-protected:
+        //- Whether the flux leaves the cell through the face, and if so
+        //  the patch and the face on it (-1 and the face itself for an
+        //  internal face) and the side of the face the cell reconstructs
+        bool outgoingFace
+        (
+            const label celli,
+            const label facei,
+            label& patchi,
+            label& pFacei,
+            bool& ownSide
+        ) const;
 
-    // Protected member functions
+        //- Add to mPlus the moments reconstructed on the cell's side of a
+        //  face the flux leaves through, from the auxiliary quantities up
+        //  to index p as limited so far and the upwind ones above it
+        void addFaceMomentsToMPlus
+        (
+            const label p,
+            const label patchi,
+            const label facei,
+            const bool ownSide,
+            scalarList& mPlus
+        );
 
-        //- Calculates the number of cells with outgoing flux
-        void countFacesWithOutgoingFlux();
+        //- Count the faces with outgoing flux of every cell
+        void countFacesWithOutgoingFlux() const;
 
         //- Reconstructs auxiliary fields
         void interpolateFields();
@@ -201,6 +213,28 @@ public:
 
     //- Runtime type information
     TypeName("zeta");
+
+
+    // Static member functions
+
+        //- Compute nMoments moments from the nMoments - 1 values of zeta_k;
+        //  public so that it can be tested without a mesh
+        static void zetaToMoments
+        (
+            const scalarList& zetaf,
+            scalarList& mf,
+            const label nMoments,
+            scalar m0 = 1.0
+        );
+
+        //- Compute nMoments moments from the nMoments - 1 canonical moments
+        static void canonicalMomentsToMoments
+        (
+            const scalarList& canonicalMomentsf,
+            scalarList& mf,
+            const label nMoments,
+            scalar m0 = 1.0
+        );
 
 
     // Constructors

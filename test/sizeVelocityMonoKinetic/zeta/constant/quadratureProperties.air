@@ -1,0 +1,44 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.air;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+// Three nodes of the mass of the bubbles, each with its own velocity
+basicMultivariateMomentInversion
+{
+    type                monoKinetic;
+    nSizeMoments        6;
+    nVelocityDimensions 3;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+
+        // Per cubic metre: a millionth of a bubble is nothing. Transport
+        // leaves behind the population a round-off of 1e-17 of the
+        // largest number density, about 1e-9 here, which is empty and
+        // not a moment set that belongs to no distribution.
+        smallM0                     1e-6;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection zetaKinetic;
+}
+
+// ************************************************************************* //

@@ -1,0 +1,298 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (air water);
+
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.air      0.3;
+        maxPartlyDispersedAlpha.air     0.5;
+        maxFullyDispersedAlpha.water    0.3;
+        maxPartlyDispersedAlpha.water   0.5;
+    }
+
+    // The virtual mass of bubbles in water alone
+    virtualMass
+    {
+        type            none;
+        continuousPhase water;
+    }
+}
+
+drag
+(
+    (air in water)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection { type none; }
+    }
+
+    (water in air)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection { type none; }
+    }
+
+    // The unordered pair, written the other way round
+    (water and air)
+    {
+        type            segregated;
+        m               0.5;
+        n               8;
+        swarmCorrection { type none; }
+    }
+);
+
+virtualMass
+(
+    (air in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+fluidMediatedStress
+(
+    (air in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The heat of a bubble: conduction inside it in series with convection
+// in the water around it; the heat of a drop of water: convection in the
+// air around it alone
+heatTransfer
+(
+    (air in water)
+    {
+        type            twoResistance;
+
+        outer
+        {
+            type        RanzMarshall;
+        }
+
+        inner
+        {
+            type        constantNusselt;
+            Nu          6.58;
+        }
+    }
+
+    (water in air)
+    {
+        type            RanzMarshall;
+    }
+);
+
+// The convection in the water alone, and the same in series with a bubble
+// that conducts all but perfectly, which has to give it
+heatTransferOuter
+(
+    (air in water)
+    {
+        type            RanzMarshall;
+    }
+);
+
+heatTransferLimit
+(
+    (air in water)
+    {
+        type            twoResistance;
+
+        outer
+        {
+            type        RanzMarshall;
+        }
+
+        inner
+        {
+            type        constantNusselt;
+            Nu          1e16;
+        }
+    }
+);
+
+// The mass of a species dissolving from a bubble: the penetration into the
+// water around it; from a drop of the water in the air: the diffusion inside
+// the drop, the side of the liquid
+massTransfer
+(
+    (air in water)
+    {
+        type            Higbie;
+    }
+
+    (water in air)
+    {
+        type            constantSherwood;
+        side            dispersed;
+        Sh              6.58;
+    }
+);
+
+// The gas side in series with the liquid side: inside a circulating bubble,
+// after Kronig and Brink, and around a drop of the water, whose inside is
+// the liquid side
+massTransferTwoResistance
+(
+    (air in water)
+    {
+        type            twoResistance;
+
+        outer
+        {
+            type        Higbie;
+        }
+
+        inner
+        {
+            type        constantSherwood;
+            Sh          17.9;
+        }
+    }
+
+    (water in air)
+    {
+        type            twoResistance;
+        side            dispersed;
+
+        outer
+        {
+            type        constantSherwood;
+            Sh          2;
+        }
+
+        inner
+        {
+            type        constantSherwood;
+            Sh          6.58;
+        }
+    }
+);
+
+// The convection around a bubble after Frossling
+massTransferFrossling
+(
+    (air in water)
+    {
+        type            Frossling;
+    }
+);
+
+// The heat and the mass across an interface the cells do not resolve, where
+// neither phase is dispersed, on the area of the gradient of the volume
+// fraction: the unordered pair written both ways round
+massTransferSegregated
+(
+    (air and water)
+    {
+        type            segregated;
+        kL              1e-4;
+    }
+);
+
+heatTransferSegregated
+(
+    (water and air)
+    {
+        type            segregated;
+        H               1000;
+    }
+);
+
+// The enhancement of the absorption of carbon dioxide by its reaction with
+// hydroxide ions, after Pohorecki and Moniuk, in the two theories
+enhancementFilm
+{
+    type            filmTheory;
+    reactant        OH;
+    A               7.8524e11;
+    Ta              5484.76;
+}
+
+enhancementRenewal
+{
+    type            surfaceRenewal;
+    reactant        OH;
+    A               7.8524e11;
+    Ta              5484.76;
+}
+
+// The solubilities of carbon dioxide and oxygen in water
+interfaceComposition
+{
+    type            Henry;
+    species         (CO2 O2);
+    k               (0.83 0.032);
+    C               (2400 1700);
+    Tref            298.15;
+}
+
+sigma
+(
+    (air and water)     0.07
+);
+
+aspectRatio
+(
+    (air in water)
+    {
+        type            constant;
+        E0              0.8;
+    }
+);
+
+lift
+(
+    (air in water)
+    {
+        type            Tomiyama;
+    }
+);
+
+// The coefficients are those of the test, chosen so that the force is
+// active in some cells and zero in others
+wallLubrication
+(
+    (air in water)
+    {
+        type            Antal;
+        Cw1             -0.0005;
+        Cw2             0.05;
+    }
+);
+
+bubblePressure
+(
+    (air in water)
+    {
+        type                FoxBatchelorSingleBubble;
+        alphaClosePacking   0.62;
+        restitution         1;
+    }
+);
+
+// ************************************************************************* //

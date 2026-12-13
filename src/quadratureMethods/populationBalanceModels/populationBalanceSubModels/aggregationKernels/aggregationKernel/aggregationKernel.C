@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -116,7 +116,7 @@ Foam::populationBalanceSubModels::aggregationKernel::aggregationSource
     const labelList& momentOrder,
     const label celli,
     const scalarQuadratureApproximation& quadrature,
-    const label enviroment
+    const label environment
 )
 {
     scalar aSource = 0.0;
@@ -130,59 +130,85 @@ Foam::populationBalanceSubModels::aggregationKernel::aggregationSource
         return aSource;
     }
 
-    label sizeOrder = momentOrder[sizeIndex];
-    bool volumeFraction = nodes[0].useVolumeFraction();
-    if (volumeFraction)
-    {
-        if (lengthBased)
-        {
-            sizeOrder += 3;
-        }
-        else
-        {
-            sizeOrder += 1;
-        }
-    }
+    // The share of a particle in the moment, c x^(k + q) (quadratureNode)
+    const label sizeOrder = momentOrder[sizeIndex] + nodes[0].shareOrder();
 
     const labelList& scalarIndexes = nodes[0].scalarIndexes();
 
+    // A scalar quadrature carries the size alone: the particle a pair makes
+    // has the mean of the scalars of the two over their masses, which only
+    // the source of the quadratures with velocities computes
+    forAll(scalarIndexes, cmpt)
+    {
+        if
+        (
+            scalarIndexes[cmpt] != sizeIndex
+         && momentOrder[scalarIndexes[cmpt]] > 0
+        )
+        {
+            FatalErrorInFunction
+                << "The aggregation of a scalar quadrature is of its size "
+                << "alone: the moment of orders " << momentOrder
+                << " carries another scalar, which only the quadratures "
+                << "with velocities mix when particles aggregate."
+                << abort(FatalError);
+        }
+    }
+
+    // A node of no number density or of no size holds no particles and
+    // takes no part in a pair: an empty node, of zero weight and abscissa,
+    // and a size clipped to zero. A kernel singular at zero size, as the
+    // Brownian one, is so evaluated on particles alone
+    const label nNodes = nodes.size();
+
+    scalarList x(nNodes);
+    scalarList n(nNodes);
+    scalarList d(nNodes);
+
+    forAll(nodes, nodei)
+    {
+        const volScalarNode& node = nodes[nodei];
+
+        // Remove small negative values in abscissae
+        x[nodei] = max(node.abscissae()[sizeIndex][celli], scalar(0));
+        n[nodei] = node.numberDensity(celli, node.weight()[celli], x[nodei]);
+        d[nodei] = node.d(celli, x[nodei]);
+    }
+
     forAll(nodes, node1i)
     {
-        const volScalarNode &node1 = nodes[node1i];
-        const volScalarField &pWeight1 = node1.weight();
-        const PtrList<volScalarField> &pAbscissae1 = node1.abscissae();
+        if (n[node1i] <= 0 || d[node1i] <= 0)
+        {
+            continue;
+        }
 
-        scalar bAbscissa1 = 
-            max(node1.abscissae()[sizeIndex][celli], scalar(0));
-        
-        scalar d1 = node1.d(celli, bAbscissa1);
-        scalar n1 = node1.numberDensity(celli, pWeight1[celli], bAbscissa1);
+        const PtrList<volScalarField>& pAbscissae1 =
+            nodes[node1i].abscissae();
 
         scalar aSourcei = 0.0;
 
         forAll(nodes, node2i)
         {
-            const volScalarNode &node2 = nodes[node2i];
-            const volScalarField &pWeight2 = node2.weight();
+            if (n[node2i] <= 0 || d[node2i] <= 0)
+            {
+                continue;
+            }
 
-            // Remove SMALL negative values in abscissae
-            scalar bAbscissa2 =
-                max(node2.abscissae()[sizeIndex][celli], scalar(0));
-
-            scalar d2 = node2.d(celli, bAbscissa2);
-            scalar n2 = node2.numberDensity(celli, pWeight2[celli], bAbscissa2);
             scalar aSrc = 0.0;
 
             if (lengthBased)
             {
-                aSrc = nodeSource(bAbscissa1, bAbscissa2, sizeOrder);
+                aSrc = nodeSource(x[node1i], x[node2i], sizeOrder);
             }
             else
             {
-                aSrc = massNodeSource(bAbscissa1, bAbscissa2, sizeOrder);
+                aSrc = massNodeSource(x[node1i], x[node2i], sizeOrder);
             }
 
-            aSrc *= n1 * n2 * Ka(d1, d2, Zero, celli, enviroment);
+            aSrc *=
+                n[node1i]*n[node2i]
+               *Ka(d[node1i], d[node2i], Zero, celli, environment);
+
             aSourcei += aSrc;
         }
 
@@ -199,7 +225,7 @@ Foam::populationBalanceSubModels::aggregationKernel::aggregationSource
         aSource += aSourcei;
     }
 
-    return aSource;
+    return nodes[0].shareCoefficient(celli)*aSource;
 }
 
 Foam::scalar
@@ -208,7 +234,7 @@ Foam::populationBalanceSubModels::aggregationKernel::aggregationSource
     const labelList& momentOrder,
     const label celli,
     const velocityQuadratureApproximation& quadrature,
-    const label enviroment
+    const label environment
 )
 {
     scalar aSource = 0.0;
@@ -222,181 +248,250 @@ Foam::populationBalanceSubModels::aggregationKernel::aggregationSource
         return aSource;
     }
 
-    label sizeOrder = momentOrder[sizeIndex];
-    bool volumeFraction = nodes[0].useVolumeFraction();
-    if (volumeFraction)
-    {
-        if (lengthBased)
-        {
-            sizeOrder += 3;
-        }
-        else
-        {
-            sizeOrder += 1;
-        }
-    }
+    // The share of a particle in the moment, c x^(k + q) (quadratureNode)
+    const label sizeOrder = momentOrder[sizeIndex] + nodes[0].shareOrder();
 
-    label nSizes = quadrature.nNodes()[sizeIndex];
     const labelList& scalarIndexes = nodes[0].scalarIndexes();
     const labelList& velocityIndexes = nodes[0].velocityIndexes();
 
-    if (!pureSize())   // Ka is not only a function of size
+    // The coordinates the moment carries besides the size, the abscissae
+    // of the scalars and the components of the velocity with an order
+    // above zero, and their orders
+    DynamicList<label> scalarCmpts(scalarIndexes.size());
+    DynamicList<label> velocityCmpts(velocityIndexes.size());
+    DynamicList<label> orders(scalarIndexes.size() + velocityIndexes.size());
+
+    forAll(scalarIndexes, cmpt)
     {
-        forAll(nodes, node1i)
+        const label order = momentOrder[scalarIndexes[cmpt]];
+
+        if (scalarIndexes[cmpt] != sizeIndex && order > 0)
         {
-            const volVelocityNode& node1 = nodes[node1i];
-            scalar pWeight1 = node1.weight()[celli];
+            scalarCmpts.append(cmpt);
+            orders.append(order);
+        }
+    }
 
-            scalar bAbscissa1 =
-                max(node1.abscissae()[sizeIndex][celli], scalar(0));
+    forAll(velocityIndexes, cmpt)
+    {
+        const label order = momentOrder[velocityIndexes[cmpt]];
 
-            scalar d1 = node1.d(celli, bAbscissa1);
-            scalar n1 = node1.numberDensity(celli, pWeight1, bAbscissa1);
-            vector U1 = node1.velocityAbscissae()[celli];
+        if (order > 0)
+        {
+            velocityCmpts.append(cmpt);
+            orders.append(order);
+        }
+    }
 
-            scalar aSourcei = 0.0;
+    const label nValues = orders.size();
 
-            forAll(nodes, node2i)
+    auto integerPow = [](const scalar s, const label e)
+    {
+        scalar p = 1;
+
+        for (label i = 0; i < e; i++)
+        {
+            p *= s;
+        }
+
+        return p;
+    };
+
+    // The data of every node, gathered once: its size, its mass (the cube
+    // of a length, the particles sharing a density), its number density,
+    // diameter and velocity, the values of the coordinates the moment
+    // carries, and their product raised to the orders of the moment, which
+    // the death of the node takes
+    const label nNodes = nodes.size();
+
+    scalarList x(nNodes);
+    scalarList mass(nNodes);
+    scalarList n(nNodes);
+    scalarList d(nNodes);
+    List<vector> U(nNodes);
+    scalarList values(nNodes*nValues);
+    scalarList own(nNodes);
+
+    forAll(nodes, nodei)
+    {
+        const volVelocityNode& node = nodes[nodei];
+
+        x[nodei] = max(node.abscissae()[sizeIndex][celli], scalar(0));
+        mass[nodei] = lengthBased ? pow3(x[nodei]) : x[nodei];
+        n[nodei] = node.numberDensity(celli, node.weight()[celli], x[nodei]);
+        d[nodei] = node.d(celli, x[nodei]);
+        U[nodei] = node.velocityAbscissae()[celli];
+
+        label vi = nodei*nValues;
+
+        forAll(scalarCmpts, i)
+        {
+            values[vi++] = node.abscissae()[scalarCmpts[i]][celli];
+        }
+
+        forAll(velocityCmpts, i)
+        {
+            values[vi++] = U[nodei][velocityCmpts[i]];
+        }
+
+        own[nodei] = 1;
+
+        for (label vj = 0; vj < nValues; vj++)
+        {
+            own[nodei] *= integerPow(values[nodei*nValues + vj], orders[vj]);
+        }
+    }
+
+    // A node of no number density or of no size holds no particles and
+    // takes no part in a pair, as in the source of a scalar quadrature
+    boolList active(nNodes);
+
+    forAll(active, nodei)
+    {
+        active[nodei] = n[nodei] > 0 && d[nodei] > 0;
+    }
+
+    // A kernel of the size alone is evaluated once per pair of distinct
+    // diameters: the nodes of a size in a conditioned quadrature share
+    // theirs
+    labelList diameterIndex(nNodes, -1);
+    DynamicList<scalar> diameters;
+    scalarList sizeKernel;
+
+    if (pureSize())
+    {
+        forAll(d, nodei)
+        {
+            if (!active[nodei])
             {
-                const volVelocityNode& node2 = nodes[node2i];
-                scalar pWeight2 = node2.weight()[celli];
-
-                scalar bAbscissa2 =
-                    max(node2.abscissae()[sizeIndex][celli], scalar(0));
-
-                scalar d2 = node2.d(celli, bAbscissa2);
-                scalar n2 = node2.numberDensity(celli, pWeight2, bAbscissa2);
-                vector U2 = node2.velocityAbscissae()[celli];
-
-                scalar aSrc = 0.0;
-
-                if (lengthBased)
-                {
-                    aSrc = nodeSource(bAbscissa1, bAbscissa2, sizeOrder);
-                }
-                else
-                {
-                    aSrc = massNodeSource(bAbscissa1, bAbscissa2, sizeOrder);
-                }
-
-                aSrc *= n1*n2*Ka(d1, d2, U1 - U2, celli, enviroment);
-                aSourcei += aSrc;
-
+                continue;
             }
-            forAll(scalarIndexes, cmpt)
+
+            diameterIndex[nodei] = diameters.find(d[nodei]);
+
+            if (diameterIndex[nodei] < 0)
             {
-                if (scalarIndexes[cmpt] != sizeIndex)
+                diameterIndex[nodei] = diameters.size();
+                diameters.append(d[nodei]);
+            }
+        }
+
+        const label nDiameters = diameters.size();
+        sizeKernel.setSize(nDiameters*nDiameters);
+
+        for (label i = 0; i < nDiameters; i++)
+        {
+            for (label j = 0; j < nDiameters; j++)
+            {
+                sizeKernel[i*nDiameters + j] =
+                    Ka(diameters[i], diameters[j], Zero, celli, environment);
+            }
+        }
+    }
+
+    auto rate = [&](const label node1i, const label node2i)
+    {
+        const scalar K =
+            pureSize()
+          ? sizeKernel
+            [
+                diameterIndex[node1i]*diameters.size()
+              + diameterIndex[node2i]
+            ]
+          : Ka
+            (
+                d[node1i],
+                d[node2i],
+                U[node1i] - U[node2i],
+                celli,
+                environment
+            );
+
+        return n[node1i]*n[node2i]*K;
+    };
+
+    // The size moment of the particle two sizes make
+    const bool cubeOrder = sizeOrder % 3 == 0;
+
+    auto birth = [&](const label node1i, const label node2i)
+    {
+        if (!lengthBased)
+        {
+            return integerPow(x[node1i] + x[node2i], sizeOrder);
+        }
+
+        const scalar m = mass[node1i] + mass[node2i];
+
+        return
+            cubeOrder
+          ? integerPow(m, sizeOrder/3)
+          : pow(m, sizeOrder/3.0);
+    };
+
+    // The pairs of nodes, each once. The particle born of a pair has the
+    // mass of the two and the mass-weighted mean of their other
+    // coordinates; its birth rate is (r_ij + r_ji)/2, halved for i = j.
+    // The death of a node is the sum of its rates with every node, and
+    // takes its own coordinates
+    for (label node1i = 0; node1i < nNodes; node1i++)
+    {
+        if (!active[node1i])
+        {
+            continue;
+        }
+
+        scalar deathRate = 0;
+
+        for (label node2i = 0; node2i < nNodes; node2i++)
+        {
+            if (!active[node2i])
+            {
+                continue;
+            }
+
+            const scalar rate12 = rate(node1i, node2i);
+
+            deathRate += rate12;
+
+            if (node2i < node1i)
+            {
+                continue;
+            }
+
+            scalar pairRate = 0.5*rate12;
+
+            if (node2i != node1i)
+            {
+                pairRate = 0.5*(rate12 + rate(node2i, node1i));
+            }
+
+            scalar merged = 1;
+
+            if (nValues > 0)
+            {
+                const scalar m = mass[node1i] + mass[node2i];
+                const scalar f1 = m > VSMALL ? mass[node1i]/m : 0.5;
+                const scalar f2 = 1 - f1;
+
+                for (label vi = 0; vi < nValues; vi++)
                 {
-                    aSourcei *=
-                        pow
+                    merged *=
+                        integerPow
                         (
-                            node1.abscissae()[cmpt][celli],
-                            momentOrder[scalarIndexes[cmpt]]
+                            f1*values[node1i*nValues + vi]
+                          + f2*values[node2i*nValues + vi],
+                            orders[vi]
                         );
                 }
             }
-            forAll(velocityIndexes, cmpt)
-            {
-                aSourcei *=
-                    pow
-                    (
-                        node1.velocityAbscissae()[celli][cmpt],
-                        momentOrder[velocityIndexes[cmpt]]
-                    );
-            }
 
-            aSource += aSourcei;
+            aSource += pairRate*birth(node1i, node2i)*merged;
         }
 
-        return aSource;
+        aSource -= deathRate*integerPow(x[node1i], sizeOrder)*own[node1i];
     }
 
-    scalarListList aSources(nSizes, scalarList(nSizes, Zero));
-    for (label sizei = 0; sizei < nSizes; sizei++)
-    {
-        const volVelocityNode &node1 = nodes(sizei);
-
-        scalar bAbscissa1 =
-            max(node1.abscissae()[sizeIndex][celli], scalar(0));
-
-        scalar d1 = node1.d(celli, bAbscissa1);
-
-        for (label sizej = 0; sizej < nSizes; sizej++)
-        {
-            const volVelocityNode &node2 = nodes(sizej);
-
-            scalar bAbscissa2 =
-                max(node2.abscissae()[sizeIndex][celli], scalar(0));
-
-            scalar d2 = node2.d(celli, bAbscissa2);
-
-            if (lengthBased)
-            {
-                aSources[sizei][sizej] =
-                    nodeSource(bAbscissa1, bAbscissa2, sizeOrder);
-            }
-            else
-            {
-                aSources[sizei][sizej] =
-                    massNodeSource(bAbscissa1, bAbscissa2, sizeOrder);
-            }
-
-            aSources[sizei][sizej] *= Ka(d1, d2, Zero, celli, enviroment);
-
-            if (volumeFraction)
-            {
-                if (lengthBased)
-                {
-                    aSources[sizei][sizej] /=
-                        pow3(max(bAbscissa1, SMALL)) 
-                       *pow3(max(bAbscissa2, SMALL));
-                }
-                else
-                {
-                    aSources[sizei][sizej] /=
-                        max(bAbscissa1, SMALL)*max(bAbscissa2, SMALL);
-                }
-            }
-        }
-    }
-
-    forAll(nodes, node1i)
-    {
-        const volVelocityNode &node1 = nodes[node1i];
-        label sizei = quadrature.nodeIndexes()[node1i][sizeIndex];
-        scalar aSourcei = 0.0;
-
-        forAll(nodes, node2i)
-        {
-            const volVelocityNode &node2 = nodes[node2i];
-            label sizej = quadrature.nodeIndexes()[node2i][sizeIndex];
-
-            aSourcei +=
-                node1.weight()[celli]*node2.weight()[celli]
-               *aSources[sizei][sizej];
-        }
-
-        forAll(scalarIndexes, cmpt)
-        {
-            if (scalarIndexes[cmpt] != sizeIndex)
-            {
-                aSourcei *=
-                    pow(node1.abscissae()[cmpt][celli],
-                        momentOrder[scalarIndexes[cmpt]]);
-            }
-        }
-
-        forAll(velocityIndexes, cmpt)
-        {
-            aSourcei *=
-                pow(node1.velocityAbscissae()[celli][cmpt],
-                    momentOrder[velocityIndexes[cmpt]]);
-        }
-        
-        aSource += aSourcei;
-    }
-
-    return aSource;
+    return nodes[0].shareCoefficient(celli)*aSource;
 }
 
 // ************************************************************************* //

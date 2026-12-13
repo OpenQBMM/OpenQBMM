@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -54,7 +54,8 @@ Foam::outflowFvQuadraturePatch::outflowFvQuadraturePatch
     PtrList<surfaceVelocityNode>& nodesNei
 )
 :
-    fvQuadraturePatch(patch, dict, quadrature, nodesOwn, nodesNei)
+    fvQuadraturePatch(patch, dict, quadrature, nodesOwn, nodesNei),
+    inflow_(dict.getOrDefault<Switch>("inflow", false))
 {}
 
 
@@ -73,36 +74,31 @@ void Foam::outflowFvQuadraturePatch::update()
         return;
     }
 
-    const PtrList<volVelocityNode>& nodes = quadrature_.nodes();
-    const fvMesh& mesh = nodes[0].weight().mesh();
+    copyWeightsFromCells();
 
-    const vectorField& bfSf(mesh.Sf().boundaryField()[patchi_]);
-    vectorField bfNorm(bfSf/mag(bfSf));
+    const vectorField bfNorm(patch_.nf());
+
+    const PtrList<volVelocityNode>& nodes = quadrature_.nodes();
 
     forAll(nodes, nodei)
     {
-        const volVelocityNode& node = nodes[nodei];
-        surfaceVelocityNode& nodeNei(nodesNei_[nodei]);
-        surfaceVelocityNode& nodeOwn(nodesOwn_[nodei]);
+        const volVectorField& U = nodes[nodei].velocityAbscissae();
 
-        const volScalarField& weight = node.weight();
-        surfaceScalarField& weightOwn = nodeOwn.weight();
-        surfaceScalarField& weightNei = nodeNei.weight();
-        const volVectorField& U = node.velocityAbscissae();
-        surfaceVectorField& UOwn = nodeOwn.velocityAbscissae();
-        surfaceVectorField& UNei = nodeNei.velocityAbscissae();
+        vectorField& bfUOwn =
+            nodesOwn_[nodei].velocityAbscissae().boundaryFieldRef()[patchi_];
 
-        scalarField& bfwOwn = weightOwn.boundaryFieldRef()[patchi_];
-        scalarField& bfwNei = weightNei.boundaryFieldRef()[patchi_];
-        vectorField& bfUOwn = UOwn.boundaryFieldRef()[patchi_];
-        vectorField& bfUNei = UNei.boundaryFieldRef()[patchi_];
+        vectorField& bfUNei =
+            nodesNei_[nodei].velocityAbscissae().boundaryFieldRef()[patchi_];
 
-        bfwOwn = weight.boundaryField()[patchi_].patchInternalField();
-        bfwNei = bfwOwn;
+        const vectorField bfU
+        (
+            U.boundaryField()[patchi_].patchInternalField()
+        );
 
-        vectorField bfU(U.boundaryField()[patchi_].patchInternalField());
-        vectorField Un(bfU/max(mag(bfU), SMALL));
-        bfUOwn = Foam::max((bfU & bfSf), scalar(0))*Un;
+        // Keep the abscissa of a node leaving the domain, and remove the
+        // one of a node that would enter through it. The test is on the
+        // normal velocity, so that the abscissa stays a velocity.
+        bfUOwn = pos0(bfU & bfNorm)*bfU;
         bfUNei = bfUOwn;
     }
 }

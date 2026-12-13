@@ -49,7 +49,6 @@ LIB_LIBS = \
     -lquadratureNode \
     -lmomentSets \
     -lfieldMomentInversion \
-    -lquadratureApproximation \
     -lfieldMomentInversion \
     -lmomentAdvection \
     -lPDFTransportModel \

@@ -21,7 +21,7 @@ sizeVelocityCoeffs
 {
     odeCoeffs
     {
-        solveOde off;
+        solveOde on;
 
         ATol    1.0e-4;
         RTol    1.0e-3;
@@ -37,7 +37,6 @@ sizeVelocityCoeffs
     {
         collisionKernel BGK;
         implicit off;
-        e           0.5;
         rho         2500;
     }
 }

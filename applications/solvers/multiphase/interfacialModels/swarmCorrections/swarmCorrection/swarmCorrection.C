@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,14 +33,17 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     defineTypeNameAndDebug(swarmCorrection, 0);
     defineRunTimeSelectionTable(swarmCorrection, dictionary);
+}
 }
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::swarmCorrection::swarmCorrection
+Foam::denseAG::swarmCorrection::swarmCorrection
 (
     const dictionary& dict,
     const phasePair& pair
@@ -49,7 +55,7 @@ Foam::swarmCorrection::swarmCorrection
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::swarmCorrection::~swarmCorrection()
+Foam::denseAG::swarmCorrection::~swarmCorrection()
 {}
 
 

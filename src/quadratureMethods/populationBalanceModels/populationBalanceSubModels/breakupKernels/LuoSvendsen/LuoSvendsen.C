@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -52,6 +52,33 @@ namespace breakupKernels
 }
 
 
+// * * * * * * * * * * * * * * * Local Functions * * * * * * * * * * * * * * //
+
+namespace
+{
+
+//- The dictionary of the kernel; one that holds the coefficients of
+//  turbulentPowerLaw is refused
+const Foam::dictionary& checkPowerLaw(const Foam::dictionary& dict)
+{
+    for (const Foam::word key : {"epsilonExp", "nuExp", "sizeExp"})
+    {
+        if (dict.found(key))
+        {
+            FatalIOErrorInFunction(dict)
+                << "Breakup kernel LuoSvendsen given the power-law "
+                << "coefficient " << key << ": the power law is selected "
+                << "as breakupKernel turbulentPowerLaw" << Foam::nl
+                << Foam::exit(Foam::FatalIOError);
+        }
+    }
+
+    return dict;
+}
+
+}
+
+
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen
@@ -61,42 +88,9 @@ Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen
     const fvMesh& mesh
 )
 :
-    breakupKernel(dict, mesh),
-    continuousPhase_(dict.lookupOrDefault("continuousPhase", word::null)),
-    Cb_("Cb", dimless, dict),
-    epsilonExp_(readScalar(dict.lookup("epsilonExp"))),
-    nuExp_(readScalar(dict.lookup("nuExp"))),
-    sizeExp_(readScalar(dict.lookup("sizeExp"))),
-    flTurb_
-    (
-        mesh_.lookupObject<turbulenceModel>
-        (
-            IOobject::groupName
-            (
-                turbulenceModel::propertiesName,
-                continuousPhase_
-            )
-        )
-    ),
-    epsilon_(flTurb_.epsilon()),
-        mu_
-    (
-        dict.found("mu")
-      ? mesh.lookupObject<volScalarField>(dict.get<word>("mu"))
-      : mesh.lookupObject<volScalarField>
-        (
-            IOobject::groupName("thermo:mu", continuousPhase_)
-        )
-    ),
-    rho_
-    (
-        dict.found("rho")
-      ? mesh.lookupObject<volScalarField>(dict.get<word>("rho"))
-      : mesh.lookupObject<volScalarField>
-        (
-            IOobject::groupName("rho", continuousPhase_)
-        )
-    )
+    breakupKernel(checkPowerLaw(dict), mesh),
+    breakup_(dict, mesh),
+    alphacPtr_(nullptr)
 {}
 
 
@@ -108,6 +102,25 @@ Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen::~LuoSvendsen()
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
+void Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen::preUpdate()
+{
+    breakupKernel::preUpdate();
+
+    breakup_.update();
+
+    // A continuous phase without a name, alone in its domain, fills it
+    const word& phase = breakup_.continuousPhase();
+
+    alphacPtr_ =
+        phase.empty()
+      ? nullptr
+      : mesh_.findObject<volScalarField>
+        (
+            IOobject::groupName("alpha", phase)
+        );
+}
+
+
 Foam::scalar
 Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen::Kb
 (
@@ -116,8 +129,29 @@ Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen::Kb
     const label environment
 ) const
 {
-    return Cb_.value()*pow(epsilon_[celli], epsilonExp_)
-        *pow(mu_[celli]/rho_[celli], nuExp_)*pow(abscissa, sizeExp_);
+    FatalErrorInFunction
+        << "The kernel " << typeName << " is written on the diameter of a "
+        << "particle, which the nodes of a quadrature give it"
+        << abort(FatalError);
+
+    return 0;
 }
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::breakupKernels::LuoSvendsen::nodeKb
+(
+    const scalar& abscissa,
+    const scalar& d,
+    const scalar& rho,
+    const label celli,
+    const label environment
+) const
+{
+    const scalar alphac = alphacPtr_ ? (*alphacPtr_)[celli] : scalar(1);
+
+    return alphac*breakup_.specificRate(d, celli);
+}
+
 
 // ************************************************************************* //

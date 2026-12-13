@@ -1,0 +1,96 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Water 1.3 times supersaturated in carbon dioxide, with no bubbles in
+// it, forms nuclei of 20 um at the rate of the classical theory of
+// nucleation, N_L f0 exp(-16 pi sigma^3 phi/(3 k T ((S - 1) p)^2)), with
+// the frequency factor of Blander and Katz and a barrier lowered by phi =
+// 3.77e-8; the nuclei grow as the carbon dioxide crosses into them by
+// diffusion, which takes the supersaturation down and stops the nucleation
+// within the first second, and the water ends saturated, a fifth of the
+// column gas. The supersaturation is that of the water over the equilibrium
+// with the gas of the bubbles, at their temperatures
+// (classicalNucleationProfile). Held against the exact values: the number
+// of nuclei the first step forms, alpha_L J dt, the water whole and in its
+// initial state, to 1e-7 (the ten digits of the probes and of the initial
+// state give S to 1e-11, which the barrier, 400 times steeper in S than
+// at a supersaturation of three, turns into 2e-8 of the rate), and the
+// equilibrium the water reaches, S = 1, from 35 s on, where the transfer
+// leaves 2e-6 of it.
+figures
+{
+    supersaturation
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Supersaturation of the water, $S$";
+        legend      "upper right";
+
+        curves
+        {
+            equilibrium
+            {
+                file        "equilibrium.dat";
+                label       "equilibrium with the bubbles";
+            }
+
+            OpenQBMM
+            {
+                file        "supersaturation.dat";
+                label       "OpenQBMM";
+                style       points;
+                every       100;
+
+                compare
+                {
+                    equilibrium     1e-5;
+                }
+            }
+        }
+    }
+
+    number
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Number of bubbles per unit volume [1/m$^3$]";
+        legend      "lower right";
+
+        curves
+        {
+            firstStep
+            {
+                file        "firstStep.dat";
+                label       "nuclei of the first step, exact";
+                style       points;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/moment.0_0_0_0_0_0.gas";
+                label       "OpenQBMM";
+
+                compare
+                {
+                    firstStep       1e-7;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

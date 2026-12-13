@@ -1,0 +1,27 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../../AllrunFunctions
+
+# The initial fields are kept in 0.orig: renumberMesh rewrites those of 0
+restore0Dir
+
+runStep blockMesh
+runStep renumberMesh -overwrite
+
+# The water to 45 cm, the air above it, and the moments of the bubbles in
+# the volume of air
+runStep setFields
+runStep generateMoments
+
+runStep decomposePar
+runStepParallel kineticBubbleFoam
+runStep reconstructPar -latestTime
+
+# The time-averaged fields of the last time across the width of the column
+runStep postProcess -func sampleDict -latestTime
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

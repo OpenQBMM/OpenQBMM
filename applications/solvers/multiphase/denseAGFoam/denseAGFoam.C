@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2018 OpenFOAM Foundation
-    Copyright (C) 2019-2020 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -28,11 +28,15 @@ Application
     denseAGFoam
 
 Description
-    Solver for gas-particle flows with anisotropic Gaussian closures. It uses 
-    a normal distribution of velocities in the dilute regime for more
-    accurate transport. The 0th, 1st, and 2nd order velocity moments are used
-    for transport. A switching function is also used to calculate the
-    importance of dense and dilute solutions.
+    Solver for gas-particle flows with anisotropic Gaussian closures.
+
+    The moments of order zero, one and two of the velocity distribution of
+    the particles are transported with fluxes computed from an anisotropic
+    Gaussian distribution of the velocity, which describes the dilute
+    regime. A switching function weights the dilute and the dense solutions.
+
+    The solver is under review: defects are known in its stress at a restart
+    and in its tutorials, and its results are not validated.
 
 \*---------------------------------------------------------------------------*/
 
@@ -47,31 +51,15 @@ Description
 #include "fixedFluxPressureFvPatchScalarField.H"
 #include "wallFvPatch.H"
 
+// The phase system and the models of the private libraries of denseAGFoam
+using Foam::denseAG::twoPhaseSystem;
+using Foam::denseAG::phaseModel;
+using Foam::denseAG::kineticTheoryModel;
+
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 #include "MULES.H"
 #include "subCycle.H"
 #include "UniformField.H"
-
-/*
-void explicitSolve
-(
-    volScalarField& psi,
-    const surfaceScalarField& phiPsi,
-    const scalar& deltaT
-)
-{
-    scalarField& psiIf = psi;
-    const scalarField& psi0 = psi.oldTime();
-
-    psiIf = 0.0;
-    fvc::surfaceIntegrate(psiIf, phiPsi);
-
-    psiIf = psi0 - psiIf*deltaT;
-
-    psi.correctBoundaryConditions();
-
-}
-*/
 
 int main(int argc, char *argv[])
 {
@@ -79,10 +67,21 @@ int main(int argc, char *argv[])
     (
         "Solver for gas-particle flows with anisotropic Gaussian closures."
     );
-    
+    argList::addNote
+    (
+        "The solver is under review: its results are not validated."
+    );
+
     #include "postProcess.H"
 
     #include "setRootCase.H"
+
+    Warning
+        << "denseAGFoam is under review: defects are known in its stress "
+        << "at a restart" << nl
+        << "    and in its tutorials, and its results are not validated."
+        << nl << endl;
+
     #include "createTime.H"
     #include "createMesh.H"
     #include "createControl.H"

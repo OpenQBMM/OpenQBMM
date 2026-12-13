@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -102,7 +102,8 @@ Foam::populationBalanceSubModels::aggregationKernels::turbulentBrownian
             IOobject::groupName("thermo:mu", continuousPhase_)
         )
     ),
-    epsilon_(flTurb_.epsilon())
+    epsilon_(),
+    turbulenceTimeIndex_(-1)
 {}
 
 
@@ -111,6 +112,27 @@ Foam::populationBalanceSubModels::aggregationKernels::turbulentBrownian
 Foam::populationBalanceSubModels::aggregationKernels::turbulentBrownian
 ::~turbulentBrownian()
 {}
+
+
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
+
+const Foam::volScalarField&
+Foam::populationBalanceSubModels::aggregationKernels::turbulentBrownian
+::epsilon() const
+{
+    // The field is copied once per time step, not referred to: a turbulence
+    // model that does not solve for it, as the k-omega family for epsilon,
+    // returns a field built for the call
+    const label timeIndex = mesh_.time().timeIndex();
+
+    if (timeIndex != turbulenceTimeIndex_)
+    {
+        epsilon_ = flTurb_.epsilon();
+        turbulenceTimeIndex_ = timeIndex;
+    }
+
+    return epsilon_();
+}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
@@ -125,11 +147,17 @@ Foam::populationBalanceSubModels::aggregationKernels::turbulentBrownian::Ka
     const label environment
 ) const
 {
-    return 2.0*Foam::constant::physicoChemical::k.value()*T_[celli]
-        *sqr(d1 + d2)/(3.0*mu_[celli]
-        *max(d1*d2, SMALL)) + 4.0/3.0*pow3(d1 + d2)
-        *sqrt(3.0*Foam::constant::mathematical::pi*epsilon_[celli]
-        /(10.0*mu_[celli]/rho_[celli]));
+    // Two particles of positive size: a node of zero size is left out by
+    // the source
+    return
+        2.0*Foam::constant::physicoChemical::k.value()*T_[celli]
+       *sqr(d1 + d2)/(3.0*mu_[celli]*(d1*d2))
+      + 4.0/3.0*pow3(d1 + d2)
+       *sqrt
+        (
+            3.0*Foam::constant::mathematical::pi*epsilon()[celli]
+           /(10.0*mu_[celli]/rho_[celli])
+        );
 }
 
 // ************************************************************************* //

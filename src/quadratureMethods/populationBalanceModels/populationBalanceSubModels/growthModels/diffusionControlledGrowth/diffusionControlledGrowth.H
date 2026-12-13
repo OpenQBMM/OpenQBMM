@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2021-2023 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,11 +24,19 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::growthModels::PruppacherKlett
+    Foam::populationBalanceSubModels::growthModels::diffusionControlledGrowth
 
 Description
-    Diffusion-driven growth model. The typical value for Cg is 0.78.
-    
+    Growth of a particle controlled by the diffusion of the vapour to its
+    surface,
+
+    \f[
+        \frac{d d}{d t} = \frac{C_g}{d},
+    \f]
+
+    with C_g the entry Cg [m^2/s], 1 by default, at a diameter bounded below
+    by SMALL, where the rate is singular.
+
     Reference
     \verbatim
         "Microphysics of Clouds and Precipitation"
@@ -85,11 +93,11 @@ public:
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the diameter of a particle of diameter d,
+        //  dd/dt [m/s]
         virtual scalar Kg
         (
-            const scalar& abscissa,
-            const bool lengthBased,
+            const scalar& d,
             const label environment = 0
         ) const;
 

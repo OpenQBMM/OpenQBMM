@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     kLaProfile
+#
+# Description
+#     The volumetric mass transfer coefficient of the oxygen of the air into
+#     the water of the column of Chen and Brooks (2021), from the run, and the
+#     measurements it is held against. As in the experiment, the water is
+#     taken as well mixed, its mean oxygen relaxing towards saturation,
+#
+#         Y* - Y(t) = (Y* - Y(t0)) exp(-k_La (t - t0))
+#
+#     Y the mass fraction of the oxygen dissolved, averaged over the water
+#     weighted by its volume fraction (the function object oxygen), and Y* the
+#     one in equilibrium with the air of the bubbles, k(T) rho_G Y_O2/rho_L,
+#     k(T) the solubility of Henry's law after van 't Hoff and rho_G the
+#     density of the air at the temperature of the water and the pressure at
+#     half the depth. k_La is the slope of the logarithm of the deficit from
+#     t0 = 20 s, the plume established and the water mixed, to the end.
+#
+#     The measurements, at a superficial velocity of the air of 2.48 mm/s
+#     (1 SCFH through the 63.5 mm column):
+#
+#     - the fit of the dissolved oxygen of Fig. 10, C - C_sat = -5.396
+#       exp(-0.003148 t) mg/L, the experimental curve on it over 2000 s: the
+#       deficit, normalised, exp(-0.003148 (t - t0));
+#     - k_La of the three experiments of Fig. 11 at 2.5 mm/s, 3.1e-3 to
+#       3.2e-3 1/s, and the fit of Fig. 10, 3.148e-3 1/s;
+#     - the holdup of Fig. 3, 7.8e-3 at 2.5 mm/s, read from the figure to
+#       6e-4.
+#
+#     The deficit at the probe of the experiment, 6 cm above the orifice at
+#     two thirds of the radius, is given as well, through the first-order
+#     response of the probe (a 95 % response in 45 s, a time constant of
+#     15 s), which delays it and leaves its slope as it is.
+#
+#     Writes deficit.dat and probeDeficit.dat, the time and the normalised
+#     deficit of the mean and of the probe, deficitExperiment.dat, that of the
+#     fit of Fig. 10, kLa.dat and kLaExperiment.dat, the superficial velocity
+#     [mm/s] and k_La [1/s], holdup.dat and holdupExperiment.dat, the
+#     superficial velocity and the holdup, the mean of the run over the same
+#     time. Run it after the run.
+#
+#     Reference:
+#         Chen, J., Brooks, C. S. (2021). Experiments and CFD simulation of
+#         mass transfer and hydrodynamics in a cylindrical bubble column.
+#         Chemical Engineering Science, 234, 116435.
+#
+#------------------------------------------------------------------------------
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+post = os.path.join(here, '..', 'postProcessing')
+
+# The air and the water (constant/thermophysicalProperties.*), the solubility
+# (constant/phaseProperties), the column; the gas constant of OpenFOAM
+W_N2 = 28.0134
+W_O2 = 31.9988
+Y_O2 = 0.2314
+T = 295.15
+rho0 = 997.9
+RL = 3000.0
+k298 = 0.032
+CHenry = 1700.0
+Tref = 298.15
+H = 0.1664
+g = 9.81
+R = 8314.47006650545
+Ug = 2.4837
+t0 = 20.0
+tau = 45.0/math.log(20.0)
+
+# The measurements
+kLaFit = 3.148e-3
+kLaMeasured = [3.1e-3, 3.2e-3, 3.2e-3]
+holdupMeasured = 7.8e-3
+
+
+def series(path, column=1):
+    rows = []
+    with open(path) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            values = line.split()
+            rows.append((float(values[0]), float(values[column])))
+    return rows
+
+
+rhoL = rho0 + 1e5/(RL*T)
+p = 1e5 + rhoL*g*H/2
+W = 1.0/((1 - Y_O2)/W_N2 + Y_O2/W_O2)
+rhoG = p*W/(R*T)
+k = k298*(T/Tref)*math.exp(CHenry*(1.0/T - 1.0/Tref))
+Ystar = k*rhoG*Y_O2/rhoL
+
+mean = series(os.path.join(post, 'oxygen', '0', 'volFieldValue.dat'))
+probe = series(os.path.join(post, 'probes', '0', 'O2.water'))
+holdup = series(os.path.join(post, 'holdup', '0', 'volFieldValue.dat'))
+
+
+def deficitFrom(rows):
+    D0 = None
+    out = []
+    for t, Y in rows:
+        if t < t0:
+            continue
+        D = Ystar - Y
+        if D0 is None:
+            D0 = D
+        out.append((t, D/D0))
+    return out
+
+
+deficit = deficitFrom(mean)
+
+# The slope of the logarithm of the deficit, by least squares
+n = len(deficit)
+st = sum(t for t, _ in deficit)
+sl = sum(math.log(d) for _, d in deficit)
+stt = sum(t*t for t, _ in deficit)
+stl = sum(t*math.log(d) for t, d in deficit)
+kLa = -(n*stl - st*sl)/(n*stt - st*st)
+
+# The probe through its response
+lagged = []
+Ym = probe[0][1]
+tPrevious = probe[0][0]
+for t, Y in probe:
+    Ym += (1 - math.exp(-(t - tPrevious)/tau))*(Y - Ym)
+    tPrevious = t
+    lagged.append((t, Ym))
+
+probeDeficit = deficitFrom(lagged)
+
+holdupMean = sum(a for t, a in holdup if t >= t0) \
+    / max(1, sum(1 for t, a in holdup if t >= t0))
+
+
+def write(name, rows):
+    with open(os.path.join(here, name), 'w') as f:
+        for row in rows:
+            f.write(' '.join('%.10g' % v for v in row) + '\n')
+
+
+write('deficit.dat', deficit)
+write('probeDeficit.dat', probeDeficit)
+write(
+    'deficitExperiment.dat',
+    [(t, math.exp(-kLaFit*(t - t0))) for t, _ in deficit]
+)
+write('kLa.dat', [(Ug, kLa)])
+write('kLaExperiment.dat', [(2.48, kLaFit)] + [(2.5, v) for v in kLaMeasured])
+write('holdup.dat', [(Ug, holdupMean)])
+write('holdupExperiment.dat', [(2.49, holdupMeasured)])
+
+print(
+    'kLaProfile: k_La %.4g 1/s (measured %.4g), holdup %.4g (measured %.3g), '
+    'saturation %.4g' % (kLa, kLaFit, holdupMean, holdupMeasured, Ystar)
+)

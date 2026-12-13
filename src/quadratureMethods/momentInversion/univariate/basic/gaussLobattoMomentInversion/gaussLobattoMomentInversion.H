@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,8 +30,21 @@ Class
     Foam::gaussLobattoMomentInversion
 
 Description
-    Performs Gauss-Lobatto quadrature on a moment set with an even number of
-    moments.
+    Performs Gauss-Lobatto quadrature on a moment set, which fixes a node at
+    each end of an interval. With an odd number of realizable moments only the
+    lower one is fixed, as in Gauss-Radau.
+
+    The two abscissae are read from the dictionary of the quadrature:
+
+    \verbatim
+        univariateMomentInversion   GaussLobatto;
+        minKnownAbscissa            0;
+        maxKnownAbscissa            1;
+    \endverbatim
+
+    and default to zero and one, the ends of [0, 1]. They are written in the
+    units of the abscissa, so on R+ the upper one has to be given: its default
+    is an abscissa of one in whatever units the internal coordinate is in.
 
 SourceFiles
     gaussLobattoMomentInversion.C
@@ -60,7 +73,13 @@ class gaussLobattoMomentInversion
 {
     // Private data
 
-        // Bool to check if Radau quadrature must be performed
+        //- Abscissa the quadrature fixes its lower node at
+        scalar minKnownAbscissa_;
+
+        //- Abscissa the quadrature fixes its upper node at
+        scalar maxKnownAbscissa_;
+
+        //- Bool to check if Radau quadrature must be performed
         bool forceRadau_;
 
 
@@ -80,9 +99,6 @@ public:
         );
 
 
-    //- Destructor
-    virtual ~gaussLobattoMomentInversion();
-
 
     // Public member functions
 
@@ -91,9 +107,7 @@ public:
         (
             univariateMomentSet& moments,
             scalarList& alpha,
-            scalarList& beta,
-            const scalar minKnownAbscissa = 0,
-            const scalar maxKnownAbscissa = 0
+            scalarList& beta
         );
 
         //- Calculates the number of quadrature nodes
@@ -101,6 +115,11 @@ public:
         (
             univariateMomentSet& moments
         );
+
+        //- Return the number of additional quadrature nodes. Gauss-Lobatto
+        //  fixes both abscissae, which costs two nodes over the Gauss
+        //  quadrature built from the same moments
+        virtual label nAdditionalQuadraturePoints(const label nMoments) const;
 };
 
 

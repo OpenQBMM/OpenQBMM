@@ -24,18 +24,20 @@ sizeVelocityCoeffs
     {
         aggregationKernel turbulentBrownian;
         continuousPhase fluid;
+        rho thermo:rho.fluid;
     }
 
     breakup on;
     breakupKernel
     {
-        breakupKernel LuoSvendsen;
+        breakupKernel turbulentPowerLaw;
 
         Cb        Cb        [ 0 0 0 0 0 0 0 ] 0.6e-3;
         epsilonExp          0.75;
         nuExp              -1.25;
         sizeExp             1.0;
         continuousPhase fluid;
+        rho thermo:rho.fluid;
 
         daughterDistribution
         {
@@ -75,7 +77,7 @@ sizeVelocityCoeffs
 
     odeCoeffs
     {
-        solveOde off;
+        solveOde on;
         ATol    1.0e-6;
         RTol    1.0e-3;
         fac     0.9;

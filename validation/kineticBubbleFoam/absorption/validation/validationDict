@@ -1,0 +1,120 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Bubbles of 5 mm of nitrogen with a tenth of their mass of ammonia, at rest
+// in water at 300 K, give it up to the water through the two sides of the
+// interface in series, the water around them and the gas inside them, which
+// for a gas as soluble as ammonia carry half of the resistance each, until
+// the water is in equilibrium with them; held against the equation of the
+// ammonia of the node (absorptionProfile): its mass fraction in the bubbles
+// and the shrinking of the bubbles along the way, an rms of 5e-5 held to
+// 5e-4, the first-order share of every step against the equation, and the
+// equilibrium of the water with the bubbles at the end, from 1.2 s, held
+// to 1e-4: the water that fills the volume the bubbles give up enters
+// through the top with no ammonia, which leaves the water of the bottom
+// cell 1e-5 short of it. Without the side of the gas the ammonia would
+// leave the bubbles twice as fast.
+figures
+{
+    ammonia
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mass fraction of the ammonia in the bubbles";
+        legend      "upper right";
+
+        curves
+        {
+            reference
+            {
+                file        "ammonia.dat";
+                label       "equation of the ammonia, two sides in series";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/NH3.gas";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       20;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    diameter
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Shrinking of the diameter, $1 - d/d_0$ [%]";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "diameter.dat";
+                y           "(1 - c2/5e-3)*100";
+                label       "equation of the ammonia, two sides in series";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/d.gas";
+                y           "(1 - c2/5e-3)*100";
+                label       "OpenQBMM";
+                style       points;
+                every       20;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    equilibrium
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$\rho_L Y_L/(k \rho_G Y_G)$";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "equilibrium.dat";
+                label       "equilibrium with the bubbles";
+            }
+
+            OpenQBMM
+            {
+                file        "ratio.dat";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       20;
+
+                compare
+                {
+                    reference       1e-4;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

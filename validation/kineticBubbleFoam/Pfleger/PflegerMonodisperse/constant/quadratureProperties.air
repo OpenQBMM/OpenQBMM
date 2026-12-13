@@ -1,0 +1,59 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * /
+fieldMomentInversion    basicMultivariateFieldMomentInversion;
+
+// One node of the mass of the bubbles, with its velocity: bubbles of one size
+basicMultivariateMomentInversion
+{
+    type                monoKinetic;
+    nSizeMoments        2;
+    nVelocityDimensions 3;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+
+        // Per cubic metre: a millionth of a bubble is nothing
+        smallM0                     1e-6;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection zetaKinetic;
+
+    // The sparger, through which the bubbles enter, the walls, which no
+    // bubble crosses, and the top, which they leave by, and through which
+    // the gas of the headspace comes back where the surface below it falls
+    inlet
+    {
+        type    inflow;
+    }
+
+    walls
+    {
+        type    noFlux;
+    }
+
+    outlet
+    {
+        type    outflow;
+        inflow  yes;
+    }
+}
+
+// ************************************************************************* //

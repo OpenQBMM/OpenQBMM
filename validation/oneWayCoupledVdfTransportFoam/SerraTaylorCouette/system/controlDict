@@ -62,10 +62,10 @@ functions
         codeExecute
         #{
         const volScalarField& m0 =
-            mesh().lookupObject<volScalarField>("moment.0000.populationBalance");
+            mesh().lookupObject<volScalarField>("moment.0_0_0_0.populationBalance");
 
         const volScalarField& m1 =
-            mesh().lookupObject<volScalarField>("moment.1000.populationBalance");
+            mesh().lookupObject<volScalarField>("moment.1_0_0_0.populationBalance");
         const volScalarField& Theta =
             mesh().lookupObject<volScalarField>("Theta.populationBalance");
 
@@ -91,10 +91,8 @@ functions
             OFstream outputFile
             (
                 "postProcessing/averageD10Theta",
-                mesh().time().writeFormat(),
-                IOstream::currentVersion,
-                mesh().time().writeCompression(),
-                append
+                IOstreamOption(),
+                append ? IOstreamOption::APPEND : IOstreamOption::NO_APPEND
             );
             outputFile.precision(8);
             outputFile  << mesh().time().value()

@@ -1,0 +1,251 @@
+#---------------------------------*- sh -*------------------------------------
+# =========                 |
+# \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+#  \\    /   O peration     |
+#   \\  /    A nd           | www.openfoam.com
+#    \\/     M anipulation  |
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     AllrunFunctions
+#
+# Description
+#     Functions of the Allrun scripts: run a step of a case, run a set of
+#     cases, compare a case with its regression baseline and its reference
+#     data, draw its figures, and report the cases that failed.
+#
+#     The file is sourced after RunFunctions. A case script runs each step
+#     with runStep or runStepParallel, which exit at the first step that
+#     fails or is skipped. A script that runs a set of cases calls runCase
+#     for each and ends with reportCases: a failing case does not stop the
+#     ones after it, and the script exits non-zero if any case failed.
+#
+#------------------------------------------------------------------------------
+
+nFail=0
+failed=""
+
+#- Run the Allrun of case $1, then its regression and reference checks;
+#  a failure is added to nFail and failed, and the return is non-zero
+runCase()
+{
+    echo "Running $1"
+
+    if [ ! -x "$1/Allrun" ]
+    then
+        echo "$1: no Allrun to run"
+        nFail=$((nFail + 1))
+        failed="$failed
+    $1 (no Allrun)"
+        return 1
+    fi
+
+    if ( cd "$1" && ./Allrun )
+    then
+        #  Both checks run, so that one failing does not hide the other
+        checkRegression "$1"
+        _regression=$?
+
+        checkReference "$1"
+        _reference=$?
+
+        return $((_regression + _reference))
+    fi
+
+    nFail=$((nFail + 1))
+    failed="$failed
+    $1"
+
+    return 1
+}
+
+#- Run one step of a case with runApplication and exit the script if the
+#  step fails or is skipped. Without the test, a script carries on after a
+#  failed step and exits with the status of its last command.
+runStep()
+{
+    #  runApplication writes the output of the application to its log and
+    #  prints one line of its own, which is held here to be tested
+    _out=$(runApplication "$@" 2>&1)
+    _status=$?
+
+    echo "$_out"
+
+    #  runApplication skips a step whose log exists and returns success; the
+    #  case then holds the results of an earlier run, so a skip is a failure
+    case "$_out" in
+    (*"already run on"*|*"already exists"*)
+        echo "FAILED: $* was skipped in $PWD" 1>&2
+        echo "        Run Allclean first: the case still holds an old run." 1>&2
+        exit 1
+        ;;
+    esac
+
+    if [ "$_status" -eq 0 ]
+    then
+        return 0
+    fi
+
+    echo "FAILED: $* in $PWD" 1>&2
+    exit 1
+}
+
+#- Run one step of a case with runParallel and exit the script if the step
+#  fails or is skipped
+runStepParallel()
+{
+    _out=$(runParallel "$@" 2>&1)
+    _status=$?
+
+    echo "$_out"
+
+    #  A skipped step is a failure, as in runStep
+    case "$_out" in
+    (*"already run on"*|*"already exists"*)
+        echo "FAILED (parallel): $* was skipped in $PWD" 1>&2
+        echo "        Run Allclean first: the case still holds an old run." 1>&2
+        exit 1
+        ;;
+    esac
+
+    if [ "$_status" -eq 0 ]
+    then
+        return 0
+    fi
+
+    echo "FAILED (parallel): $* in $PWD" 1>&2
+    exit 1
+}
+
+#- Print the root of the OpenQBMM sources, the first directory above the
+#  current one that holds bin/qbmmRegression; return 1 if there is none
+qbmmRoot()
+{
+    _dir="$PWD"
+
+    while [ "$_dir" != "/" ]
+    do
+        if [ -x "$_dir/bin/qbmmRegression" ]
+        then
+            echo "$_dir"
+            return 0
+        fi
+
+        _dir=$(dirname "$_dir")
+    done
+
+    return 1
+}
+
+#- Compare case $1 with its regression/baseline by qbmmRegression check;
+#  a failure is added to nFail and failed
+#
+#  A case without a baseline passes: a baseline is recorded case by case,
+#  with qbmmRegression record, once the result of the case is trusted. The
+#  check tests whether a change moved the case, not whether it agrees with
+#  experiment, which checkReference tests.
+checkRegression()
+{
+    [ -f "$1/regression/baseline" ] || return 0
+
+    if ! _root=$(qbmmRoot)
+    then
+        echo "checkRegression: no OpenQBMM tree above $PWD," \
+             "the regression check of $1 is skipped" 1>&2
+        return 0
+    fi
+
+    if "$_root"/bin/qbmmRegression check "$1"
+    then
+        return 0
+    fi
+
+    nFail=$((nFail + 1))
+    failed="$failed
+    $1 (regression)"
+
+    return 1
+}
+
+#- Compare case $1 with its reference data by qbmmCompareReference, on the
+#  comparisons declared in its validation/validationDict; a failure is added
+#  to nFail and failed
+#
+#  A case without validationDict passes: the tolerance of a comparison is a
+#  judgement on the physics of the case, set in its own dictionary.
+checkReference()
+{
+    [ -f "$1/validation/validationDict" ] || return 0
+
+    if ! _root=$(qbmmRoot)
+    then
+        echo "checkReference: no OpenQBMM tree above $PWD," \
+             "the reference check of $1 is skipped" 1>&2
+        return 0
+    fi
+
+    if "$_root"/bin/qbmmCompareReference "$1"
+    then
+        return 0
+    fi
+
+    nFail=$((nFail + 1))
+    failed="$failed
+    $1 (reference)"
+
+    return 1
+}
+
+#- Draw the figures declared in validation/validationDict of the case in the
+#  current directory, by qbmmPlot
+#
+#  A figure that cannot be drawn, matplotlib missing included, is reported
+#  and does not fail the case: a curve that matters is compared with its
+#  reference by checkReference. The interpreter is python3, or QBMM_PYTHON
+#  where it is set (a matplotlib installed in an environment of its own).
+plotCase()
+{
+    [ -f validation/validationDict ] || return 0
+
+    _root=$(qbmmRoot) || return 0
+
+    if ! "${QBMM_PYTHON:-python3}" "$_root"/bin/qbmmPlot .
+    then
+        echo "plotCase: not every figure of $PWD could be drawn" 1>&2
+    fi
+
+    return 0
+}
+
+#- Print the cases that failed and exit non-zero if there are any
+reportCases()
+{
+    if [ "$nFail" -gt 0 ]
+    then
+        echo
+        echo "$nFail case(s) failed:$failed"
+        echo
+        exit 1
+    fi
+
+    return 0
+}
+
+#------------------------------------------------------------------------------

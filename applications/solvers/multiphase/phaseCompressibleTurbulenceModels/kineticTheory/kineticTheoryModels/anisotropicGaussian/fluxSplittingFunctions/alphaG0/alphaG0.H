@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-26 Jeff Heylmun:    Changed alpha to phase so that twoPhaseSystem can
                             be accessed
@@ -25,9 +28,16 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::kineticTheoryModels::fluxSplittingFunctions::alphG0
+    Foam::denseAG::kineticTheoryModels::fluxSplittingFunctions::alphaG0
 
 Description
+    Flux splitting function of the volume fraction and the radial
+    distribution function:
+    \f[
+        h_2 = 1 - \frac{1}{1 + \alpha^2 g_0^n}
+    \f]
+    where \f$ \alpha \f$ is the particle volume fraction, \f$ g_0 \f$ the
+    radial distribution function and n the exponent h2FluxPow.
 
 SourceFiles
     alphaG0.C
@@ -42,6 +52,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
 namespace kineticTheoryModels
 {
@@ -75,6 +87,8 @@ public:
 
     // Member functions
 
+        //- Return the fraction h2 of the flux carried by the hydrodynamic
+        //  transport
         tmp<volScalarField> h2
         (
             const volScalarField& alpha1,
@@ -92,6 +106,7 @@ public:
 
 } // End namespace fluxSplittingFunctions
 } // End namespace kineticTheoryModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

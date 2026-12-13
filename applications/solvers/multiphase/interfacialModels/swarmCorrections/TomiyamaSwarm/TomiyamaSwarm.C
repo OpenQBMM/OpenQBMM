@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace swarmCorrections
 {
     defineTypeNameAndDebug(TomiyamaSwarm, 0);
@@ -44,11 +49,12 @@ namespace swarmCorrections
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::swarmCorrections::TomiyamaSwarm::TomiyamaSwarm
+Foam::denseAG::swarmCorrections::TomiyamaSwarm::TomiyamaSwarm
 (
     const dictionary& dict,
     const phasePair& pair
@@ -71,14 +77,14 @@ Foam::swarmCorrections::TomiyamaSwarm::TomiyamaSwarm
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::swarmCorrections::TomiyamaSwarm::~TomiyamaSwarm()
+Foam::denseAG::swarmCorrections::TomiyamaSwarm::~TomiyamaSwarm()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::swarmCorrections::TomiyamaSwarm::Cs
+Foam::denseAG::swarmCorrections::TomiyamaSwarm::Cs
 (
     const label nodei,
     const label nodej
@@ -97,7 +103,7 @@ Foam::swarmCorrections::TomiyamaSwarm::Cs
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::swarmCorrections::TomiyamaSwarm::Cs() const
+Foam::denseAG::swarmCorrections::TomiyamaSwarm::Cs() const
 {
     return
         pow

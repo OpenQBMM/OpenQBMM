@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2015 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2015 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -29,6 +32,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
     defineTypeNameAndDebug(granularPressureModel, 0);
@@ -36,11 +41,12 @@ namespace kineticTheoryModels
     defineRunTimeSelectionTable(granularPressureModel, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModel::granularPressureModel
+Foam::denseAG::kineticTheoryModels::granularPressureModel::granularPressureModel
 (
     const dictionary& dict
 )
@@ -51,7 +57,8 @@ Foam::kineticTheoryModels::granularPressureModel::granularPressureModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModel::~granularPressureModel()
+Foam::denseAG::kineticTheoryModels::granularPressureModel::
+~granularPressureModel()
 {}
 
 

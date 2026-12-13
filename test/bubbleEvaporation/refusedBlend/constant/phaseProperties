@@ -1,0 +1,185 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (gas water);
+
+gas
+{
+    residualAlpha   1e-5;
+
+    minD            1e-4;
+    maxD            5e-2;
+}
+
+water
+{
+    residualAlpha   1e-6;
+
+    // The Schmidt number a solution needs; with its solvent alone nothing
+    // in it diffuses
+    Sc              435;
+
+    // The diameter of the liquid where it is dispersed in the gas, which
+    // in a column is the liquid of the cells of its surface: large enough
+    // for its drops to fall back through the gas that leaves the surface
+    // (at 10 um they fell at 3 mm/s, slower than that gas rises, and were
+    // carried up into the headspace as a mist that grew) and small enough
+    // not to drag the gas of the surface down into the liquid, as from
+    // 0.1 mm on
+    d               5e-5;
+
+    // The diameter of the drops of the water in the gas the heat and the
+    // mass cross, not the one of their momentum
+    dTransfer       1e-3;
+}
+
+pMin    1e3;
+pMax    1e7;
+
+// The bubbles stay dispersed in the liquid up to the holdup of a dense
+// plume: taken as a continuous phase earlier, at the top of the plume, the
+// nodes lost their drag and virtual mass and ran away. The liquid is taken
+// as dispersed in the gas only beyond that, mirrored, else the models where
+// neither is dispersed get a negative weight in between
+blending
+{
+    // The mass transfer blended by a hyperbolic tangent, whose weight of
+    // the bubbles in the water, 1 - f1, is 3.4e-4 at a gas fraction of one:
+    // the evaporation in its diffusion form has to refuse it
+    massTransfer
+    {
+        type                            hyperbolic;
+        transitionAlphaScale            0.4;
+        maxDispersedAlpha.gas           0.6;
+        maxDispersedAlpha.water         0.4;
+    }
+
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.7;
+        maxPartlyDispersedAlpha.gas     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// The phase change in its diffusion form: the vapour of every bubble
+// relaxes towards the one in equilibrium with the water at its interface
+evaporation
+{
+    type            diffusion;
+    Sh              6.58;
+    Sc              0.6;
+
+    vapourPressure
+    {
+        type        Antoine;
+        A           9.6543;
+        B           1435.264;
+        C           -64.848;
+    }
+}
+
+
+sigma
+(
+    (gas and water)   0.07
+);
+
+aspectRatio
+(
+    (gas in water)
+    {
+        type            constant;
+        E0              1.0;
+    }
+
+    (water in gas)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (gas in water)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (water in gas)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+
+// The virtual mass is what gives the bubbles their inertia against the
+// liquid, and the solver needs it
+virtualMass
+(
+    (gas in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+// The stress the bubbles exert on one another through the liquid, which
+// keeps the model of the two phases hyperbolic
+fluidMediatedStress
+(
+    (gas in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (gas in water)
+    {
+        type            none;
+    }
+);

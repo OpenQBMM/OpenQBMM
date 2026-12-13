@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2025 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -159,6 +159,12 @@ Foam::label Foam::multivariateMomentInversions::CHyQMOMPlus::getNMoments
     {
         return 23;
     }
+
+    FatalErrorInFunction
+        << "CHyQMOMPlus is defined for one, two and three "
+        << "dimensions, and " << nDims << " were asked for." << nl
+        << exit(FatalError);
+
     return 0;
 }
 
@@ -182,6 +188,11 @@ Foam::multivariateMomentInversions::CHyQMOMPlus::getMomentOrders
         return threeDimMomentOrders;
     }
 
+    FatalErrorInFunction
+        << "CHyQMOMPlus is defined for one, two and three "
+        << "dimensions, and " << nDims << " were asked for." << nl
+        << exit(FatalError);
+
     return {{}};
 }
 
@@ -203,6 +214,11 @@ Foam::label Foam::multivariateMomentInversions::CHyQMOMPlus::getNNodes
     {
         return 27;
     }
+
+    FatalErrorInFunction
+        << "CHyQMOMPlus is defined for one, two and three "
+        << "dimensions, and " << nDims << " were asked for." << nl
+        << exit(FatalError);
 
     return 0;
 }
@@ -226,6 +242,11 @@ Foam::multivariateMomentInversions::CHyQMOMPlus::getNodeIndexes
     {
         return threeDimNodeIndexes;
     }
+
+    FatalErrorInFunction
+        << "CHyQMOMPlus is defined for one, two and three "
+        << "dimensions, and " << nDims << " were asked for." << nl
+        << exit(FatalError);
 
     return {{}};
 }
@@ -252,19 +273,27 @@ Foam::multivariateMomentInversions::CHyQMOMPlus::CHyQMOMPlus
     (
         new hyperbolicMomentInversion(dict)
     ),
-    etaMin_(dict.lookupOrDefault<scalar>("etaMin", 1.0e-10)),
-    qMax_(dict.lookupOrDefault<scalar>("qMax", 100.0)),
-    smallNegRealizability_
+    varianceTolerance_
     (
-        dict.lookupOrDefault<scalar>
-        (
-            "smallNegRealizability",
-            1.0e-6
-        )
+        dict.lookupOrDefault<scalar>("varianceTolerance", 1.0e-12)
     ),
-    varMin_(dict.lookupOrDefault<scalar>("varMin", 1.0e-10)),
     minCorrelation_(dict.lookupOrDefault<scalar>("minCorrelation", 1.0e-6))
-{}
+{
+    if (varianceTolerance_ < 0 || varianceTolerance_ >= 1)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The value of varianceTolerance must be in [0, 1)." << nl
+            << "    varianceTolerance: " << varianceTolerance_ << nl
+            << exit(FatalIOError);
+    }
+
+    if (dict.found("varMin"))
+    {
+        WarningInFunction
+            << "Obsolete entry varMin not used: see varianceTolerance."
+            << endl;
+    }
+}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
@@ -317,14 +346,17 @@ Foam::multivariateMomentInversions::CHyQMOMPlus::realizabilityUnivariateMoments
         return;
     }
 
-    if (c2*c4 < pow3(c2) + sqr(c3))
+    // Tested on the standardised moments, so that the products of the
+    // unstandardised ones cannot overflow. See CHyQMOM::invert3D.
+    scalar q = hyperbolicMomentInversion::skewness(c2, c3);
+    scalar eta = hyperbolicMomentInversion::kurtosis(c2, c4);
+
+    if (eta < 1.0 + sqr(q))
     {
-        scalar q = c3/pow(c2, 3.0/2.0);
-        scalar eta = c4/sqr(c2);
         q = calcQ(q, eta);
         eta = 1.0 + sqr(q);
-        c3 = q*pow(c2, 3.0/2.0);
-        c4 = eta*sqr(c2);
+        c3 = q*c2*sqrt(c2);
+        c4 = (eta*c2)*c2;
     }
 }
 
@@ -371,11 +403,11 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
     scalar m00 = moments(0, 0);
     label nWeights2D = weights2D.size();
 
-    if (m00 < SMALL)
+    if (m00 < smallM0())
     {
         forAll(weights2D, wi)
         {
-            weights2D[wi] = m00/scalar(nWeights2D);
+            weights2D[wi] = max(m00, scalar(0))/scalar(nWeights2D);
             abscissae2D[wi] = vector2D::zero;
         }
 
@@ -420,10 +452,52 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
     c40 -= (4.0*meanU*s30 - 6.0*sqrMeanU*s20 + 3.0*sqr(sqrMeanU));
     c04 -= (4.0*meanV*s03 - 6.0*sqrMeanV*s02 + 3.0*sqr(sqrMeanV));
 
+    // A variance within the round-off of the difference that gives it is
+    // no spread: the central moments of the direction are nil, and the
+    // mixed ones. The variances are tested here alone; below, a direction
+    // without spread has a variance of zero. A set of central moments, as
+    // invert3D hands over, has zero means, and keeps its positive ones.
+    if (c20 <= varianceTolerance_*s20)
+    {
+        c20 = 0.0;
+        c30 = 0.0;
+        c40 = 0.0;
+        c11 = 0.0;
+        c21 = 0.0;
+        c12 = 0.0;
+    }
+
+    if (c02 <= varianceTolerance_*s02)
+    {
+        c02 = 0.0;
+        c03 = 0.0;
+        c04 = 0.0;
+        c11 = 0.0;
+        c21 = 0.0;
+        c12 = 0.0;
+    }
+
+    // The mixed moments of third order are differences as well, each
+    // within round-off of nil against the raw moments of its orders
+    {
+        const scalar r20 = sqrt(max(s20, scalar(0)));
+        const scalar r02 = sqrt(max(s02, scalar(0)));
+
+        if (mag(c21) <= varianceTolerance_*sqr(r20)*r02)
+        {
+            c21 = 0.0;
+        }
+
+        if (mag(c12) <= varianceTolerance_*r20*sqr(r02))
+        {
+            c12 = 0.0;
+        }
+    }
+
     realizabilityUnivariateMoments(c20, c30, c40);
     realizabilityUnivariateMoments(c02, c03, c04);
 
-    if (c20 < varMin_)
+    if (c20 <= 0.0)
     {
         univariateMomentSet mDir2
         (
@@ -475,7 +549,7 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
     scalarList wDir1(univariateInverter_().weights());
     scalarList absDir1(univariateInverter_().abscissae());
 
-    if (c02 < varMin_)
+    if (c02 <= 0.0)
     {
         forAll(wDir1, i)
         {
@@ -511,11 +585,13 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
     scalar c11s = c11/sqrtC20;
     scalar c21s = c21/c20;
 
-    scalar q = c30/pow3(sqrtC20);
-    scalar eta = c40/sqr(c20);
+    // Standardised moments, as ratios: no power of the variance is formed
+    scalar q = hyperbolicMomentInversion::skewness(c20, c30);
+    scalar eta = hyperbolicMomentInversion::kurtosis(c20, c40);
 
-    // Check for perfect correlation (v = a*u)
-    if (sqr(c11s) > c02*(1.0 - SMALL))
+    // Perfect correlation (v = a*u), where the conditional variance it
+    // leaves is within round-off
+    if (sqr(c11s) > c02*(1.0 - varianceTolerance_))
     {
         c11s = sign(c11s)*sqrt(c02);
         pOrder = 1;
@@ -568,7 +644,12 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
         }
     }
 
-    b0 = max(b0, scalar(0));
+    // The conditional variance is a difference too: within its round-off
+    // the second direction has no spread about its conditional mean
+    if (b0 <= varianceTolerance_*c02)
+    {
+        b0 = 0.0;
+    }
 
     if (pOrder == 2)
     {
@@ -602,17 +683,27 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
         mu2[minMu2i] = Zero;
     }
 
-    // Check realizability of 3rd and 4th order moments
+    // Check realizability of 3rd and 4th order moments. The conditional
+    // variances are taken as fractions of the marginal one, so that their
+    // powers are those of numbers of order one
     q = 0.0;
     eta = 1.0;
+
+    const scalar sqrtC02 = sqrt(c02);
+    scalarList nu15(3, Zero);
     scalar sum1 = 0.0;
+    scalar sum2 = 0.0;
 
     forAll(mu2, i)
     {
-        sum1 += wDir1[i]*sqrt(pow3(mu2[i]));
+        const scalar nu = mu2[i]/c02;
+
+        nu15[i] = nu*sqrt(nu);
+        sum1 += wDir1[i]*nu15[i];
+        sum2 += wDir1[i]*sqr(nu);
     }
 
-    if (sum1 > SMALL)
+    if (sum1 > 0)
     {
         scalar sum03 = c03;
 
@@ -620,18 +711,15 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
         {
             sum03 -= (wDir1[i]*(pow3(Vf[i]) + 3.0*Vf[i]*mu2[i]));
         }
-        q = sum03/sum1;
-    }
 
-    scalar sum2 = 0.0;
+        q =
+            hyperbolicMomentInversion::ratio
+            (
+                hyperbolicMomentInversion::skewness(c02, sum03),
+                sum1,
+                ROOTVGREAT
+            );
 
-    forAll(mu2, i)
-    {
-        sum2 += wDir1[i]*sqr(mu2[i]);
-    }
-
-    if (sum1 > SMALL)
-    {
         scalar sum04 = c04;
 
         forAll(Vf, i)
@@ -641,11 +729,17 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
                 *(
                     pow4(Vf[i])
                   + 6.0*sqr(Vf[i])*mu2[i]
-                  + q*4.0*Vf[i]*sqrt(pow3(mu2[i]))
+                  + q*4.0*Vf[i]*c02*sqrtC02*nu15[i]
                 );
         }
 
-        eta = sum04/sum2;
+        eta =
+            hyperbolicMomentInversion::ratio
+            (
+                hyperbolicMomentInversion::kurtosis(c02, sum04),
+                sum2,
+                0.1*VGREAT
+            );
 
         if (eta < (sqr(q) + 1.0))
         {
@@ -653,26 +747,13 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert2D
             eta = sqr(q) + 1.0;
         }
     }
-    scalarList mu3(3, Zero);
-    scalarList mu4(3, Zero);
 
-    forAll(mu3, i)
-    {
-        mu3[i] = q*sqrt(pow3(mu2[i]));
-        mu4[i] = eta*sqr(mu2[i]);
-    }
-
+    // Every conditional set is inverted on its variance and the
+    // standardised moments they share, so that no power of a variance is
+    // formed
     for (label i = 0; i < 3; i++)
     {
-        univariateMomentSet mMu
-        (
-            {scalar(1), scalar(0), mu2[i], mu3[i], mu4[i]},
-            supportType::R,
-            smallM0(),
-            smallZeta()
-        );
-
-        univariateInverter_().invert(mMu);
+        univariateInverter_().invert(mu2[i], q, eta);
 
         for (label j = 0; j < 3; j++)
         {
@@ -695,9 +776,9 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
 {
     scalar m000 = moments(0, 0, 0);
 
-    if (m000 < SMALL)
+    if (m000 < smallM0())
     {
-        weights_(1,1,1) = m000;
+        weights_(1,1,1) = max(m000, scalar(0));
         return;
     };
 
@@ -768,15 +849,87 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
     c040 -= (4.0*meanV*s030 - 6.0*sqrMeanV*s020 + 3.0*sqr(sqrMeanV));
     c004 -= (4.0*meanW*s003 - 6.0*sqrMeanW*s002 + 3.0*sqr(sqrMeanW));
 
+    // A variance within the round-off of the difference that gives it is
+    // no spread: the central moments of the direction are nil, and the
+    // mixed ones. The three directions are tested here, alike, and nowhere
+    // else: below, a direction without spread has a variance of zero.
+    if (c200 <= varianceTolerance_*s200)
+    {
+        c200 = 0.0;
+        c300 = 0.0;
+        c400 = 0.0;
+        c110 = 0.0;
+        c101 = 0.0;
+        c210 = 0.0;
+        c201 = 0.0;
+        c120 = 0.0;
+        c111 = 0.0;
+        c102 = 0.0;
+    }
+
+    if (c020 <= varianceTolerance_*s020)
+    {
+        c020 = 0.0;
+        c030 = 0.0;
+        c040 = 0.0;
+        c110 = 0.0;
+        c011 = 0.0;
+        c210 = 0.0;
+        c120 = 0.0;
+        c111 = 0.0;
+        c021 = 0.0;
+        c012 = 0.0;
+    }
+
+    if (c002 <= varianceTolerance_*s002)
+    {
+        c002 = 0.0;
+        c003 = 0.0;
+        c004 = 0.0;
+        c101 = 0.0;
+        c011 = 0.0;
+        c201 = 0.0;
+        c111 = 0.0;
+        c102 = 0.0;
+        c021 = 0.0;
+        c012 = 0.0;
+    }
+
+    // The mixed moments of third order are differences as well, each
+    // within round-off of nil against the raw moments of its orders. Left
+    // as round-off, those of a cold beam oblique to the axes shift its
+    // conditional means
+    {
+        const scalar r200 = sqrt(max(s200, scalar(0)));
+        const scalar r020 = sqrt(max(s020, scalar(0)));
+        const scalar r002 = sqrt(max(s002, scalar(0)));
+
+        auto resolve = [&](scalar& c, const scalar scale)
+        {
+            if (mag(c) <= varianceTolerance_*scale)
+            {
+                c = 0.0;
+            }
+        };
+
+        resolve(c210, sqr(r200)*r020);
+        resolve(c201, sqr(r200)*r002);
+        resolve(c120, r200*sqr(r020));
+        resolve(c102, r200*sqr(r002));
+        resolve(c021, sqr(r020)*r002);
+        resolve(c012, r020*sqr(r002));
+        resolve(c111, r200*r020*r002);
+    }
+
     realizabilityUnivariateMoments(c200, c300, c400);
     realizabilityUnivariateMoments(c020, c030, c040);
     realizabilityUnivariateMoments(c002, c003, c004);
 
     // X direction is degenerate
-    if (c200 < varMin_)
+    if (c200 <= 0.0)
     {
         // X and y directions are degenerate
-        if (c020 < varMin_)
+        if (c020 <= 0.0)
         {
             univariateMomentSet mDir3
             (
@@ -878,7 +1031,7 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
     scalarList absDir1(univariateInverter_().abscissae());
 
     // Y direction is degenerate
-    if (c020 < varMin_)
+    if (c020 <= 0.0)
     {
         multivariateMomentSet mDir13
         (
@@ -965,7 +1118,7 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
         invert2D(mDir12, wDir12, abscissaeDir12);
 
         // Z direction is degenerate
-        if (c002 < varMin_)
+        if (c002 <= 0.0)
         {
             for (label i = 0; i < 3; i++)
             {
@@ -1114,12 +1267,14 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
         scalar c201s = c201/c200;
         scalar c021s = c021/c020;
 
-        if (sqr(c101s) >= c002*(1.0 - SMALL))
+        // A correlation is on its bound where the conditional variance it
+        // leaves is within round-off
+        if (sqr(c101s) >= c002*(1.0 - varianceTolerance_))
         {
             c101s = sign(c101s)*sqrtC002;
             NB = 2;
         }
-        else if (sqr(c011s) >= c002*(1.0 - SMALL))
+        else if (sqr(c011s) >= c002*(1.0 - varianceTolerance_))
         {
             c011s = sign(c011s)*sqrtC002;
             c101s = c110s*c011s;
@@ -1170,12 +1325,27 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
         scalarList d(3, Zero);
         d[0] = c002 - sum002;
 
+        // The conditional variance of the last direction, a difference:
+        // within its round-off there is no spread about the conditional
+        // mean
+        if (d[0] <= varianceTolerance_*c002)
+        {
+            d[0] = 0.0;
+        }
+
         if (NB > 3)
         {
             d[1] = c102s - sum102;
+            // The conditional variance of the third direction is linear
+            // in the conditional second abscissa Vps, while this moment is
+            // taken against the full one, VABs = Vps + the shear along the
+            // first direction. Of the three terms that leaves, the mean of
+            // VABs is zero and its product with Vps is b0, so the only
+            // coupling is through d[1], whose abscissa UABs meets VABs in
+            // the correlation c110s.
             if (mag(b0) > minCorrelation_)
             {
-                d[2] = (c012s - sum012 - d[0]*c110s)/b0;
+                d[2] = (c012s - sum012 - d[1]*c110s)/b0;
             }
         }
 
@@ -1189,17 +1359,38 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
         if (min(mu2) < 0)
         {
             scalarSquareMatrix X(d[1]*UABs + d[2]*Vps);
+            // The smallest element of X, below -d[0] on this branch, and
+            // so negative: the conditional variances are scaled to reach
+            // zero where they were lowest
             scalar x = min(X);
-            scalar y = -d[0]/(x - 1e-10);
+
+            scalar y = -d[0]/x;
             mu2 =
                 d[0]*scalarSquareMatrix(3, 1.0)
               + y*(d[1]*UABs + d[2]*Vps);
+
+            for (label i = 0; i < 3; i++)
+            {
+                for (label j = 0; j < 3; j++)
+                {
+                    if (X(i, j) == x)
+                    {
+                        mu2(i, j) = 0.0;
+                    }
+                }
+            }
         }
 
-        // Check realizability of 3rd and 4th order moments
+        // Check realizability of 3rd and 4th order moments. The
+        // conditional variances are taken as fractions of the marginal
+        // one, so that their powers are those of numbers of order one
         scalar q = 0.0;
         scalar eta = 1.0;
+
+        scalarSquareMatrix nu15(3, Zero);
         scalar sum1 = 0.0;
+        scalar sum2 = 0.0;
+
         for (label i = 0; i < 3; i++)
         {
             for (label j = 0; j < 3; j++)
@@ -1209,37 +1400,17 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
                     mu2(i, j) = 0.0;
                 }
 
-                sum1 += RAB(i, j)*sqrt(pow3(mu2(i, j)));
+                const scalar nu = mu2(i, j)/c002;
+
+                nu15(i, j) = nu*sqrt(nu);
+                sum1 += RAB(i, j)*nu15(i, j);
+                sum2 += RAB(i, j)*sqr(nu);
             }
         }
 
-        if (sum1 > SMALL)
+        if (sum1 > 0)
         {
             scalar sum3 = c003;
-            for (label i = 0; i < 3; i++)
-            {
-                for (label j = 0; j < 3; j++)
-                {
-                    sum3 -=
-                        RAB(i, j)*(pow3(Wf(i, j)) + 3.0*Wf(i, j)*mu2(i, j));
-                }
-            }
-
-            q = sum3/sum1;
-        }
-
-        scalar sum2 = 0.0;
-
-        for (label i = 0; i < 3; i++)
-        {
-            for (label j = 0; j < 3; j++)
-            {
-                sum2 += RAB(i, j)*sqr(mu2(i, j));
-            }
-        }
-
-        if (sum1 > SMALL)
-        {
             scalar sum04A = c004;
             scalar sum04B = 0.0;
 
@@ -1247,6 +1418,9 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
             {
                 for (label j = 0; j < 3; j++)
                 {
+                    sum3 -=
+                        RAB(i, j)*(pow3(Wf(i, j)) + 3.0*Wf(i, j)*mu2(i, j));
+
                     sum04A -=
                         RAB(i, j)
                         *(
@@ -1254,13 +1428,30 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
                           + 6.0*sqr(Wf(i, j))*mu2(i, j)
                         );
 
-                    sum04B -= 4.0*RAB(i, j)*Wf(i, j)*sqrt(pow3(mu2(i, j)));
+                    sum04B -=
+                        4.0*RAB(i, j)*Wf(i, j)*c002*sqrtC002*nu15(i, j);
                 }
             }
 
-            scalar etaA = sum04A/sum2;
-            scalar etaB = sum04B/sum2;
-            eta = etaA + q*etaB;
+            q =
+                hyperbolicMomentInversion::ratio
+                (
+                    hyperbolicMomentInversion::skewness(c002, sum3),
+                    sum1,
+                    ROOTVGREAT
+                );
+
+            eta =
+                hyperbolicMomentInversion::ratio
+                (
+                    hyperbolicMomentInversion::kurtosis
+                    (
+                        c002,
+                        sum04A + q*sum04B
+                    ),
+                    sum2,
+                    0.1*VGREAT
+                );
 
             if (eta < (sqr(q) + 1.0))
             {
@@ -1269,31 +1460,14 @@ void Foam::multivariateMomentInversions::CHyQMOMPlus::invert3D
             }
         }
 
-        scalarSquareMatrix mu3(3, 0.0);
-        scalarSquareMatrix mu4(3, 0.0);
-
+        // Every conditional set is inverted on its variance and the
+        // standardised moments they share, so that no power of a variance
+        // is formed
         for (label i = 0; i < 3; i++)
         {
             for (label j = 0; j < 3; j++)
             {
-                mu3(i, j) = q*sqrt(pow3(mu2(i, j)));
-                mu4(i, j) = eta*sqr(mu2(i, j));
-            }
-        }
-
-        for (label i = 0; i < 3; i++)
-        {
-            for (label j = 0; j < 3; j++)
-            {
-                univariateMomentSet mMu
-                (
-                    {scalar(1), scalar(0), mu2(i, j), mu3(i, j), mu4(i, j)},
-                    supportType::R,
-                    smallM0(),
-                    smallZeta()
-                );
-
-                univariateInverter_().invert(mMu);
+                univariateInverter_().invert(mu2(i, j), q, eta);
 
                 for (label k = 0; k < 3; k++)
                 {

@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -70,8 +70,9 @@ Foam::populationBalanceSubModels::environmentMixingModels::IEM::IEM
             turbulenceModel::propertiesName
         )
     ),
-    k_(flTurb_.k()),
-    epsilon_(flTurb_.epsilon())
+    k_(),
+    epsilon_(),
+    turbulenceTimeIndex_(-1)
 {}
 
 
@@ -79,6 +80,42 @@ Foam::populationBalanceSubModels::environmentMixingModels::IEM::IEM
 
 Foam::populationBalanceSubModels::environmentMixingModels::IEM::~IEM()
 {}
+
+
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
+
+void
+Foam::populationBalanceSubModels::environmentMixingModels::IEM
+::updateTurbulence() const
+{
+    // The fields are copied once per time step, not referred to: a
+    // turbulence model that does not solve for one of them, as the k-omega
+    // family for epsilon, returns a field built for the call
+    const label timeIndex = mesh_.time().timeIndex();
+
+    if (timeIndex != turbulenceTimeIndex_)
+    {
+        k_ = flTurb_.k();
+        epsilon_ = flTurb_.epsilon();
+        turbulenceTimeIndex_ = timeIndex;
+    }
+}
+
+
+const Foam::volScalarField&
+Foam::populationBalanceSubModels::environmentMixingModels::IEM::k() const
+{
+    updateTurbulence();
+    return k_();
+}
+
+
+const Foam::volScalarField&
+Foam::populationBalanceSubModels::environmentMixingModels::IEM::epsilon() const
+{
+    updateTurbulence();
+    return epsilon_();
+}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
@@ -91,9 +128,15 @@ Foam::populationBalanceSubModels::environmentMixingModels::IEM::K
     const volScalarField& meanMixtureFraction
 ) const
 {
+    // IEM draws the mixture fraction of an environment and the population
+    // it holds to their means at the same rate, Cphi/2 epsilon/k, so that
+    //
+    //     d<xi m>/dt = Cphi epsilon/k (<xi><m> - <xi m>),
+    //
+    // the rate at which the variance of the mixture fraction decays
     return
-        2.0*Cphi_*epsilon_*meanMoment*meanMixtureFraction/k_
-      - fvm::SuSp(2.0*Cphi_*epsilon_/k_, meanMomentVariance);
+        Cphi_*epsilon()*meanMoment*meanMixtureFraction/k()
+      - fvm::SuSp(Cphi_*epsilon()/k(), meanMomentVariance);
 }
 
 // ************************************************************************* //

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     degassingProfile
+#
+# Description
+#     The supersaturation of the water in carbon dioxide along the run, and
+#     what it is held against. The water starts ten per cent supersaturated
+#     with no bubbles in it; it forms nuclei at the rate of its nucleation
+#     model, C (S - S_c) per unit volume of water and time, and they grow as
+#     the carbon dioxide crosses into them, until the water is saturated:
+#
+#         S = rho_L Y_L/(k(T_L) rho_G(p, T_G))
+#
+#     the concentration of the water over the one it has in equilibrium
+#     with the gas of the bubbles, the solubility of Henry's law at the
+#     temperature of the water and the density of pure carbon dioxide, a
+#     perfect gas, at the pressure and temperature of the bubbles, from the
+#     probes of the bottom cell. Its exact values:
+#
+#     - after the first step, alpha_L C (S_0 - S_c) dt nuclei per unit
+#       volume, the water whole and at its initial supersaturation;
+#     - at the end, S = 1: the bubbles are in equilibrium with the water.
+#
+#     The gas and the water are those of constant/thermophysicalProperties.*,
+#     the solubility and the nucleation those of constant/phaseProperties.
+#
+#     Writes supersaturation.dat, the time and the supersaturation of the
+#     run, equilibrium.dat, the time and 1 from 10 s on, and firstStep.dat,
+#     the time of the first step and the number of nuclei it forms. Run it
+#     after the run.
+#
+#------------------------------------------------------------------------------
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# Carbon dioxide (constant/thermophysicalProperties.gas), the water and its
+# solution (constant/thermophysicalProperties.water: perfectFluid), Henry's
+# law and the nucleation (constant/phaseProperties); the gas constant of
+# OpenFOAM, N_A k of its etc/controlDict
+W = 44.01
+R = 8314.47006650545
+rho0 = 1027.0
+RL = 3000.0
+k298 = 0.83
+CHenry = 2400.0
+Tref = 298.15
+C = 2e13
+Sc = 1.02
+S0 = 1.1
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+Y = series('CO2.water')
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+
+with open(os.path.join(here, 'supersaturation.dat'), 'w') as f:
+    for (t, y), (_, Tl), (_, Tg), (_, pi) in zip(Y, TL, TG, p):
+        k = k298*(Tl/Tref)*math.exp(CHenry*(1.0/Tl - 1.0/Tref))
+        rhoG = pi*W/(R*Tg)
+        rhoL = rho0 + pi/(RL*Tl)
+        f.write('%.10g %.12g\n' % (t, rhoL*y/(k*rhoG)))
+
+with open(os.path.join(here, 'equilibrium.dat'), 'w') as f:
+    for t, _ in Y:
+        if t >= 10:
+            f.write('%.10g 1\n' % t)
+
+dt = Y[0][0]
+
+with open(os.path.join(here, 'firstStep.dat'), 'w') as f:
+    f.write('%.10g %.12g\n' % (dt, C*(S0 - Sc)*dt))
+
+print('degassingProfile: the supersaturation at %d times' % len(Y))

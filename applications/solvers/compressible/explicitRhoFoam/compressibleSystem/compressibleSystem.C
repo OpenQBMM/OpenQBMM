@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2021 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -403,7 +403,8 @@ void Foam::compressibleSystem::advect
     label fi = storedFieldIndexes_[stepi];
     label di = storedDeltaIndexes_[stepi];
 
-    // Store current step if needed later
+    // Store the conserved variables of this stage where a later stage of
+    // the integration uses them
     if (fi != -1)
     {
         rhos_[fi] = rho_;
@@ -415,7 +416,8 @@ void Foam::compressibleSystem::advect
     volVectorField deltaRhoU(-fvc::div(momentumFlux_) + rho_*g);
     volScalarField deltaRhoE(-fvc::div(energyFlux_) + (rho_*g & U_));
 
-    // Store deltas if needed later
+    // Store the time derivatives of this stage where a later stage uses
+    // them
     if (di != -1)
     {
         deltaRhos_[di] = deltaRho;
@@ -423,6 +425,9 @@ void Foam::compressibleSystem::advect
         deltaRhoEs_[di] = deltaRhoE;
     }
 
+    // The new state is the combination of the conserved variables and of
+    // the time derivatives of this and the earlier stages, weighted by the
+    // coefficients of the stage
     volScalarField rho(rho_*conservedVariablesCoeffs[stepi]);
     volVectorField rhoU(rhoU_*conservedVariablesCoeffs[stepi]);
     volScalarField rhoE(rhoE_*conservedVariablesCoeffs[stepi]);
@@ -456,7 +461,7 @@ void Foam::compressibleSystem::advect
     rho_ = rho + deltaT*deltaRho;
     rhoU_ = rhoU + deltaT*deltaRhoU;
 
-    //- Ensure unused directions are zero
+    // Zero the momentum in the empty directions of the mesh
     rhoU_ =
         cmptMultiply
         (
@@ -475,7 +480,7 @@ void Foam::compressibleSystem::integrateFluxes(const dimensionedVector& g)
 
 void Foam::compressibleSystem::updateFluxes()
 {
-    // Calculate fluxes with
+    // Face fluxes of mass, momentum and energy of the flux function
     fluxFunction_->updateFluxes
     (
         massFlux_,
@@ -509,6 +514,9 @@ void Foam::compressibleSystem::calcPrimitiveVariables()
 
     rho_.boundaryFieldRef() ==
         thermoPtr_->psi().boundaryField()*p_.boundaryField();
+
+    E_.boundaryFieldRef() ==
+        thermoPtr_->he().boundaryField() + 0.5*magSqr(U_.boundaryField());
 
     H_ = E_ + p_/rho_;
 }

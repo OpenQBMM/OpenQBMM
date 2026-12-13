@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     qbmmReport
+#
+#     qbmmReport -site <siteDir> [-tests <log>] [<root> ...]
+#     qbmmReport -output <dir> [-tests <log>] [-style <css>] [<root> ...]
+#     qbmmReport -refresh -site <siteDir> | -output <dir>
+#     qbmmReport -merge [-commit <sha>] -site <siteDir> | -output <dir>
+#                <case> ...
+#
+# Description
+#     Write the validation dashboard of the cases under the roots (the
+#     validation directory of the sources unless given) into <dir>, or into
+#     the validation directory of the site with -site:
+#
+#         index.html      the dashboard page
+#         results.json    the state of every case, its comparisons with its
+#                         reference data, its check against its baseline,
+#                         and the unit tests
+#         history.json    the same in brief for every commit reported into
+#                         <dir> before, so that the page shows how each
+#                         comparison moved
+#         figures/        the figures of every case that ran, as SVG
+#
+#     A case is any directory with a validation/validationDict or a
+#     regression/baseline. Nothing is run: each case is reported in the
+#     state its last run left it in. -tests reads the unit tests from the
+#     output of test/Allrun.
+#
+#     -site names the directory of the exported OpenQBMM site, whose home
+#     page links the dashboard as validation/. The page is written there,
+#     with the header and the footer of the home page, so that its links
+#     are the ones the site has, and with the stylesheet of the site,
+#     industry.css, so that it follows the theme. Without a site, -style
+#     copies a stylesheet next to the page.
+#
+#     -refresh writes the page of a report again from the results it holds,
+#     after a change of the page or of the header of the site, without
+#     collecting the cases again: the results stay those of the run they
+#     came from.
+#
+#     -merge adds the cases named to the report the directory holds, each in
+#     place of its earlier record, without collecting the others: a column
+#     run on another machine or on a cluster comes back on its own. Each
+#     carries the commit it ran at, given by -commit (a commit of these
+#     sources) or else the one the sources are at, and the page shows it
+#     beside the commit of the report. The history is not changed.
+#
+#     The figures need matplotlib, and the dashboard is not written without
+#     it. Nothing is published: the directory is written, and putting it on
+#     the site is a separate step.
+#
+#------------------------------------------------------------------------------
+
+import os
+import sys
+
+bin = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(bin, 'python'))
+
+from qbmm import report                                       # noqa: E402
+
+usage = (
+    "usage: qbmmReport -site <siteDir> [-tests <log>] [<root> ...]\n"
+    "       qbmmReport -output <dir> [-tests <log>] [-style <css>] "
+    "[<root> ...]\n"
+    "       qbmmReport -refresh -site <siteDir> | -output <dir>\n"
+    "       qbmmReport -merge [-commit <sha>] -site <siteDir> | "
+    "-output <dir> <case> ...\n"
+)
+
+
+def main(argv):
+    output = None
+    tests = None
+    style = None
+    site = None
+    refresh = False
+    mergeCases = False
+    commit = None
+    roots = []
+
+    args = argv[1:]
+
+    while args:
+        arg = args.pop(0)
+
+        if arg == '-output' and args:
+            output = args.pop(0)
+        elif arg == '-tests' and args:
+            tests = args.pop(0)
+        elif arg == '-style' and args:
+            style = args.pop(0)
+        elif arg == '-site' and args:
+            site = args.pop(0)
+        elif arg == '-refresh':
+            refresh = True
+        elif arg == '-merge':
+            mergeCases = True
+        elif arg == '-commit' and args:
+            commit = args.pop(0)
+        elif arg.startswith('-'):
+            sys.stderr.write(usage)
+            return 2
+        else:
+            roots.append(arg)
+
+    if refresh and mergeCases:
+        sys.stderr.write(usage)
+        return 2
+
+    try:
+        output, chrome, styleHref = report.destination(site, output, style)
+    except report.ReportError as e:
+        sys.stderr.write("qbmmReport: %s\n%s" % (e, usage))
+        return 2
+
+    if refresh:
+        if not os.path.isfile(os.path.join(output, 'results.json')):
+            sys.stderr.write("qbmmReport: %s holds no report\n" % output)
+            return 2
+
+        report.refresh(output, bin, chrome, styleHref)
+        print("qbmmReport: the page of %s is written again" % output)
+        return 0
+
+    try:
+        from qbmm import plotting                             # noqa: F401
+    except ImportError as e:
+        sys.stderr.write(
+            "qbmmReport: %s: the dashboard needs matplotlib for its figures\n"
+            % e
+        )
+        return 1
+
+    top = os.path.dirname(bin)
+
+    if mergeCases:
+        if not roots:
+            sys.stderr.write("qbmmReport: -merge needs the cases\n%s" % usage)
+            return 2
+
+        if not os.path.isfile(os.path.join(output, 'results.json')):
+            sys.stderr.write("qbmmReport: %s holds no report\n" % output)
+            return 2
+
+        cases = report.findCases(roots)
+
+        if not cases:
+            sys.stderr.write("qbmmReport: no case under %s\n" % roots)
+            return 2
+
+        try:
+            result, merged = report.merge(
+                cases, output, bin, commit, chrome, styleHref,
+                log=lambda m: sys.stderr.write("qbmmReport: %s\n" % m)
+            )
+        except report.ReportError as e:
+            sys.stderr.write("qbmmReport: %s\n" % e)
+            return 2
+
+        for record in merged:
+            print("qbmmReport: %-8s %s, at %s, %d figures" % (
+                record['status'], record['path'],
+                record['ranAt']['shortCommit'], len(record['figures'])
+            ))
+
+        s = result['summary']
+        print(
+            "qbmmReport: %d cases, %d passed, %d failed, %d not run; "
+            "written to %s" % (s['cases'], s['passed'], s['failed'],
+                               s['notRun'], output)
+        )
+
+        return 0
+
+    roots = roots or [os.path.join(top, 'validation')]
+
+    result = report.write(
+        report.findCases(roots), output, bin, tests, chrome, styleHref, style,
+        log=lambda m: sys.stderr.write("qbmmReport: %s\n" % m)
+    )
+
+    for record in result['cases']:
+        print("qbmmReport: %-8s %s" % (record['status'], record['path']))
+
+    s = result['summary']
+    print(
+        "qbmmReport: %d cases, %d passed, %d failed, %d not run; "
+        "written to %s" % (s['cases'], s['passed'], s['failed'],
+                           s['notRun'], output)
+    )
+
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
+
+#------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2025 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -106,43 +106,67 @@ public:
         //  from Istream
         class iNew
         {
+            //- Name of the distribution
             const word distributionName_;
+
+            //- Mesh of the node fields
             const fvMesh& mesh_;
+
+            //- Dimensions of the weight
             const dimensionSet& weightDimensions_;
+
+            //- Dimensions of the abscissae
             const PtrList<dimensionSet>& abscissaeDimensions_;
+
+            //- Boundary types of the node fields
             const wordList& boundaryTypes_;
+
+            //- Number of nodes in every dimension, which names the nodes
+            const labelList nNodes_;
 
         public:
 
+            //- Construct from the arguments of the node constructor
             iNew
             (
                 const word& distributionName,
                 const fvMesh& mesh,
                 const dimensionSet& weightDimensions,
                 const PtrList<dimensionSet>& abscissaeDimensions,
-                const wordList& boundaryTypes
+                const wordList& boundaryTypes,
+                const labelList& nNodes = labelList()
             )
             :
                 distributionName_(distributionName),
                 mesh_(mesh),
                 weightDimensions_(weightDimensions),
                 abscissaeDimensions_(abscissaeDimensions),
-                boundaryTypes_(boundaryTypes)
+                boundaryTypes_(boundaryTypes),
+                nNodes_(nNodes)
             {}
 
+            //- A new node of the indexes read from the stream
             autoPtr<velocityQuadratureNode<scalarType, vectorType>>
-            operator()
-            (
-                Istream& is
-            ) const
+            operator()(Istream& is) const
             {
                 labelList ent(is);
 
+                return operator()(ent);
+            }
+
+            //- A new node of the given indexes
+            autoPtr<velocityQuadratureNode<scalarType, vectorType>>
+            operator()(const labelList& ent) const
+            {
                 return autoPtr<velocityQuadratureNode<scalarType, vectorType>>
                 (
                     new velocityQuadratureNode<scalarType, vectorType>
                     (
-                        "node" + mappedList<scalar>::listToWord(ent),
+                        quadratureNode<scalarType, vectorType>::nodeName
+                        (
+                            ent,
+                            nNodes_
+                        ),
                         distributionName_,
                         mesh_,
                         weightDimensions_,

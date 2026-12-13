@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -48,10 +48,13 @@ Foam::PDFTransportModels::velocityPDFTransportModel::velocityPDFTransportModel
         (
             quadrature_.subDict("momentAdvection"),
             quadrature_,
-            supports
+            quadrature_.moments().supports()
         )
-    )
-{}
+    ),
+    rhoName_(dict.getOrDefault<word>("rho", "rho"))
+{
+    checkRealizableTransport(quadrature_.moments());
+}
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
@@ -60,19 +63,46 @@ Foam::PDFTransportModels::velocityPDFTransportModel::~velocityPDFTransportModel(
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-void Foam::PDFTransportModels::velocityPDFTransportModel::solve()
+bool Foam::PDFTransportModels::velocityPDFTransportModel::densityWeighted()
+const
 {
-    momentAdvection_().update();
+    return momentAdvection_().densityWeighted();
+}
 
+
+const Foam::volScalarField&
+Foam::PDFTransportModels::velocityPDFTransportModel::rho() const
+{
+    const fvMesh& mesh = quadrature_.moments()[0].mesh();
+
+    if (!mesh.foundObject<volScalarField>(rhoName_))
+    {
+        FatalErrorInFunction
+            << "The moments are carried by a mass flux, and the density "
+            << rhoName_ << " of the fluid is not in the registry of the "
+            << "mesh." << nl
+            << "    Name the density with rho in the dictionary of the "
+            << "model." << nl
+            << exit(FatalError);
+    }
+
+    return mesh.lookupObject<volScalarField>(rhoName_);
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::solveMomentEquations()
+{
     // Solve moment transport equations
     updateImplicitMomentSource();
 
     forAll(quadrature_.moments(), momenti)
     {
         volVelocityMoment& m = quadrature_.moments()[momenti];
+        // The moments of a mass-weighted distribution are conserved with
+        // the density of the fluid
         fvScalarMatrix momentEqn
         (
-            fvm::ddt(m)
+            (densityWeighted() ? fvm::ddt(rho(), m) : fvm::ddt(m))
           + momentAdvection_().divMoments()[momenti]
          ==
             implicitMomentSource(m)
@@ -81,8 +111,35 @@ void Foam::PDFTransportModels::velocityPDFTransportModel::solve()
         momentEqn.solve();
     }
 
-    quadrature_.updateQuadrature();
+    // A source implicit in the moments relaxes them from the state the
+    // transport has left: the moments it conserves have taken the whole of
+    // their fluxes
+    relaxMoments();
 
+    quadrature_.updateQuadrature();
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::solve()
+{
+    momentAdvection_().update();
+
+    solveMomentEquations();
+
+    integrateSources();
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::advect()
+{
+    momentAdvection_().updateWithNodeFluxes();
+
+    solveMomentEquations();
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::integrateSources()
+{
     if (solveMomentSources())
     {
         this->explicitMomentSource();

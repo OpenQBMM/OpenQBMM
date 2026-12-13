@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -68,7 +68,7 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         nMoments_,
         nodesNei_,
         nDimensions_,
-        moments_.map(),
+        moments_.indexes(),
         List<supportType>(1, support)
     ),
     momentsOwn_
@@ -77,7 +77,7 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         nMoments_,
         nodesOwn_,
         nDimensions_,
-        moments_.map(),
+        moments_.indexes(),
         List<supportType>(1, support)
     ),
     momentFieldInverter_()
@@ -91,21 +91,35 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         nNodes_ = (nMoments_ - 1)/2 + 1;
     }
 
-    const Map<label> map = quadrature.nodes().map();
+    // The nodes of the face quadratures are the first nNodes_ of the
+    // quadrature, with its node indexes
+    if (nNodes_ > quadrature.nodeIndexes().size())
+    {
+        FatalErrorInFunction
+            << "The face reconstruction needs " << nNodes_ << " nodes and "
+            << "the quadrature " << quadrature.name() << " has "
+            << quadrature.nodeIndexes().size() << "." << nl
+            << exit(FatalError);
+    }
+
+    const labelListList nodeIndexes
+    (
+        SubList<labelList>(quadrature.nodeIndexes(), nNodes_)
+    );
 
     nodes_ = autoPtr<mappedPtrList<volScalarNode>>
     (
-        new mappedPtrList<volScalarNode>(nNodes_, map)
+        new mappedPtrList<volScalarNode>(nNodes_, nodeIndexes)
     );
 
     nodesNei_ = autoPtr<mappedPtrList<surfaceScalarNode>>
     (
-        new mappedPtrList<surfaceScalarNode>(nNodes_, map)
+        new mappedPtrList<surfaceScalarNode>(nNodes_, nodeIndexes)
     );
 
     nodesOwn_ = autoPtr<mappedPtrList<surfaceScalarNode>>
     (
-        new mappedPtrList<surfaceScalarNode>(nNodes_, map)
+        new mappedPtrList<surfaceScalarNode>(nNodes_, nodeIndexes)
     );
 
     mappedPtrList<volScalarNode>& nodes = nodes_();
@@ -193,11 +207,14 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         );
     }
 
+    // The inverter reads the dictionary the scheme was selected from, not
+    // the momentAdvection entry of the quadrature: they are the same in a
+    // case, but not for a scheme built from another dictionary
     momentFieldInverter_.reset
     (
         new basicFieldMomentInversion
         (
-            quadrature.subDict("momentAdvection"),
+            dict,
             moments_[0].mesh(),
             quadrature.momentOrders(),
             quadrature.nodeIndexes(),
@@ -221,6 +238,8 @@ void Foam::univariateAdvection::firstOrderKinetic::interpolateNodes()
     PtrList<surfaceScalarNode>& nodesNei = nodesNei_();
     PtrList<surfaceScalarNode>& nodesOwn = nodesOwn_();
 
+    // Upwinding the weights and the abscissae is what makes the scheme
+    // first order and realizable, so it is not read from the dictionary
     IStringStream weightOwnLimiter("upwind");
     IStringStream abscissaOwnLimiter("upwind");
 

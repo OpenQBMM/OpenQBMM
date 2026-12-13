@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2014-2015 OpenFOAM Foundation
     Copyright (C) 2017-2021 OpenCFD Ltd.
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,7 +31,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::phasePairKey::phasePairKey
+Foam::denseAG::phasePairKey::phasePairKey
 (
     const word& name1,
     const word& name2,
@@ -44,7 +45,7 @@ Foam::phasePairKey::phasePairKey
 
 // * * * * * * * * * * * * * * Friend Operators  * * * * * * * * * * * * * * //
 
-bool Foam::operator==
+bool Foam::denseAG::operator==
 (
     const phasePairKey& a,
     const phasePairKey& b
@@ -59,7 +60,7 @@ bool Foam::operator==
 }
 
 
-bool Foam::operator!=
+bool Foam::denseAG::operator!=
 (
     const phasePairKey& a,
     const phasePairKey& b
@@ -71,7 +72,7 @@ bool Foam::operator!=
 
 // * * * * * * * * * * * * * * Istream Operator  * * * * * * * * * * * * * * //
 
-Foam::Istream& Foam::operator>>(Istream& is, phasePairKey& key)
+Foam::Istream& Foam::denseAG::operator>>(Istream& is, phasePairKey& key)
 {
     const FixedList<word, 3> toks(is);
 
@@ -102,7 +103,7 @@ Foam::Istream& Foam::operator>>(Istream& is, phasePairKey& key)
 
 // * * * * * * * * * * * * * * Ostream Operator  * * * * * * * * * * * * * * //
 
-Foam::Ostream& Foam::operator<<(Ostream& os, const phasePairKey& key)
+Foam::Ostream& Foam::denseAG::operator<<(Ostream& os, const phasePairKey& key)
 {
     os  << token::BEGIN_LIST
         << key.first()

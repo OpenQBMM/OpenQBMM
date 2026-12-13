@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,16 +27,36 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::environmentMixingModel::IEM
+    Foam::populationBalanceSubModels::environmentMixingModels::IEM
 
 Description
-    Interaction by exchange with the mean mixing model.
+    Interaction by exchange with the mean mixing model, for the moments of
+    a population weighted by the mixture fraction, \<xi m\>, in a population
+    balance of the environments of a mixture fraction.
 
-    References
+    The mixture fraction of an environment and the population it holds are
+    drawn to their means at the same rate, Cphi/2 epsilon/k, which gives
+    the source of \<xi m\>:
+
+    \f[
+        \frac{d \langle \xi m \rangle}{dt} =
+        C_\phi \frac{\varepsilon}{k}
+        \left(
+            \langle \xi \rangle \langle m \rangle
+          - \langle \xi m \rangle
+        \right)
+    \f]
+
+    that is, the covariance of the population and the mixture fraction
+    decays at the rate of the variance of the mixture fraction, and a
+    population that is the mixture fraction itself keeps \<xi m\> at the
+    second moment of it.
+
+    Reference
     \verbatim
         "Computational Models for Turbulent Reacting Flows"
         R O Fox
-        Cambridge University Press
+        Cambridge University Press, 2003
     \endverbatim
 
 SourceFiles
@@ -73,11 +93,28 @@ class IEM
         //- Turbulence model
         const compressible::turbulenceModel& flTurb_;
 
-        //- Turbulent kinetic energy field
-        const volScalarField& k_;
+        //- Turbulent kinetic energy of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
+        mutable tmp<volScalarField> k_;
 
-        //- Turbulent dissipation rate field
-        const volScalarField& epsilon_;
+        //- Turbulent dissipation rate of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
+        mutable tmp<volScalarField> epsilon_;
+
+        //- Time step k_ and epsilon_ were taken at
+        mutable label turbulenceTimeIndex_;
+
+
+    // Private Member Functions
+
+        //- Take k and epsilon from the turbulence model, once per time step
+        void updateTurbulence() const;
+
+        //- Turbulent kinetic energy
+        const volScalarField& k() const;
+
+        //- Turbulent dissipation rate
+        const volScalarField& epsilon() const;
 
 
 public:
@@ -102,7 +139,7 @@ public:
 
     // Member Functions
 
-        //- Mixing kernel
+        //- Source of the moment weighted by the mixture fraction, \<xi m\>
         virtual tmp<fvScalarMatrix> K
         (
             const volScalarField& meanMoment,
@@ -115,7 +152,7 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-} // End namespace environmentMixingModel
+} // End namespace environmentMixingModels
 } // End namespace populationBalanceSubModels
 } // End namespace Foam
 

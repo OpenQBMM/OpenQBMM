@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (air water);
+
+air
+{
+    residualAlpha   1e-3;
+    minD            1e-4;
+    maxD            1e-2;
+
+    // The gas of every node at the pressure inside its bubbles, p + 4
+    // sigma/d, denser than at the pressure of the cell by 2.8e-3 at 1 mm
+    laplacePressure yes;
+}
+
+water
+{
+    residualAlpha   1e-4;
+}
+
+sigma
+(
+    (air and water)   0.07
+);
+
+// ************************************************************************* //

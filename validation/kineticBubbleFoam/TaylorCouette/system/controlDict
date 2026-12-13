@@ -1,0 +1,179 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     kineticBubbleFoam;
+
+startFrom       latestTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         30;
+
+deltaT          1e-4;
+
+writeControl    adjustableRunTime;
+
+writeInterval   1;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  10;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   10;
+
+runTimeModifiable yes;
+
+adjustTimeStep  yes;
+
+maxCo           0.2;
+
+maxDeltaT       0.01;
+
+// From rest: the torque falls through the first 20 s and still by a tenth
+// of a per cent a second over the window it is averaged on, 20 to 30 s
+// (validation/flowSummary): the mean of a slow transient, a per cent from
+// the correlation, not a settled value.
+//
+// The torque the water exerts on the inner cylinder, from the stress of its
+// turbulence model on the wall, the wall function's included, which the
+// forces and wallShearStress function objects miss: they look for a model
+// named without the phase. Of the full annulus, the torque of the wedge
+// over its angle: per unit height on the band between 30 and 150 mm, away
+// from the bottom and the surface, and on the whole cylinder. Written as
+// the torque that resists the rotation, positive.
+functions
+{
+    torque
+    {
+        type            coded;
+        libs            (utilityFunctionObjects);
+        name            innerCylinderTorque;
+        executeControl  timeStep;
+        executeInterval 10;
+        writeControl    timeStep;
+        writeInterval   10;
+
+        codeInclude
+        #{
+            #include "compressibleTurbulenceModel.H"
+            #include "wedgePolyPatch.H"
+            #include "OFstream.H"
+        #};
+
+        codeOptions
+        #{
+            -I$(LIB_SRC)/TurbulenceModels/turbulenceModels/lnInclude \
+            -I$(LIB_SRC)/TurbulenceModels/compressible/lnInclude \
+            -I$(LIB_SRC)/transportModels/compressible/lnInclude \
+            -I$(LIB_SRC)/thermophysicalModels/basic/lnInclude \
+            -I$(LIB_SRC)/finiteVolume/lnInclude \
+            -I$(LIB_SRC)/meshTools/lnInclude
+        #};
+
+        codeLibs
+        #{
+            -lturbulenceModels \
+            -lcompressibleTurbulenceModels \
+            -lfiniteVolume \
+            -lmeshTools
+        #};
+
+        codeExecute
+        #{
+            const compressibleTurbulenceModel& turbulence =
+                mesh().lookupObject<compressibleTurbulenceModel>
+                (
+                    "turbulenceProperties.water"
+                );
+
+            const volSymmTensorField devRhoReff(turbulence.devRhoReff());
+            const vector axis(0, 1, 0);
+            const polyBoundaryMesh& patches = mesh().boundaryMesh();
+
+            // The angle of the wedge, from its patch
+            const scalar halfAngle =
+                Foam::acos
+                (
+                    refCast<const wedgePolyPatch>
+                    (
+                        patches[patches.findPatchID("front")]
+                    ).cosAngle()
+                );
+
+            // The torque of the wedge on a patch about the axis, resisting
+            // the rotation, and the height of the patch: a face of the
+            // cylinder is the chord of the wedge, 2 R sin(angle/2) by the
+            // height, at the radius R cos(angle/2) of its centre
+            auto wedgeTorque = [&](const word& name, scalar& height)
+            {
+                const label patchi = patches.findPatchID(name);
+                const vectorField& Sf = mesh().Sf().boundaryField()[patchi];
+                const vectorField& Cf = mesh().C().boundaryField()[patchi];
+                const vectorField F(Sf & devRhoReff.boundaryField()[patchi]);
+                const scalarField r
+                (
+                    sqrt(sqr(Cf.component(0)) + sqr(Cf.component(2)))
+                );
+
+                height = gSum(mag(Sf)/r)/(2*Foam::tan(halfAngle));
+
+                return -gSum((Cf ^ F) & axis);
+            };
+
+            // The whole cylinder from its chord of the wedge
+            const scalar scale =
+                constant::mathematical::twoPi/Foam::sin(2*halfAngle);
+
+            scalar hBand = 0;
+            scalar hWall = 0;
+            const scalar TBand = scale*wedgeTorque("innerBand", hBand);
+            const scalar TWall = scale*wedgeTorque("innerWall", hWall);
+
+            Info<< "Torque on the inner cylinder: " << TBand/hBand
+                << " N m/m on the band, " << TBand + TWall
+                << " N m in all" << endl;
+
+            if (Pstream::master())
+            {
+                const fileName dir("postProcessing/torque");
+                mkDir(dir);
+                const fileName file(dir/"torque.dat");
+                const bool exists = isFile(file);
+                OFstream os(file, IOstreamOption(), IOstreamOption::APPEND);
+                if (!exists)
+                {
+                    os  << "# time [s]  torque per unit height on the band"
+                        << " [N m/m]  torque on the whole cylinder [N m]"
+                        << nl;
+                }
+                os.precision(8);
+                os  << mesh().time().value() << tab << TBand/hBand << tab
+                    << TBand + TWall << nl;
+            }
+        #};
+    }
+}
+
+
+// ************************************************************************* //

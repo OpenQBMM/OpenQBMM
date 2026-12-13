@@ -1,0 +1,20 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+# Set application name
+application=`getApplication`
+
+# Nucleation and growth at constant rates from an empty population, which
+# checks the constant nucleation model against the moments of the exact
+# solution, written by validation/exactMoments.py into
+# validation/validationData
+
+runStep $application
+
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

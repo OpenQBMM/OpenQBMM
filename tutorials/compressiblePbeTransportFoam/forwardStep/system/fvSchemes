@@ -34,7 +34,7 @@ gradSchemes
 divSchemes
 {
     default         none;
-    div((thermo:mu*dev2(T(grad(U)))))   Gauss linear;
+    div((muEff*dev2(T(grad(U)))))   Gauss linear;
     div(massFlux,epsilon) bounded Gauss vanLeer;
     div(massFlux,k)      bounded Gauss vanLeer;
     div(massFlux,Ekp)    bounded Gauss vanLeer;
@@ -48,12 +48,12 @@ laplacianSchemes
 
 interpolationSchemes
 {
-    default             linear;
-    reconstruct(U)      vanLeerV;
-    reconstruct(H)      vanLeer;
-    reconstruct(p)      vanLeer;
-    reconstruct(rho)    vanLeer;
-    reconstruct(c)      vanLeer;
+    default                     linear;
+    reconstruct(U)              vanLeerV;
+    reconstruct(H)              vanLeer;
+    reconstruct(p)              vanLeer;
+    reconstruct(rho)            vanLeer;
+    reconstruct(speedOfSound)   vanLeer;
 }
 
 snGradSchemes

@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      k;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// With epsilon, an eddy viscosity of 0.09 k^2/epsilon = 1e-3 m^2/s, which
+// changes by less than 1e-3 of itself over the run: the production of the
+// shear of the wave is at most 4e-4 m^2/s^3
+
+dimensions      [0 2 -2 0 0 0 0];
+
+internalField   uniform 1e-2;
+
+boundaryField
+{
+    "(left|right|bottom|top)"
+    {
+        type            cyclic;
+    }
+
+    "(front|back)"
+    {
+        type            empty;
+    }
+}
+
+// ************************************************************************* //

@@ -8,7 +8,7 @@
     Code created 2015 by Matteo Icardi
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2020-2023 Alberto Passalacqua
+    Copyright (C) 2020-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,7 +30,26 @@ Class
     Foam::populationBalanceSubModels::growthModel
 
 Description
-    Abstract class for growth model.
+    Abstract class of the growth models, and the source of the moments they
+    give.
+
+    A model gives the rate of change of the diameter of a particle, dd/dt
+    [m/s], at the diameter d of the sphere of the size abscissa x of a node
+    (Kg). The rate of the abscissa is dx/dt = (dx/dd) dd/dt: dd/dt on a
+    length, (pi d^2/2) dd/dt on a volume and rho (pi d^2/2) dd/dt on a mass
+    (quadratureNode). A law written on the volume of a particle gives
+    dd/dt = 2 (dv/dt)/(pi d^2) in closed form. The source of the moment of
+    order k in the size is the rate of change of the share
+    c x^(k + q) of the particles in it (quadratureNode),
+
+    \f[
+        S = \sum_i \frac{w_i}{x_i^q} (k + q) x_i^{k + q - 1}
+            \frac{d x_i}{d t},
+    \f]
+
+    w/x^q being n c, the number density times the coefficient of the
+    share; it is summed over the nodes whose diameter lies between
+    minAbscissa and maxAbscissa, 0 and GREAT by default.
 
 SourceFiles
     growthModel.C
@@ -63,12 +82,20 @@ protected:
 
     // Protected data
 
+        //- Dictionary of the model
         const dictionary& dict_;
 
+        //- Mesh
         const fvMesh& mesh_;
 
-        //- Coefficient of aggregation kernel
+        //- Coefficient of the growth rate
         const dimensionedScalar Cg_;
+
+        //- Smallest size the model applies to
+        scalar minAbscissa_;
+
+        //- Largest size the model applies to
+        scalar maxAbscissa_;
 
 
 public:
@@ -92,11 +119,13 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model, with the coefficient
+        //  CgDefault where the dictionary gives none
         growthModel
         (
             const dictionary& dict,
-            const fvMesh& mesh
+            const fvMesh& mesh,
+            const dimensionedScalar& CgDefault
         );
 
         //- Disallow default bitwise copy construct
@@ -116,25 +145,17 @@ public:
     virtual ~growthModel();
 
 
-    //- Return the derivative of length with respect to volume
-    static scalar dDdV(const scalar& d)
-    {
-        return
-            2.0
-            /max(Foam::constant::mathematical::pi*sqr(d), SMALL);
-    }
-
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the diameter of a particle of diameter d,
+        //  dd/dt [m/s]
         virtual scalar Kg
         (
-            const scalar& abscissa,
-            const bool lengthBased,
+            const scalar& d,
             const label environment = 0
         ) const = 0;
 
-        //- Return phase space convection
+        //- Growth source of a moment of a scalar quadrature
         virtual scalar phaseSpaceConvection
         (
             const labelList& momentOrder,
@@ -142,7 +163,7 @@ public:
             const scalarQuadratureApproximation& quadrature
         );
 
-        //- Return phase space convection
+        //- Growth source of a moment of a quadrature with velocities
         virtual scalar phaseSpaceConvection
         (
             const labelList& momentOrder,

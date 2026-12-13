@@ -1,0 +1,3 @@
+kineticBubbleFoam.C
+
+EXE = $(FOAM_MODULE_APPBIN)/kineticBubbleFoam

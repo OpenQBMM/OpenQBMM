@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2016-2024 Alberto Passalacqua
+    Copyright (C) 2016-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -47,6 +47,28 @@ namespace momentGenerationSubModels
 }
 
 
+namespace
+{
+
+//- Values of a field on the cells (patchi = -1) or on a patch
+template<class Type>
+const Foam::Field<Type>& values
+(
+    const Foam::GeometricField<Type, Foam::fvPatchField, Foam::volMesh>& f,
+    const Foam::label patchi
+)
+{
+    if (patchi == -1)
+    {
+        return f.primitiveField();
+    }
+
+    return f.boundaryField()[patchi];
+}
+
+}
+
+
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::momentGenerationSubModels::gaussian::gaussian
@@ -63,7 +85,7 @@ Foam::momentGenerationSubModels::gaussian::gaussian
     (
         IOobject
         (
-            IOobject::groupName("alpha", IOobject::group(dict.name())),
+            IOobject::groupName("alpha", phaseName),
             mesh.time().timeName(),
             mesh,
             IOobject::READ_IF_PRESENT,
@@ -81,7 +103,7 @@ Foam::momentGenerationSubModels::gaussian::gaussian
     (
         IOobject
         (
-            IOobject::groupName("U", IOobject::group(dict.name())),
+            IOobject::groupName("U", phaseName),
             mesh.time().timeName(),
             mesh,
             IOobject::READ_IF_PRESENT,
@@ -100,7 +122,7 @@ Foam::momentGenerationSubModels::gaussian::gaussian
     (
         IOobject
         (
-            IOobject::groupName("Theta", IOobject::group(dict.name())),
+            IOobject::groupName("Theta", phaseName),
             mesh.time().timeName(),
             mesh,
             IOobject::READ_IF_PRESENT,
@@ -112,14 +134,14 @@ Foam::momentGenerationSubModels::gaussian::gaussian
             "Theta",
             dict,
             sqr(dimVelocity),
-            -1.0
+            0
         )
     ),
     Sigma_
     (
         IOobject
         (
-            IOobject::groupName("Sigma", IOobject::group(dict.name())),
+            IOobject::groupName("Sigma", phaseName),
             mesh.time().timeName(),
             mesh,
             IOobject::READ_IF_PRESENT,
@@ -131,40 +153,49 @@ Foam::momentGenerationSubModels::gaussian::gaussian
             "Sigma",
             dict,
             sqr(dimVelocity),
-            symmTensor::uniform(-1.0) // Placeholder (invalid value)
+            Zero
         )
     ),
-    isotropic_(true),
-    nVelocityDimensions_(0)
+    phaseSigma_(dict.found("Sigma") || Sigma_.headerOk()),
+    phaseTheta_(dict.found("Theta") || Theta_.headerOk()),
+    maxOrders_(Zero)
 {
-    if (Sigma_[0].xx() > 0)
+    if (nDimensions_ > 3)
     {
-        isotropic_ = false;
-    }
-    else
-    {
-        Sigma_ = symmTensor::I*Theta_;
+        FatalErrorInFunction
+            << "The moments of phase " << phaseName << " have "
+            << nDimensions_ << " coordinates; a Gaussian of velocity has "
+            << "one to three." << nl
+            << exit(FatalError);
     }
 
-    labelList zeroOrder(momentOrders[0].size(), Zero);
-    
-    forAll(momentOrders[0], cmpt)
+    const labelList zeroOrder(nDimensions_, Zero);
+
+    forAll(zeroOrder, cmpt)
     {
         labelList orderOne(zeroOrder);
         orderOne[cmpt] = 1;
-    
-        if (momentDimensions_(orderOne)/momentDimensions_(0) == dimVelocity)
+
+        if
+        (
+            momentDimensions_(orderOne)/momentDimensions_(zeroOrder)
+         != dimVelocity
+        )
         {
-            nVelocityDimensions_++;
+            FatalErrorInFunction
+                << "Coordinate " << cmpt << " of the moments of phase "
+                << phaseName << " is not a velocity; a Gaussian of velocity "
+                << "has velocities alone." << nl
+                << exit(FatalError);
         }
     }
 
-    if (isotropic_ && Theta_[0] < 0)
+    forAll(momentOrders, mi)
     {
-        FatalErrorInFunction
-            << "Granular temperature must be specified if velocity" << nl
-            << "distribution is isotropic, and must be >= 0."
-            << abort(FatalError);
+        forAll(momentOrders[mi], cmpt)
+        {
+            maxOrders_[cmpt] = max(maxOrders_[cmpt], momentOrders[mi][cmpt]);
+        }
     }
 }
 
@@ -175,88 +206,138 @@ Foam::momentGenerationSubModels::gaussian::~gaussian()
 {}
 
 
-// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+// * * * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * //
 
-void Foam::momentGenerationSubModels::gaussian::setNodes
+Foam::tmp<Foam::symmTensorField>
+Foam::momentGenerationSubModels::gaussian::covariance
 (
     const dictionary& dict,
-    const scalarField& alpha,
-    const vectorField& U,
-    const scalarField& Theta,
-    const symmTensorField& Sigma
-)
+    const label size,
+    const symmTensorField& phaseSigma,
+    const scalarField& phaseTheta
+) const
 {
-    label nWeights = 2;
+    tmp<symmTensorField> tSigma;
 
-    if (isotropic_)
+    if (dict.found("Sigma"))
     {
-        forAll (abscissae_[0], cmpt)
-        {
-            abscissae_[0][cmpt] =
-                U.component(cmpt) + sqrt(Theta);
-            abscissae_[1][cmpt] =
-                U.component(cmpt) - sqrt(Theta);
-        }
+        tSigma = tmp<symmTensorField>::New("Sigma", dict, size);
+    }
+    else if (dict.found("Theta"))
+    {
+        tSigma = symmTensor::I*scalarField("Theta", dict, size);
+    }
+    else if (phaseSigma_)
+    {
+        tSigma = tmp<symmTensorField>::New(phaseSigma);
+    }
+    else if (phaseTheta_)
+    {
+        tSigma = symmTensor::I*phaseTheta;
     }
     else
     {
-        label xx = symmTensor::XX;
-
-        abscissae_[0][0] = U.component(0) + sqrt(Sigma.component(xx));
-        abscissae_[1][0] = U.component(0) - sqrt(Sigma.component(xx));
-
-        if (nVelocityDimensions_ > 1)
-        {
-            nWeights = 4;
-
-            label yy = symmTensor::YY;
-            label xy = symmTensor::XY;
-
-            abscissae_[0][1] =
-                U.component(1) + sqrt(Sigma.component(yy));
-            abscissae_[1][1] =
-                U.component(1) - sqrt(Sigma.component(yy));
-
-            abscissae_[2][0] =
-                U.component(0) + sqrt(Sigma.component(xy));
-            abscissae_[2][1] =
-                U.component(1) + sqrt(Sigma.component(xy));
-            abscissae_[3][0] =
-                U.component(0) - sqrt(Sigma.component(xy));
-            abscissae_[3][1] =
-                U.component(1) - sqrt(Sigma.component(xy));
-        }
-
-        if (nVelocityDimensions_ > 2)
-        {
-            nWeights = 8;
-
-            label zz = symmTensor::ZZ;
-            label xz = symmTensor::XZ;
-            label yz = symmTensor::YZ;
-
-            abscissae_[0][2] = U.component(2) + sqrt(Sigma.component(zz));
-            abscissae_[1][2] = U.component(2) - sqrt(Sigma.component(zz));
-
-            abscissae_[4][0] = U.component(0) + sqrt(Sigma.component(xz));
-            abscissae_[4][2] = U.component(2) + sqrt(Sigma.component(xz));
-            abscissae_[5][0] = U.component(0) - sqrt(Sigma.component(xz));
-            abscissae_[5][2] = U.component(2) - sqrt(Sigma.component(xz));
-
-            abscissae_[6][1] = U.component(1) + sqrt(Sigma.component(yz));
-            abscissae_[6][2] = U.component(2) + sqrt(Sigma.component(yz));
-            abscissae_[7][1] = U.component(1) - sqrt(Sigma.component(yz));
-            abscissae_[7][2] = U.component(2) - sqrt(Sigma.component(yz));
-        }
+        FatalIOErrorInFunction(dict)
+            << "Neither Sigma nor Theta given for the moments of phase "
+            << m0_.group() << ", in " << dict.name() << " or for the phase."
+            << nl
+            << exit(FatalIOError);
     }
 
-    for (label i = 0; i < nWeights; i++)
+    const symmTensorField& Sigma = tSigma();
+
+    // The variances, on the diagonal, are not negative
+    forAll(Sigma, pointi)
     {
-        weights_[i] = alpha/scalar(nWeights);
+        const tensor S(Sigma[pointi]);
+
+        for (label j = 0; j < nDimensions_; j++)
+        {
+            if (S(j, j) < 0)
+            {
+                FatalIOErrorInFunction(dict)
+                    << "Negative variance " << S(j, j)
+                    << " of velocity component " << j
+                    << " in the moments of phase " << m0_.group() << nl
+                    << exit(FatalIOError);
+            }
+        }
     }
 
-    momentGenerationModel::updateMoments();
+    return tSigma;
 }
+
+
+void Foam::momentGenerationSubModels::gaussian::setMoments
+(
+    const scalarField& m0,
+    const vectorField& U,
+    const symmTensorField& Sigma
+)
+{
+    // The moments of unit mass of a point up to the highest orders, stored
+    // by the index k0 n1 n2 + k1 n2 + k2; the moments the recursion takes
+    // for k come before k in this order
+    const label n1 = maxOrders_[1] + 1;
+    const label n2 = maxOrders_[2] + 1;
+
+    scalarList M((maxOrders_[0] + 1)*n1*n2);
+
+    auto index = [n1, n2](const FixedList<label, 3>& k)
+    {
+        return (k[0]*n1 + k[1])*n2 + k[2];
+    };
+
+    forAll(m0, pointi)
+    {
+        const vector& Up = U[pointi];
+        const tensor S(Sigma[pointi]);
+
+        M[0] = 1;
+
+        for (label m = 1; m < M.size(); m++)
+        {
+            const FixedList<label, 3> k({m/(n1*n2), (m/n2) % n1, m % n2});
+
+            // M_k = U_i M_k' + sum_j Sigma_ij k'_j M_(k' - e_j), with
+            // k' = k - e_i for the last component i of non-zero order
+            const direction i = (k[2] ? 2 : (k[1] ? 1 : 0));
+
+            FixedList<label, 3> kPrev(k);
+            kPrev[i]--;
+
+            scalar Mk = Up[i]*M[index(kPrev)];
+
+            for (direction j = 0; j < 3; j++)
+            {
+                if (kPrev[j] > 0)
+                {
+                    FixedList<label, 3> kPrev2(kPrev);
+                    kPrev2[j]--;
+
+                    Mk += S(i, j)*kPrev[j]*M[index(kPrev2)];
+                }
+            }
+
+            M[m] = Mk;
+        }
+
+        forAll(moments_, mi)
+        {
+            FixedList<label, 3> k(Zero);
+
+            forAll(momentOrders_[mi], cmpt)
+            {
+                k[cmpt] = momentOrders_[mi][cmpt];
+            }
+
+            moments_[mi][pointi] = m0[pointi]*M[index(k)];
+        }
+    }
+}
+
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 void Foam::momentGenerationSubModels::gaussian::updateMoments
 (
@@ -264,66 +345,28 @@ void Foam::momentGenerationSubModels::gaussian::updateMoments
     const label patchi
 )
 {
-    label size = reset(patchi);
+    const label size = reset(patchi);
 
-    scalarField alpha;
-    vectorField U;
-    scalarField Theta;
-    symmTensorField Sigma;
+    const scalarField m0
+    (
+        dict.found("m0")
+      ? scalarField("m0", dict, size)
+      : values(m0_, patchi)
+    );
 
-    if (dict.found("m0"))
-    {
-        alpha = scalarField("m0", dict, size);
-    }
-    else if (patchi == -1)
-    {
-        alpha = m0_.primitiveField();
-    }
-    else
-    {
-        alpha = m0_.boundaryField()[patchi];
-    }
+    const vectorField U
+    (
+        dict.found("U")
+      ? vectorField("U", dict, size)
+      : values(U_, patchi)
+    );
 
-    if (dict.found("U"))
-    {
-        U = vectorField("U", dict, size);
-    }
-    else if (patchi == -1)
-    {
-        U = U_.primitiveField();
-    }
-    else
-    {
-        U = U_.boundaryField()[patchi];
-    }
+    const symmTensorField Sigma
+    (
+        covariance(dict, size, values(Sigma_, patchi), values(Theta_, patchi))
+    );
 
-    if (dict.found("Theta"))
-    {
-        Theta = scalarField("Theta", dict, size);
-    }
-    else if (patchi == -1)
-    {
-        Theta = Theta_.primitiveField();
-    }
-    else
-    {
-        Theta = Theta_.boundaryField()[patchi];
-    }
-
-    if (dict.found("Sigma"))
-    {
-        Sigma = symmTensorField("Sigma", dict, size);
-    }
-    else if (patchi == -1)
-    {
-        Sigma = Sigma_.primitiveField();
-    }
-    else
-    {
-        Sigma = Sigma_.boundaryField()[patchi];
-    }
-
-    setNodes(dict, alpha, U, Theta, Sigma);
+    setMoments(m0, U, Sigma);
 }
 
 
@@ -333,62 +376,34 @@ void Foam::momentGenerationSubModels::gaussian::updateMoments
     const labelList& cells
 )
 {
-    label size = reset(cells);
+    const label size = reset(cells);
 
-    scalarField alpha(size, Zero);
-    vectorField U(size, Zero);
-    scalarField Theta(size, Zero);
-    symmTensorField Sigma(size, Zero);
+    const scalarField m0
+    (
+        dict.found("m0")
+      ? scalarField("m0", dict, size)
+      : scalarField(m0_.primitiveField(), cells)
+    );
 
-    if (dict.found("m0"))
-    {
-        alpha = scalarField("m0", dict, size);
-    }
-    else
-    {
-        forAll(cells, celli)
-        {
-            alpha[celli] = m0_[cells[celli]];
-        }
-    }
+    const vectorField U
+    (
+        dict.found("U")
+      ? vectorField("U", dict, size)
+      : vectorField(U_.primitiveField(), cells)
+    );
 
-    if (dict.found("U"))
-    {
-        U = vectorField("U", dict, size);
-    }
-    else
-    {
-        forAll(cells, celli)
-        {
-            U[celli] = U_[cells[celli]];
-        }
-    }
+    const symmTensorField Sigma
+    (
+        covariance
+        (
+            dict,
+            size,
+            symmTensorField(Sigma_.primitiveField(), cells),
+            scalarField(Theta_.primitiveField(), cells)
+        )
+    );
 
-    if (dict.found("Theta"))
-    {
-        Theta = scalarField("Theta", dict, size);
-    }
-    else
-    {
-        forAll(cells, celli)
-        {
-            Theta[celli] = Theta_[cells[celli]];
-        }
-    }
-
-    if (dict.found("Sigma"))
-    {
-        Sigma = symmTensorField("Sigma", dict, size);
-    }
-    else
-    {
-        forAll(cells, celli)
-        {
-            Sigma[celli] = Sigma_[cells[celli]];
-        }
-    }
-
-    setNodes(dict, alpha, U, Theta, Sigma);
+    setMoments(m0, U, Sigma);
 }
 
 // ************************************************************************* //

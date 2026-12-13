@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2014-2016 OpenFOAM Foundation
     Copyright (C) 2017-2021 OpenCFD Ltd.
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -25,10 +26,10 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::phasePairKey
+    Foam::vdf::phasePairKey
 
 Description
-    An ordered or unorder pair of phase names.
+    An ordered or unordered pair of phase names.
     Typically specified as follows.
     \verbatim
        (phase1 and phase2)  // unordered
@@ -48,6 +49,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace vdf
 {
 
 // Forward Declarations
@@ -122,6 +125,8 @@ public:
         //- Hashing functor for phasePairKey
         struct hasher
         {
+            //- Return the hash of the key, symmetric in the two names where
+            //  the key is unordered
             unsigned operator()(const phasePairKey& key) const
             {
                 string::hash op;
@@ -146,8 +151,11 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace vdf
+
+
 //- Hashing for phasePairKey
-template<> struct Hash<phasePairKey> : phasePairKey::hasher {};
+template<> struct Hash<vdf::phasePairKey> : vdf::phasePairKey::hasher {};
 
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

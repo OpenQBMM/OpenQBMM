@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2016-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2016-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -31,6 +34,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace frictionalStressModels
@@ -46,11 +51,12 @@ namespace frictionalStressModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::frictionalStressModels::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::
 JohnsonJacksonSchaeffer::JohnsonJacksonSchaeffer
 (
     const dictionary& dict
@@ -70,7 +76,7 @@ JohnsonJacksonSchaeffer::JohnsonJacksonSchaeffer
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::frictionalStressModels::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::
 JohnsonJacksonSchaeffer::~JohnsonJacksonSchaeffer()
 {}
 
@@ -78,7 +84,7 @@ JohnsonJacksonSchaeffer::~JohnsonJacksonSchaeffer()
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::frictionalStressModels::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::
 JohnsonJacksonSchaeffer::frictionalPressure
 (
     const phaseModel& phase,
@@ -95,7 +101,7 @@ JohnsonJacksonSchaeffer::frictionalPressure
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::frictionalStressModels::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::
 JohnsonJacksonSchaeffer::frictionalPressurePrime
 (
     const phaseModel& phase,
@@ -115,7 +121,7 @@ JohnsonJacksonSchaeffer::frictionalPressurePrime
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::frictionalStressModels::
+Foam::denseAG::kineticTheoryModels::frictionalStressModels::
 JohnsonJacksonSchaeffer::nu
 (
     const phaseModel& phase,
@@ -187,7 +193,7 @@ JohnsonJacksonSchaeffer::nu
 }
 
 
-bool Foam::kineticTheoryModels::frictionalStressModels::
+bool Foam::denseAG::kineticTheoryModels::frictionalStressModels::
 JohnsonJacksonSchaeffer::read()
 {
     coeffDict_ <<= dict_.optionalSubDict(typeName + "Coeffs");

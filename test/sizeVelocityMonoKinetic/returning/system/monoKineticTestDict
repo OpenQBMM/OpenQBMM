@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      monoKineticTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Sizes moving both ways, each towards one of the outflows
+groups
+(
+    {
+        centre      0.5;
+        width       1.0;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.1 0.01 -0.02) (-0.2 -0.01 0) (0.3 0.02 0.01));
+    }
+);
+
+Co              0.5;
+
+// Long enough for the slowest node, a third of the fastest, to leave
+periods         4;
+
+// The tail the upwind scheme leaves behind
+emptiedTolerance 1e-7;
+
+checks          (nodeFluxes returning);
+
+// ************************************************************************* //

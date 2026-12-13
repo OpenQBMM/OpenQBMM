@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -40,6 +40,13 @@ Foam::scalar
 Foam::PDFTransportModels::velocityPDFTransportModel::realizableCo() const
 {
     return momentAdvection_().realizableCo();
+}
+
+Foam::scalar
+Foam::PDFTransportModels::velocityPDFTransportModel::realizableDeltaTFactor()
+const
+{
+    return momentAdvection_().realizableDeltaTFactor();
 }
 
 Foam::scalar

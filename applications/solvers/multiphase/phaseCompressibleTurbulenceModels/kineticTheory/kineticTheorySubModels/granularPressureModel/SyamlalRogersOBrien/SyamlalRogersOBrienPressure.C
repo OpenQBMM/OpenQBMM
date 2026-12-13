@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2015 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2015 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,6 +33,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace granularPressureModels
@@ -45,12 +50,13 @@ namespace granularPressureModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModels::SyamlalRogersOBrien::
-SyamlalRogersOBrien
+Foam::denseAG::kineticTheoryModels::granularPressureModels::
+SyamlalRogersOBrien::SyamlalRogersOBrien
 (
     const dictionary& dict
 )
@@ -61,16 +67,16 @@ SyamlalRogersOBrien
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModels::SyamlalRogersOBrien::
-~SyamlalRogersOBrien()
+Foam::denseAG::kineticTheoryModels::granularPressureModels::
+SyamlalRogersOBrien::~SyamlalRogersOBrien()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::granularPressureModels::SyamlalRogersOBrien::
-granularPressureCoeff
+Foam::denseAG::kineticTheoryModels::granularPressureModels::
+SyamlalRogersOBrien::granularPressureCoeff
 (
     const volScalarField& alpha1,
     const volScalarField& g0,
@@ -84,8 +90,8 @@ granularPressureCoeff
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::granularPressureModels::SyamlalRogersOBrien::
-granularPressureCoeffPrime
+Foam::denseAG::kineticTheoryModels::granularPressureModels::
+SyamlalRogersOBrien::granularPressureCoeffPrime
 (
     const volScalarField& alpha1,
     const volScalarField& g0,

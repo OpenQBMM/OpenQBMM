@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,10 +24,10 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::multivariateMomentInversions::sizeCHyQMOM
+    Foam::multivariateMomentInversions::sizeCHyQMOMBase
 
 Description
-    Implementation of the hyperbolic conditional quadrature method of moment
+    Implementation of the hyperbolic conditional quadrature method of moments
     for velocity with conditioning on size.
 
 SourceFiles
@@ -72,7 +72,7 @@ class sizeCHyQMOMBase
         //- Moment orders of conditional velocity distribution
         const labelListList velocityMomentOrders_;
 
-        //-Number of nodes in size direction
+        //- Number of nodes in size direction
         const label nSizeNodes_;
 
         //- Node indexes of conditional velocity distribution
@@ -96,6 +96,9 @@ class sizeCHyQMOMBase
         //- Calculate the number of pure size moments
         label calcNSizeMoments(const labelListList& momentOrders);
 
+        //- The dictionary the size direction is inverted with
+        static dictionary sizeQuadratureDict(const dictionary& dict);
+
 
 public:
 
@@ -104,7 +107,7 @@ public:
 
     // Constructors
 
-        // Construct from nMoments, momentMap, nNodes, and support type
+        //- Construct from nMoments, momentMap, nNodes, and support type
         sizeCHyQMOMBase
         (
             const dictionary& dict,

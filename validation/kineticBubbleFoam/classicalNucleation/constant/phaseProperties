@@ -1,0 +1,202 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (gas water);
+
+gas
+{
+    residualAlpha   1e-5;
+
+    // Below the nuclei, which form at 20 um
+    minD            1e-5;
+    maxD            5e-2;
+}
+
+water
+{
+    residualAlpha   1e-6;
+
+    // Carbon dioxide in water at 300 K: nu/D = 8.3e-7/1.9e-9
+    Sc              435;
+
+    // The diameter of the liquid where it is dispersed in the gas, which
+    // in a column is the liquid of the cells of its surface: large enough
+    // for its drops to fall back through the gas that leaves the surface
+    // (at 10 um they fell at 3 mm/s, slower than that gas rises, and were
+    // carried up into the headspace as a mist that grew) and small enough
+    // not to drag the gas of the surface down into the liquid, as from
+    // 0.1 mm on
+    d               5e-5;
+
+    // The diameter of the drops of the water in the gas the heat and the
+    // mass cross, not the one of their momentum
+    dTransfer       1e-3;
+}
+
+pMin    1e3;
+pMax    1e7;
+
+// The bubbles stay dispersed in the liquid up to the holdup of a dense
+// plume, taken as continuous only from 0.7 to 0.9, and the liquid is taken
+// as dispersed in the gas only beyond that, mirrored, else the models where
+// neither is dispersed get a negative weight in between: the drops of the
+// liquid in the gas lock the phases, and taken as dispersed from a gas
+// fraction of 0.5 they held the bubbles under the surface in a foam that
+// grew (the gas of a plume fountaining through the surface is held instead
+// by the velocity of the churn, see the solver)
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.7;
+        maxPartlyDispersedAlpha.gas     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// No model of heat transfer: the bubbles form at the temperature of the
+// water and keep it, no heat crossing the interface
+
+// The carbon dioxide crosses the interface of the bubbles by diffusion into
+// the water at rest around them, a Sherwood number of 2: the bubbles do not
+// move, there being no gravity
+massTransfer
+(
+    (gas in water)
+    {
+        type            constantSherwood;
+        side            continuous;
+        Sh              2;
+    }
+);
+
+// The bubbles the water forms where it is supersaturated in carbon dioxide,
+// at the rate of the classical theory of nucleation, of 20 um: the
+// frequency factor of Blander and Katz and a barrier lowered by a factor
+// phi, which gives the water 1.3 times supersaturated 1.1e12 nuclei per
+// cubic metre and second; homogeneous nucleation would need a
+// supersaturation of a thousand. (Three times supersaturated, the water
+// released 2.3 volumes of gas and the column was a foam.)
+nucleation
+{
+    type            classical;
+    species         CO2;
+    sigma           0.07;
+    phi             3.77e-8;
+    diameter        fixed;
+    d               2e-5;
+}
+
+
+interfaceComposition
+{
+    type            Henry;
+    species         (CO2);
+    k               (0.83);
+    C               (2400);
+    Tref            298.15;
+}
+
+sigma
+(
+    (gas and water)   0.07
+);
+
+aspectRatio
+(
+    (gas in water)
+    {
+        type            constant;
+        E0              1.0;
+    }
+
+    (water in gas)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (gas in water)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (water in gas)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+
+// The virtual mass is what gives the bubbles their inertia against the
+// liquid, and the solver needs it
+virtualMass
+(
+    (gas in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+// The stress the bubbles exert on one another through the liquid, which
+// keeps the model of the two phases hyperbolic
+fluidMediatedStress
+(
+    (gas in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (gas in water)
+    {
+        type            none;
+    }
+);

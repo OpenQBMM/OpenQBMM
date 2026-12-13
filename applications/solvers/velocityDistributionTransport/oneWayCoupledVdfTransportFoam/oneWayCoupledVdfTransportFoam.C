@@ -7,7 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2019 OpenFOAM Foundation
     Copyright (C) 2019 Jeffrey Heylmun
-    Copyright (C) 2020-2021 Alberto Passalacqua
+    Copyright (C) 2020-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 29-4-2019 Jeffrey Heylmun:  Added moment transort
 -------------------------------------------------------------------------------
@@ -28,11 +28,16 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
-    oneWayCoupledHyperbolicFoam
+    oneWayCoupledVdfTransportFoam
 
 Description
-    Moment transport of velocity based NDF that interacts with a constant
-    velocity field by means of drag.
+    Transient solver for the transport of the moments of the velocity
+    distribution of a dispersed phase in a fluid of frozen velocity, which
+    acts on the dispersed phase by drag alone (one-way coupling).
+
+    The moments are transported by a quadrature-based moment method; the
+    velocities of the quadrature nodes are then updated by the drag towards
+    the velocity of the fluid and by gravity.
 
 \*---------------------------------------------------------------------------*/
 
@@ -42,6 +47,13 @@ Description
 #include "dragModel.H"
 #include "phasePair.H"
 #include "orderedPhasePair.H"
+
+// The phases and the models of the private libraries of the vdf solvers
+using Foam::vdf::phaseModel;
+using Foam::vdf::vdfPhaseModel;
+using Foam::vdf::phasePair;
+using Foam::vdf::orderedPhasePair;
+using Foam::vdf::dragModel;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -81,6 +93,7 @@ int main(int argc, char *argv[])
         Info<< "Time = " << runTime.timeName() << nl << endl;
 
         dilutePhase->solve();
+        alphaFluid = 1.0 - dilutePhase();
 
         #include "vEqns.H"
 

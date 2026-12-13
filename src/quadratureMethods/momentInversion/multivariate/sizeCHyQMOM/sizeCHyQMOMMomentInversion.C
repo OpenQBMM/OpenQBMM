@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2025 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -65,7 +65,7 @@ sizeCHyQMOMBase
     ),
     sizeInverter_
     (
-        univariateMomentInversion::New(dict.subDict("basicQuadrature"))
+        univariateMomentInversion::New(sizeQuadratureDict(dict))
     ),
     velocityInverter_
     (
@@ -83,12 +83,20 @@ sizeCHyQMOMBase
             )
         )
     ),
-    smallM0_(SMALL),
-    smallZeta_(SMALL)
-{
-    smallM0_ = max(velocityInverter_().smallM0(), sizeInverter_().smallM0());
-    smallZeta_ = max(SMALL, sizeInverter_().smallZeta());
-}
+    // Both thresholds are those of the quadrature of the size direction,
+    // which is the one the zero-order moment and the zeta_k of the whole
+    // distribution belong to, and sizeQuadratureDict has already given it
+    // the value written where the two quadratures meet. The larger of the
+    // values of the two sub-inverters would let the default of one
+    // override a value written for the other.
+    smallM0_(sizeInverter_().smallM0()),
+    // The zeta_k carry the dimensions of the abscissa, so a floor on them
+    // is a threshold on a size. It is a threshold on a size written in
+    // units of its own mean, which invert normalises the size moments to,
+    // and so means the same thing whatever the size of a particle is
+    // written in.
+    smallZeta_(max(SMALL, sizeInverter_().smallZeta()))
+{}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
@@ -119,7 +127,48 @@ calcNSizeMoments
         }
     }
 
+    // A univariate quadrature of n nodes is built from 2n moments, so an
+    // odd count leaves a moment out of the closure. It is refused rather
+    // than dropped by the integer division that sets nSizeNodes_.
+    if ((maxOrder + 1) % 2 != 0)
+    {
+        FatalErrorInFunction
+            << "The size direction carries " << maxOrder + 1
+            << " moments, of orders zero to " << maxOrder << "." << nl
+            << "    An even number is needed: a quadrature of n nodes is "
+            << "built from 2n moments." << nl
+            << exit(FatalError);
+    }
+
     return maxOrder + 1;
+}
+
+
+template<class velocityInversion>
+Foam::dictionary
+Foam::multivariateMomentInversions::sizeCHyQMOMBase<velocityInversion>::
+sizeQuadratureDict
+(
+    const dictionary& dict
+)
+{
+    dictionary sizeDict(dict.subDict("basicQuadrature"));
+
+    // A threshold written where the size and the velocity quadratures meet
+    // governs the inversion of the size direction as well, so that one
+    // entry sets it for the whole of the inversion: the quadrature of the
+    // size direction keeps a value of its own, and cuts the zero-order
+    // moment at it before anything above it is reached. Written in neither
+    // place, each keeps the default it was given.
+    for (const word& key : {word("smallM0"), word("smallZeta")})
+    {
+        if (dict.found(key))
+        {
+            sizeDict.set(key, dict.get<scalar>(key));
+        }
+    }
+
+    return sizeDict;
 }
 
 
@@ -133,14 +182,32 @@ invert
     reset();
     scalar m0 = moments(0);
 
-    if (mag(m0) < SMALL)
+    // A negligible zero-order moment is dropped rather than carried by
+    // nodes of null size and velocity: in a volume-fraction formulation the
+    // number density of such a node is its weight over the cube of a null
+    // diameter, so the mass parked there is not negligible for the
+    // collision and aggregation sources of the cell it is advected into.
+    if (mag(m0) < smallM0())
     {
-        forAll(weights_, nodei)
-        {
-            weights_[nodei] = max(m0, 0)/weights_.size();
-        }
         return true;
     }
+
+    // The size direction is inverted in units of its own mean, and the
+    // abscissae are written back in the units of the case below.
+    //
+    // Whether a moment set is realizable is a property of the distribution
+    // and not of the units its abscissa is measured in, but the zeta_k the
+    // check compares with smallZeta carry those units: a coordinate small
+    // enough in them, as a volume of a micron-sized particle is in cubic
+    // metres, is declared degenerate however well spread it is. Dividing
+    // the moment of order k by the mean size to the power k leaves zeta_0
+    // at one and the rest of order one, so that the threshold means the
+    // same thing whether the size is a length, a volume or a mass.
+    //
+    // A mean size that is not positive is left alone: the moment set is
+    // then unrealizable over R+, which the check below is what says.
+    const scalar meanSize = moments(1)/m0;
+    const scalar sizeScale = meanSize > 0 ? meanSize : 1.0;
 
     univariateMomentSet sizeMoments
     (
@@ -150,9 +217,12 @@ invert
         smallZeta(),
         Zero);
 
+    scalar scaleToPower = 1.0;
+
     forAll(sizeMoments, mi)
     {
-        sizeMoments[mi] = moments(mi);
+        sizeMoments[mi] = moments(mi)/scaleToPower;
+        scaleToPower *= sizeScale;
     }
 
     if (!sizeMoments.isRealizable(false))
@@ -172,7 +242,7 @@ invert
         if (sizeNode < sizeInverter_->nNodes())
         {
             weights_(nodeIndex) = sizeWeights[sizeNode];
-            abscissae_(nodeIndex)[0] = sizeAbscissae[sizeNode];
+            abscissae_(nodeIndex)[0] = sizeAbscissae[sizeNode]*sizeScale;
         }
     }
 
@@ -180,17 +250,39 @@ invert
 
     if (nSizeNodes > 0)
     {
-        scalarDiagonalMatrix x(nSizeNodes, Zero);
-        scalarSquareMatrix invR(nSizeNodes, Zero);
+        scalarSquareMatrix invVR(nSizeNodes, Zero);
 
-        forAll(sizeWeights, nodei)
+        // The conditional solve all the quadratures share. Every node that
+        // carries particles stays in the system, so that the moments are
+        // shared out exactly, and a node that carries fewer than smallM0 is
+        // solved for but not read back: its row is zero. Only a node that
+        // carries none is left out.
+        labelList solvedNodes;
+        scalarSquareMatrix invVRSolved;
+
+        if
+        (
+            !Vandermonde::conditionalInverse
+            (
+                sizeAbscissae,
+                sizeWeights,
+                0,
+                smallM0(),
+                solvedNodes,
+                invVRSolved
+            )
+        )
         {
-            x[nodei] = max(sizeAbscissae[nodei], SMALL);
-            invR[nodei][nodei] = 1.0/max(sizeWeights[nodei], SMALL);
+            return false;
         }
 
-        Vandermonde V(x);
-        scalarSquareMatrix invVR = invR*V.invert();
+        forAll(solvedNodes, i)
+        {
+            forAll(solvedNodes, k)
+            {
+                invVR(solvedNodes[i], k) = invVRSolved(i, k);
+            }
+        }
 
         // Compute conditional velocity moments and invert
         PtrList<mappedScalarList> conditionalMoments(nSizeNodes);
@@ -221,10 +313,13 @@ invert
 
             scalarRectangularMatrix M(nSizeNodes, 1, 0);
 
+            scalar scaleToPowerOfNode = 1.0;
+
             for (label sNodei = 0; sNodei < nSizeNodes; sNodei++)
             {
                 pureMomentOrder[0] = sNodei;
-                M(sNodei, 0) = moments(pureMomentOrder);
+                M(sNodei, 0) = moments(pureMomentOrder)/scaleToPowerOfNode;
+                scaleToPowerOfNode *= sizeScale;
             }
 
             scalarRectangularMatrix nu = invVR*M;
@@ -237,7 +332,7 @@ invert
 
         forAll(conditionalMoments, sNodei)
         {
-            if (sizeWeights[sNodei] > SMALL)
+            if (sizeWeights[sNodei] > smallM0())
             {
                 multivariateMomentSet momentsToInvert
                 (
@@ -282,6 +377,10 @@ invert
             }
             else
             {
+                // A size node of negligible weight is dropped for the same
+                // reason: its velocity moments cannot be inverted, and
+                // keeping its weight on nodes of null velocity would park
+                // mass at rest.
                 forAll(velocityNodeIndexes_, nodei)
                 {
                     const labelList& velocityNodeIndex =
@@ -295,7 +394,7 @@ invert
                         nodeIndex[dimi] = velocityNodeIndex[dimi - 1];
                     }
 
-                    weights_(nodeIndex) /= (weights_.size()/nSizeNodes_);
+                    weights_(nodeIndex) = Zero;
                 }
             }
         }

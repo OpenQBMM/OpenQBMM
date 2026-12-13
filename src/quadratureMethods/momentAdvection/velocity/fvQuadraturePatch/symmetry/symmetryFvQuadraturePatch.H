@@ -78,6 +78,18 @@ public:
         //- Update boundary flux
         virtual void update();
 
+        //- The inner side of the faces carries the nodes of the cells
+        virtual bool cellSide() const
+        {
+            return true;
+        }
+
+        //- No node of the patch enters through its faces
+        virtual bool patchNodesEnter() const
+        {
+            return false;
+        }
+
 };
 
 

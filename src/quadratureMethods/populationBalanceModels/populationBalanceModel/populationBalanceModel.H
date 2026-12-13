@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,7 +30,12 @@ Class
     Foam::populationBalanceModel
 
 Description
-    Abstract class for the run-time selection of the population balance model.
+    Abstract class for the run-time selection of the population balance
+    model. solve transports the moments and integrates their sources over
+    a step; a model on a velocity distribution also offers the two apart,
+    advect and integrateSources, for a solver that corrects the fluxes of
+    the nodes with its pressure before the moments are transported with
+    them.
 
 SourceFiles
     populationBalanceModel.C
@@ -134,8 +139,22 @@ public:
         //- Return the courant number based on abscissae
         virtual scalar CoNum() const = 0;
 
+        //- The factor on the present time step up to which the transport
+        //  of the moments is realizable, by default realizableCo/CoNum;
+        //  a factor, since some schemes cap their realizableCo at one
+        virtual scalar realizableDeltaTFactor() const;
+
         //- Solve population balance equation
         virtual void solve() = 0;
+
+        //- Advect the moments from the start of the step on the fluxes of
+        //  the nodes set on the advection scheme, where the model offers
+        //  its transport apart from its sources
+        virtual void advect();
+
+        //- Integrate the sources of the moments, where the model offers
+        //  them apart from its transport
+        virtual void integrateSources();
 
 
     // regIOobject functions

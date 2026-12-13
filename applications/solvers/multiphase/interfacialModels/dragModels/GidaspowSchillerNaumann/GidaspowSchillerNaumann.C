@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(GidaspowSchillerNaumann, 0);
     addToRunTimeSelectionTable(dragModel, GidaspowSchillerNaumann, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::GidaspowSchillerNaumann::GidaspowSchillerNaumann
+Foam::denseAG::dragModels::GidaspowSchillerNaumann::GidaspowSchillerNaumann
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -57,14 +63,14 @@ Foam::dragModels::GidaspowSchillerNaumann::GidaspowSchillerNaumann
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::GidaspowSchillerNaumann::~GidaspowSchillerNaumann()
+Foam::denseAG::dragModels::GidaspowSchillerNaumann::~GidaspowSchillerNaumann()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::dragModels::GidaspowSchillerNaumann::CdRe
+Foam::denseAG::dragModels::GidaspowSchillerNaumann::CdRe
 (
     const label nodei,
     const label nodej
@@ -99,7 +105,7 @@ Foam::dragModels::GidaspowSchillerNaumann::CdRe
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::dragModels::GidaspowSchillerNaumann::CdRe() const
+Foam::denseAG::dragModels::GidaspowSchillerNaumann::CdRe() const
 {
     volScalarField alpha2
     (

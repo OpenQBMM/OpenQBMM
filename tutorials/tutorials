@@ -30,12 +30,14 @@
     Tutorials for multiphase solver for the transport of a velocity distribution
     function for dilute disperse phases.
 
-* mixingPopulationBalance
-    Tutorials demonstrating the simultaneous solution of a mixing and PBE 
-    problem.
+* mixingFoam
+    Tutorials for the single-cell solver mixingFoam, which mixes and reacts the
+    environments of a mixture fraction in homogeneous turbulence: the mesh is
+    made on the fly and nothing is transported.
 
-* mixingTransportFoam
-    Tutorials for mixing model on steady velocity field.
+* mixingReactingFoam
+    Tutorials for the transient solver of a flow whose composition and
+    temperature are those of a mixing model, with the flow solved or frozen.
 
 * pbeFoam
     Tutorials for the single-cell solver pbeFoam to demonstrate kernel functions
@@ -43,8 +45,9 @@
 
 * pbeTransportFoam
     Tutorials for the solver for population balance equations on steady velocity
-    field.
+    field, mixingPopulationBalance among them, which solves the mixing of two
+    streams and the population balance of what they carry together.
 
-* polydisperseBubblyFoam
+* kineticBubbleFoam
     Tutorials for the solver for gas-liquid systems with population balance
     for the gas phase.

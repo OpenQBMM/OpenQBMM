@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -71,11 +71,11 @@ protected:
         List<supportType> supports_;
 
         //- Minimum value for the zero-order moment.
-        // Below this value, the moment is considered negligible.
+        //  Below this value, the moment is considered negligible.
         scalar smallM0_;
 
         //- Minimum value for zeta_k.
-        // Below this value, zeta_k is considered negligible.
+        //  Below this value, zeta_k is considered negligible.
         scalar smallZeta_;
 
 
@@ -118,7 +118,7 @@ public:
         );
 
     //- Destructor
-    virtual ~momentSet();
+    virtual ~momentSet() = default;
 
 
     // Member Functions

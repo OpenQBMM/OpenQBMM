@@ -1,0 +1,105 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Description
+#     The transport of vdfTransportFoam on four processors reproduces the
+#     serial run to the bit.
+#
+#     The Riemann problem of the dense gas of the validation
+#     (vdfTransportFoam/denseGasRiemann) without collisions: Maxwellians at
+#     rest at Theta = 1 m^2/s^2, alpha 0.3 on the left of x = 0.5 m and 0.1
+#     on its right, carried by the first-order kinetic scheme along a line
+#     of 32 cells between specular walls. The case is run to 0.2 s serial
+#     and on four processors (simple, 4 1 1), the second run reconstructed.
+#     The face between the second and the third processor is the diaphragm;
+#     the fastest nodes of the Maxwellians, at sqrt(3) m/s, reach the other
+#     two faces at 0.14 s, which carry a smooth profile from then on. Every
+#     field written at 0.2 s is equal in the two runs in every cell to the
+#     bit (compareParallel.py): the moments, the mean velocity, covariance
+#     and granular temperature computed from them, and the local step of
+#     the ODE solver. The fields are written in ascii to 17 digits, from
+#     which every double is read back exactly.
+#
+#     The edges of the cells are powers of two in metres, 1/32 along the
+#     line and 1/8 across it, so that the volumes and the centres of the
+#     cells are exact in binary. The decomposed mesh sums the faces of a
+#     cell next to a processor in another order, which can change the
+#     volume and the centre of the cell by their last bit where they are not
+#     exact.
+#
+#     The collisions are off: with them the two runs differ by round-off,
+#     which the step of their ODE solver, adaptive in each cell, amplifies.
+#
+#     The runs are made in a temporary directory, removed at the end.
+#
+#------------------------------------------------------------------------------
+
+failStep()
+{
+    echo "$1 failed; the end of its log:"
+    tail -20 "$2"
+    exit 1
+}
+
+# Four processes on fewer cores, as runParallel of OpenFOAM starts them
+mpiOptions=
+
+case "$FOAM_MPI" in
+(*openmpi*)
+    mpiOptions=--oversubscribe
+    ;;
+esac
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/vdfTransportFoamParallel.XXXXXX") \
+ || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+compare="$PWD/compareParallel.py"
+
+# The mesh and the moments at 0 s of the two runs
+cp -r case "$run/serial"
+
+cd "$run" || exit 1
+
+(
+    cd serial \
+ && blockMesh \
+ && generateMoments
+) > log.serial 2>&1 || failStep "The set-up" log.serial
+
+mkdir parallel
+cp -r serial/0 serial/constant serial/system parallel/
+
+(
+    cd serial && vdfTransportFoam
+) >> log.serial 2>&1 || failStep "The serial run" log.serial
+
+(
+    cd parallel \
+ && decomposePar \
+ && mpirun $mpiOptions -n 4 vdfTransportFoam -parallel < /dev/null \
+ && reconstructPar -latestTime
+) > log.parallel 2>&1 || failStep "The parallel run" log.parallel
+
+"${QBMM_PYTHON:-python3}" "$compare" serial parallel
+
+#------------------------------------------------------------------------------

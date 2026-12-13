@@ -8,7 +8,7 @@
     Code created 2010-2014 by Bo Kong and 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -32,6 +32,7 @@ License
 #include "scalar.H"
 #include "scalarMatrices.H"
 #include "EigenMatrix.H"
+#include "GolubWelsch.H"
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
@@ -51,41 +52,41 @@ Foam::hermiteQuadrature::hermiteQuadrature
     resAbs_(nTolNodes_, Zero)
 {
 
-    if((nOrder_ <= 0))
+    if (nOrder_ <= 0)
     {
-        FatalErrorIn("Foam::hermiteQuadrature\n" )
-            << "parameter(s) out of range ! "
+        FatalErrorInFunction
+            << "The order of the quadrature is " << nOrder_
+            << ", which is not positive."
             << abort(FatalError);
     }
 
-    scalarRectangularMatrix ab(nOrder_, 2, scalar(0));
+    // The tensor product below is written out for one, two and three
+    // dimensions; any other number would leave the weights and the
+    // abscissae at zero
+    if (nDim_ < 1 || nDim_ > 3)
+    {
+        FatalErrorInFunction
+            << "The quadrature is built in " << nDim_
+            << " dimensions, but only one, two and three are supported."
+            << abort(FatalError);
+    }
+
+    // Coefficients of the recurrence relationship of the monic Hermite
+    // polynomials of the probabilists: alpha_i = 0, beta_i = i
+    scalarList alpha(nOrder_, Zero);
+    scalarList beta(nOrder_, Zero);
 
     for(label i = 0; i < nOrder_; i++)
     {
-        ab[i][1]= scalar(i);
+        beta[i] = scalar(i);
     }
-
-    scalarSquareMatrix z(nOrder_, Zero);
-
-    for (label i = 0; i < nOrder_ - 1; i++)
-    {
-        z[i][i] = ab[i][0];
-        z[i][i+1] = Foam::sqrt(ab[i+1][1]);
-        z[i+1][i] = z[i][i+1];
-    }
-
-    z[nOrder_-1][nOrder_-1] = ab[nOrder_-1][0];
-
-    EigenMatrix<scalar> zEig(z);
 
     scalarList herWei_(nOrder_, Zero);
     scalarList herAbs_(nOrder_, Zero);
 
-    forAll(herWei_,i)
-    {
-        herWei_[i] = sqr(zEig.EVecs()[0][i]);
-        herAbs_[i] = zEig.EValsRe()[i];
-    }
+    GolubWelsch golubWelsch;
+
+    golubWelsch.quadrature(alpha, beta, nOrder_, 1.0, herAbs_, herWei_);
 
     scalar wtotal = sum(herWei_) ;
 
@@ -224,7 +225,11 @@ void Foam::hermiteQuadrature::calcHermiteQuadrature
             }
             else
             {
-                spM.xx() = sqrt(Pp.xx());
+                // Clamped as in the two branches above: the guard on the
+                // trace does not keep a single component positive when the
+                // others carry the rest of it, and a negative one here
+                // would reach every abscissa as a nan
+                spM.xx() = Pp.xx() > 0 ? sqrt(Pp.xx()) : 0.0;
             }
         }
 

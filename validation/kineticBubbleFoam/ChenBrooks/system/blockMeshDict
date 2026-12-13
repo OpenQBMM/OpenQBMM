@@ -1,0 +1,106 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The column of Chen and Brooks (2021): 2.5 in (63.5 mm) across, filled with
+// water to 6.55 in (166.4 mm), with 30 mm of air above it and the top of the
+// air open; an O-grid of cells of about 2.8 mm, the axis vertical (y). The
+// orifice of the air, 0.12 in across at the centre of the bottom, is the
+// four faces of the bottom around the axis (topoSetDict, createPatchDict):
+// 33 mm^2, so that the air enters at 0.24 m/s, about the rise velocity of
+// its bubbles, rather than as the jet of the orifice.
+convertToMeters 1;
+
+R   0.03175;
+a   0.0142875;              // half the side of the central square, 0.45 R
+c   #calc "$R/sqrt(2.0)";
+mR  #calc "-$R";
+ma  #calc "-$a";
+mc  #calc "-$c";
+H   0.1964;                 // 166.4 mm of water and 30 mm of air
+
+N   10;                     // cells along a side of the central square
+Nr  7;                      // cells from the square to the wall
+Ny  70;                     // cells along the height
+
+vertices
+(
+    ($ma 0 $ma) ($a 0 $ma) ($a 0 $a) ($ma 0 $a)
+    ($mc 0 $mc) ($c 0 $mc) ($c 0 $c) ($mc 0 $c)
+
+    ($ma $H $ma) ($a $H $ma) ($a $H $a) ($ma $H $a)
+    ($mc $H $mc) ($c $H $mc) ($c $H $c) ($mc $H $c)
+);
+
+blocks
+(
+    hex (0 3 2 1 8 11 10 9)   ($N $N $Ny)  simpleGrading (1 1 1)
+    hex (4 0 1 5 12 8 9 13)   ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (5 1 2 6 13 9 10 14)  ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (6 2 3 7 14 10 11 15) ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (7 3 0 4 15 11 8 12)  ($Nr $N $Ny) simpleGrading (1 1 1)
+);
+
+edges
+(
+    arc 4 5 (0 0 $mR)
+    arc 5 6 ($R 0 0)
+    arc 6 7 (0 0 $R)
+    arc 7 4 ($mR 0 0)
+
+    arc 12 13 (0 $H $mR)
+    arc 13 14 ($R $H 0)
+    arc 14 15 (0 $H $R)
+    arc 15 12 ($mR $H 0)
+);
+
+boundary
+(
+    // The top of the air, open
+    outlet
+    {
+        type    patch;
+        faces
+        (
+            (8 9 10 11)
+            (12 13 9 8)
+            (13 14 10 9)
+            (14 15 11 10)
+            (15 12 8 11)
+        );
+    }
+
+    // The bottom and the side; the orifice is cut out of the bottom
+    walls
+    {
+        type    wall;
+        faces
+        (
+            (0 1 2 3)
+            (4 5 1 0)
+            (5 6 2 1)
+            (6 7 3 2)
+            (7 4 0 3)
+
+            (4 5 13 12)
+            (5 6 14 13)
+            (6 7 15 14)
+            (7 4 12 15)
+        );
+    }
+);
+
+// ************************************************************************* //

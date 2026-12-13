@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-26 Jeff Heylmun:    Changed alpha to phase so that twoPhaseSystem can
                             be accessed
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace fluxSplittingFunctions
@@ -42,11 +47,12 @@ namespace fluxSplittingFunctions
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::fluxSplittingFunctions::alphaG0::alphaG0
+Foam::denseAG::kineticTheoryModels::fluxSplittingFunctions::alphaG0::alphaG0
 (
     const dictionary& dict
 )
@@ -57,14 +63,14 @@ Foam::kineticTheoryModels::fluxSplittingFunctions::alphaG0::alphaG0
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::fluxSplittingFunctions::alphaG0::~alphaG0()
+Foam::denseAG::kineticTheoryModels::fluxSplittingFunctions::alphaG0::~alphaG0()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::fluxSplittingFunctions::alphaG0::h2
+Foam::denseAG::kineticTheoryModels::fluxSplittingFunctions::alphaG0::h2
 (
     const volScalarField& alpha1,
     const volScalarField& Theta,

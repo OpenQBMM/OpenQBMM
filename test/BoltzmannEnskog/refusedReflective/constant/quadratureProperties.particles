@@ -1,0 +1,49 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.particles;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+basicMultivariateMomentInversion
+{
+    type CHyQMOM;
+    nVelocityDimensions         3;
+    transportedMoments          CHyQMOMPlus;
+
+    basicQuadrature
+    {
+        univariateMomentInversion Gauss;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection firstOrderKinetic;
+
+    // An inelastic wall, which the first-order terms of the collision
+    // integral refuse
+    left
+    {
+        type    reflective;
+        e       0.9;
+    }
+
+    right
+    {
+        type    symmetry;
+    }
+}
+// ************************************************************************* //

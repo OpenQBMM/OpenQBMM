@@ -1,0 +1,26 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+# A Taylor-Couette reactor of particles of one size at rest, the inner
+# cylinder spinning: the flow develops and the population balance,
+# aggregation and breakup in the turbulence of the gap, is carried by it.
+# The walls hold the particles. The first 5 s, in parallel: about half an
+# hour on eight cores.
+
+mkdir 0 2>&1
+cp 0.orig/* 0/ 2>&1
+
+# Get application directory
+application=`getApplication`
+
+runStep blockMesh
+
+runStep decomposePar
+runStepParallel $application
+runStep reconstructPar
+
+# ----------------------------------------------------------------- end-of-file

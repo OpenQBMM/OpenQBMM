@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -98,7 +98,29 @@ Foam::PDFTransportModels::populationBalanceModels::velocityPopulationBalance
         return;
     }
 
-    return collisionKernel_->updateFields();
+    // The terms of the kernel that belong to the spatial operator are
+    // taken on the nodes the advection has put on the faces
+    if (collisionKernel_->spatialTerms())
+    {
+        collisionKernel_->updateSpatialTerms(momentAdvection_());
+    }
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::velocityPopulationBalance
+::relaxMoments()
+{
+    if (!collision_)
+    {
+        return;
+    }
+
+    collisionKernel_->relax
+    (
+        quadrature_.moments(),
+        phi_.mesh().time().deltaTValue()
+    );
 }
 
 
@@ -171,9 +193,33 @@ Foam::scalar Foam::PDFTransportModels::populationBalanceModels
 
 
 Foam::scalar Foam::PDFTransportModels::populationBalanceModels
+::velocityPopulationBalance::realizableDeltaTFactor() const
+{
+    const scalar factor = velocityPDFTransportModel::realizableDeltaTFactor();
+
+    if (!collision_)
+    {
+        return factor;
+    }
+
+    // The free transport takes out of its fastest cell the share 1/factor
+    // of what the cell holds over the present step, and the terms of the
+    // collision kernel in the spatial operator the share CoNum of theirs:
+    // the two together are to stay below one
+    const scalar Co = collisionKernel_->CoNum();
+
+    return Co > 0 ? 1.0/(1.0/factor + Co) : factor;
+}
+
+
+Foam::scalar Foam::PDFTransportModels::populationBalanceModels
 ::velocityPopulationBalance::CoNum() const
 {
-    return velocityPDFTransportModel::CoNum();
+    const scalar Co = velocityPDFTransportModel::CoNum();
+
+    // The terms of the collision kernel in the spatial operator take
+    // their own share of the moments of a cell over a step
+    return collision_ ? Co + collisionKernel_->CoNum() : Co;
 }
 
 
@@ -197,8 +243,33 @@ void
 Foam::PDFTransportModels::populationBalanceModels::velocityPopulationBalance
 ::solve()
 {
-    collisionKernel_->preUpdate();
     velocityPDFTransportModel::solve();
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::velocityPopulationBalance
+::advect()
+{
+    // A solver that sets the fluxes of the nodes counts them in its
+    // pressure equation, which does not count the collisional flux
+    if (collision_ && collisionKernel_->spatialTerms())
+    {
+        FatalErrorInFunction
+            << "The collisional flux of the collision kernel is not "
+            << "available with node fluxes set by the solver."
+            << abort(FatalError);
+    }
+
+    velocityPDFTransportModel::advect();
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::velocityPopulationBalance
+::integrateSources()
+{
+    velocityPDFTransportModel::integrateSources();
 }
 
 

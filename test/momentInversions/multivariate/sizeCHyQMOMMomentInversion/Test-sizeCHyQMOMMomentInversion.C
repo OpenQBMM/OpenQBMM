@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2014-2025 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,132 +24,280 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
-    Test-sizeCHyQMOM
+    Test-sizeCHyQMOMMomentInversion
 
 Description
-    Test the size conditioned velocity moment inversion class
+    Checks the size-conditioned velocity moment inversions sizeCHyQMOM and
+    sizeCHyQMOM+.
+
+    The distribution is one the method represents exactly: a size
+    quadrature of as many nodes as the inversion builds and, for each size
+    node, a velocity quadrature of three nodes per direction, as CHyQMOM
+    builds. Every moment the method controls must come back, to 1e-10 of
+    the largest moment. A distribution drawn at random has conditional
+    velocity moments that need not be realizable, which CHyQMOM moves onto
+    the boundary of the realizable region rather than reproducing them.
+
+    The same distribution is then written at another scale. Scaling the
+    size coordinate by s multiplies the moment of size order k by s^k, and
+    must leave the weights and the velocities unchanged and multiply the
+    size abscissae by s; scaling the measure by c multiplies every moment by
+    c, and must multiply the weights by c and leave everything else. Both
+    are compared to 1e-10 of the largest entry of each list. Either fails
+    where a threshold inside the inversion is a fixed number compared with
+    a quantity that carries the units of the abscissa or of the weight.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
-#include "fvCFD.H"
 #include "IOmanip.H"
 #include "IFstream.H"
-#include "OFstream.H"
 #include "mappedLists.H"
 #include "supportType.H"
 #include "sizeCHyQMOMMomentInversions.H"
-#include "Random.H"
+#include "multivariateMomentTest.H"
 
 using namespace Foam;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-int main(int argc, char *argv[])
+//- A distribution of a size and three velocity components, as a quadrature
+//  of nSizeNodes size nodes, each carrying a velocity quadrature of three
+//  nodes per direction
+class sizeVelocityQuadrature
 {
-    #include "createFields.H"
+    //- Weights and abscissae of the size direction
+    scalarList ws_;
+    scalarList xs_;
 
-    mappedList<scalarList> x
+    //- Weights of each velocity direction, which sum to one
+    scalarList wv_;
+
+    //- Abscissae of each velocity direction, of zero mean and unit variance
+    scalarList xv_;
+
+
+public:
+
+    sizeVelocityQuadrature(const label nSizeNodes)
+    :
+        ws_(nSizeNodes, Zero),
+        xs_(nSizeNodes, Zero),
+        wv_({1.0/6.0, 2.0/3.0, 1.0/6.0}),
+        xv_({-Foam::sqrt(scalar(3)), 0, Foam::sqrt(scalar(3))})
+    {
+        // Distinct, positive size abscissae, so that the size support is
+        // R+ and the Vandermonde matrix the inversion builds from them is
+        // not singular
+        forAll(ws_, nodei)
+        {
+            ws_[nodei] = 0.5 + 0.25*nodei;
+            xs_[nodei] = 0.4 + 0.7*nodei;
+        }
+    }
+
+    //- Mean of velocity direction dimi at size node nodei. The velocity
+    //  depends on the size, which is what the conditioning is for.
+    scalar meanVelocity(const label nodei, const label dimi) const
+    {
+        static const scalarList slope({0.8, -0.5, 0.3});
+        static const scalarList offset({-0.2, 0.6, 0.1});
+
+        return offset[dimi] + slope[dimi]*xs_[nodei];
+    }
+
+    //- Standard deviation of velocity direction dimi at size node nodei
+    scalar sigma(const label nodei, const label dimi) const
+    {
+        static const scalarList base({0.9, 1.3, 0.7});
+
+        return base[dimi]*(1.0 + 0.2*nodei);
+    }
+
+    //- Moment of the given order
+    scalar moment(const labelList& momentOrder, const label nVelocityDims)
+    const
+    {
+        // Shear that correlates the velocity directions with one another
+        // without changing the variance of any of them
+        const scalar shearVU = 0.3;
+        const scalar shearWU = -0.2;
+        const scalar shearWV = 0.4;
+
+        scalar m = 0.0;
+
+        forAll(ws_, nodei)
+        {
+            scalar conditional = 0.0;
+
+            forAll(xv_, i)
+            {
+                forAll(xv_, j)
+                {
+                    forAll(xv_, k)
+                    {
+                        const scalar u =
+                            meanVelocity(nodei, 0) + sigma(nodei, 0)*xv_[i];
+
+                        const scalar v =
+                            meanVelocity(nodei, 1) + sigma(nodei, 1)*xv_[j]
+                          + shearVU*u;
+
+                        const scalar w =
+                            meanVelocity(nodei, 2) + sigma(nodei, 2)*xv_[k]
+                          + shearWU*u + shearWV*v;
+
+                        const scalarList velocity({u, v, w});
+
+                        scalar cmpt = wv_[i]*wv_[j]*wv_[k];
+
+                        for (label dimi = 0; dimi < nVelocityDims; dimi++)
+                        {
+                            cmpt *=
+                                pow(velocity[dimi], momentOrder[dimi + 1]);
+                        }
+
+                        conditional += cmpt;
+                    }
+                }
+            }
+
+            m += ws_[nodei]*pow(xs_[nodei], momentOrder[0])*conditional;
+        }
+
+        return m;
+    }
+};
+
+
+//- The moments a sizeCHyQMOM inversion controls.
+//
+//  It builds nSizeNodes size nodes from the pure size moments, then
+//  recovers, for every moment order of the velocity method, one conditional
+//  velocity moment per size node by inverting the Vandermonde matrix of the
+//  size abscissae. It therefore conserves the pure size moments and the
+//  mixed moments whose size order is below the number of size nodes and
+//  whose velocity order is one of the velocity method; the others, as
+//  (2 0 1 2) for CHyQMOM, are closed and not asserted.
+template<class velocityInversion>
+Foam::labelListList controlledMomentOrders
+(
+    const labelListList& momentOrders,
+    const label nSizeMoments,
+    const label nSizeNodes,
+    const label nVelocityDims
+)
+{
+    const labelListList velocityOrders
     (
-        nNodes,
-        nodeIndexes,
-        scalarField(nDims, Zero)
+        velocityInversion::getMomentOrders(nVelocityDims)
     );
 
-    mappedList<scalar> w(nNodes, nodeIndexes, 0.0);
+    labelListList controlled;
 
-    forAll(x, nodei)
+    // The pure size moments
+    for (label k = 0; k < nSizeMoments; k++)
     {
-        w[nodei] = scalar(rand())/scalar(RAND_MAX);
-        forAll(x[nodei], dimi)
+        labelList order(nVelocityDims + 1, 0);
+        order[0] = k;
+        controlled.append(order);
+    }
+
+    // The mixed moments of each size node
+    for (label k = 0; k < nSizeNodes; k++)
+    {
+        forAll(velocityOrders, vi)
         {
-            if (dimi == 0)
+            labelList order(nVelocityDims + 1, 0);
+            order[0] = k;
+
+            bool pureSize = true;
+
+            for (label dimi = 0; dimi < nVelocityDims; dimi++)
             {
-                x[nodei][dimi] = scalar(rand())/scalar(RAND_MAX);
+                order[dimi + 1] = velocityOrders[vi][dimi];
+
+                if (order[dimi + 1] != 0)
+                {
+                    pureSize = false;
+                }
             }
-            else
+
+            // Only the moments the set carries; the pure size moments are
+            // in the list above
+            bool present = false;
+
+            forAll(momentOrders, mi)
             {
-                x[nodei][dimi] = -0.5 + scalar(rand())/scalar(RAND_MAX);
+                if (momentOrders[mi] == order)
+                {
+                    present = true;
+                    break;
+                }
+            }
+
+            if (!pureSize && present)
+            {
+                controlled.append(order);
             }
         }
     }
 
-    Info<< "Original moments:" << endl;
+    return controlled;
+}
 
-    List<supportType> supports(1, supportType::RPlus);
 
-    List<supportType> velocitySupports
-    (
-        momentOrders[0].size() - 1,
-        supportType::R
-    );
+//- Invert the moments and assert that the method conserves its own, to
+//  tolerance times the largest moment (checkMomentConservation)
+template<class inversionType, class velocityInversion>
+void testInversion
+(
+    const word& what,
+    const dictionary& dict,
+    const multivariateMomentSet& moments,
+    const labelListList& momentOrders,
+    const labelListList& nodeIndexes,
+    const labelList& velocityIndexes,
+    const label nDims,
+    const label nSizeMoments,
+    const label nSizeNodes,
+    const scalar tolerance,
+    const labelListList& knownFailures = labelListList()
+)
+{
+    Info<< "\n\nInverting moments with " << what << endl;
 
-    supports.append(velocitySupports);
+    inversionType inverter(dict, momentOrders, nodeIndexes, velocityIndexes);
 
-    multivariateMomentSet moments
-    (
-        nMoments,
-        momentOrders,
-        supports,
-        SMALL,
-        SMALL
-    );
-
-    forAll(momentOrders, mi)
+    if (!inverter.invert(moments))
     {
-        const labelList& momentOrder = momentOrders[mi];
-        moments(momentOrder) = 0.0;
-
-        forAll(nodeIndexes, nodei)
-        {
-            const labelList& nodeIndex = nodeIndexes[nodei];
-
-            scalar cmpt = w(nodeIndex);
-            forAll(nodeIndex, dimi)
-            {
-                cmpt *= pow(x(nodeIndex)[dimi], momentOrder[dimi]);
-            }
-            moments(momentOrder) += cmpt;
-        }
-
-        Info<< "moment.";
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-        Info<< ": " << moments(momentOrder) << endl;
+        FatalErrorInFunction
+            << "The inversion with " << what << " failed." << nl
+            << exit(FatalError);
     }
 
-    multivariateMomentInversions::sizeCHyQMOM momentInverter
-    (
-        quadratureProperties, momentOrders, nodeIndexes, velocityIndexes
-    );
+    const mappedScalarList& weights = inverter.weights();
+    const mappedList<scalarList>& sizeAbscissae = inverter.abscissae();
+    const mappedVectorList& velocityAbscissae = inverter.velocityAbscissae();
 
-    Info<< "\nInverting moments with sizeCHyQMOM" << endl;
+    mappedList<scalar> reconstructed(momentOrders.size(), momentOrders, Zero);
 
-    momentInverter.invert(moments);
-
-    Info<< "\nReconstructed moments:" << endl;
-
-    const mappedScalarList& weights = momentInverter.weights();
-    const mappedList<scalarList>& sizeAbscissae = momentInverter.abscissae();
-
-    const mappedVectorList& velocityAbscissae =
-        momentInverter.velocityAbscissae();
-
-    mappedList<scalar> newMoments(nMoments, momentOrders);
     forAll(momentOrders, mi)
     {
         const labelList& momentOrder = momentOrders[mi];
-        newMoments(momentOrder) = 0.0;
+
+        scalar m = 0.0;
 
         forAll(nodeIndexes, nodei)
         {
             const labelList& nodeIndex = nodeIndexes[nodei];
 
             scalar cmpt = weights(nodeIndex);
+
             cmpt *= pow(sizeAbscissae(nodeIndex)[0], momentOrder[0]);
 
-            for(label dimi = 0; dimi < momentOrder.size() - 1; dimi++)
+            for (label dimi = 0; dimi < nDims - 1; dimi++)
             {
                 cmpt *=
                     pow
@@ -159,78 +307,393 @@ int main(int argc, char *argv[])
                     );
             }
 
-            newMoments(momentOrder) += cmpt;
+            m += cmpt;
         }
 
-        Info<< "moment.";
-
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-
-        Info<< ": " << newMoments(momentOrder)
-            << ",\trel error: "
-            << (mag(moments(momentOrder)
-                - newMoments(momentOrder))/moments(momentOrder))<< endl;
+        reconstructed(momentOrder) = m;
     }
 
-    multivariateMomentInversions::sizeCHyQMOMPlus momentInverterp
+    checkMomentConservation
     (
-        quadratureProperties, momentOrders, nodeIndexes, velocityIndexes
+        reconstructed,
+        moments,
+        controlledMomentOrders<velocityInversion>
+        (
+            momentOrders,
+            nSizeMoments,
+            nSizeNodes,
+            nDims - 1
+        ),
+        tolerance,
+        what,
+        knownFailures
     );
+}
 
-    Info<< "\nInverting moments with CHyQMOMPlus" << endl;
 
-    momentInverterp.invert(moments);
+//- What an inversion returns, copied out of the inverter so that two of
+//  them can be compared
+struct quadratureOf
+{
+    bool inverted;
+    scalarList w;
+    scalarList x;
+    List<vector> U;
+};
 
-    Info<< "\nReconstructed moments:" << endl;
 
-    const mappedScalarList& weightsp = momentInverterp.weights();
-    const mappedList<scalarList>& sizeAbscissaep = momentInverterp.abscissae();
+//- Invert a moment set and copy the quadrature out
+template<class inversionType>
+quadratureOf invertOnce
+(
+    const dictionary& dict,
+    const multivariateMomentSet& moments,
+    const labelListList& momentOrders,
+    const labelListList& nodeIndexes,
+    const labelList& velocityIndexes
+)
+{
+    inversionType inverter(dict, momentOrders, nodeIndexes, velocityIndexes);
 
-    const mappedVectorList& velocityAbscissaep =
-        momentInverterp.velocityAbscissae();
+    quadratureOf q;
 
-    mappedList<scalar> newMomentsp(nMoments, momentOrders);
+    q.inverted = inverter.invert(moments);
+    q.w.setSize(nodeIndexes.size(), Zero);
+    q.x.setSize(nodeIndexes.size(), Zero);
+    q.U.setSize(nodeIndexes.size(), Zero);
+
+    if (!q.inverted)
+    {
+        return q;
+    }
+
+    forAll(nodeIndexes, nodei)
+    {
+        const labelList& nodeIndex = nodeIndexes[nodei];
+
+        q.w[nodei] = inverter.weights()(nodeIndex);
+        q.x[nodei] = inverter.abscissae()(nodeIndex)[0];
+        q.U[nodei] = inverter.velocityAbscissae()(nodeIndex);
+    }
+
+    return q;
+}
+
+
+//- Compare two quadratures, each list to tolerance times its largest
+//  entry, so that a component that is zero is not held to no error at all.
+//
+//  With knownFailure the outcome is reported and not asserted, with a
+//  warning when the invariance holds, so that the flag is removed and the
+//  defect caught if it returns.
+bool compareQuadratures
+(
+    const quadratureOf& computed,
+    const quadratureOf& expected,
+    const scalar tolerance,
+    const word& what,
+    const bool knownFailure = false
+)
+{
+    Info<< "\nVerifying that " << what << endl;
+
+    bool holds = computed.inverted && expected.inverted;
+
+    if (!holds)
+    {
+        Info<< "  the inversion failed" << endl;
+    }
+    else
+    {
+        scalar wScale = 0.0;
+        scalar xScale = 0.0;
+        scalar UScale = 0.0;
+
+        forAll(expected.w, nodei)
+        {
+            wScale = max(wScale, mag(expected.w[nodei]));
+            xScale = max(xScale, mag(expected.x[nodei]));
+            UScale = max(UScale, cmptMax(cmptMag(expected.U[nodei])));
+        }
+
+        const scalar wBound = tolerance*max(wScale, SMALL);
+        const scalar xBound = tolerance*max(xScale, SMALL);
+        const scalar UBound = tolerance*max(UScale, SMALL);
+
+        scalar wWorst = 0.0;
+        scalar xWorst = 0.0;
+        scalar UWorst = 0.0;
+
+        forAll(expected.w, nodei)
+        {
+            wWorst = max(wWorst, mag(computed.w[nodei] - expected.w[nodei]));
+            xWorst = max(xWorst, mag(computed.x[nodei] - expected.x[nodei]));
+
+            UWorst =
+                max
+                (
+                    UWorst,
+                    cmptMax(cmptMag(computed.U[nodei] - expected.U[nodei]))
+                );
+        }
+
+        Info<< "  weights differ by at most " << wWorst
+            << ", of " << wScale << nl
+            << "  sizes differ by at most " << xWorst
+            << ", of " << xScale << nl
+            << "  velocities differ by at most " << UWorst
+            << ", of " << UScale << endl;
+
+        holds = (wWorst <= wBound && xWorst <= xBound && UWorst <= UBound);
+    }
+
+    if (knownFailure)
+    {
+        Info<< (holds ? "  (pinned)" : "  (known failure)") << endl;
+
+        if (holds)
+        {
+            WarningInFunction
+                << what << " is pinned as a known failure, and now holds."
+                << nl
+                << "    Remove the pin from the test, so that the defect is"
+                << " caught if it returns." << nl << endl;
+        }
+
+        return true;
+    }
+
+    if (!holds)
+    {
+        FatalErrorInFunction
+            << "It is not the case that " << what << "." << nl
+            << exit(FatalError);
+    }
+
+    Info<< "  it does" << endl;
+
+    return true;
+}
+
+
+//- The same moment set with the size coordinate scaled by s and the whole
+//  measure by c
+multivariateMomentSet scaledMoments
+(
+    const multivariateMomentSet& moments,
+    const labelListList& momentOrders,
+    const label nDims,
+    const scalar s,
+    const scalar c,
+    const scalar smallM0
+)
+{
+    multivariateMomentSet scaled
+    (
+        momentOrders.size(),
+        momentOrders,
+        List<supportType>(nDims, supportType::R),
+        smallM0,
+        SMALL
+    );
 
     forAll(momentOrders, mi)
     {
         const labelList& momentOrder = momentOrders[mi];
-        newMomentsp(momentOrder) = 0.0;
 
-        forAll(nodeIndexes, nodei)
-        {
-            const labelList& nodeIndex = nodeIndexes[nodei];
-
-            scalar cmpt = weightsp(nodeIndex);
-            cmpt *= pow(sizeAbscissaep(nodeIndex)[0], momentOrder[0]);
-
-            for(label dimi = 0; dimi < momentOrder.size() - 1; dimi++)
-            {
-                cmpt *=
-                    pow
-                    (
-                        velocityAbscissaep(nodeIndex)[dimi],
-                        momentOrder[dimi + 1]
-                    );
-            }
-
-            newMomentsp(momentOrder) += cmpt;
-        }
-
-        Info<< "moment.";
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-        Info<< ": " << newMomentsp(momentOrder)
-            << ",\trel error: "
-            << (mag(moments(momentOrder)
-                - newMomentsp(momentOrder))/moments(momentOrder))<< endl;
+        scaled(momentOrder) =
+            c*pow(s, momentOrder[0])*moments(momentOrder);
     }
 
-    Info << "\nEnd\n" << endl;
+    return scaled;
+}
+
+
+int main()
+{
+    #include "createFields.H"
+
+    // The number of pure size moments the set carries, and the number of
+    // size nodes the inversion builds from them
+    label nSizeMoments = 0;
+
+    forAll(momentOrders, mi)
+    {
+        nSizeMoments = max(nSizeMoments, momentOrders[mi][0] + 1);
+    }
+
+    label nSizeNodes = 0;
+
+    forAll(nodeIndexes, nodei)
+    {
+        nSizeNodes = max(nSizeNodes, nodeIndexes[nodei][0] + 1);
+    }
+
+    Info<< "Size moments: " << nSizeMoments
+        << ", size nodes: " << nSizeNodes << nl << endl;
+
+    const sizeVelocityQuadrature source(nSizeNodes);
+
+    multivariateMomentSet moments
+    (
+        nMoments,
+        momentOrders,
+        List<supportType>(nDims, supportType::R),
+        SMALL,
+        SMALL
+    );
+
+    Info<< "Moments of the quadrature:" << endl;
+
+    forAll(momentOrders, mi)
+    {
+        const labelList& momentOrder = momentOrders[mi];
+
+        moments(momentOrder) = source.moment(momentOrder, nDims - 1);
+
+        Info<< "  " << momentName(momentOrder) << ": "
+            << moments(momentOrder) << endl;
+    }
+
+    const scalar tolerance = 1e-10;
+
+    testInversion
+    <
+        multivariateMomentInversions::sizeCHyQMOM,
+        multivariateMomentInversions::CHyQMOM
+    >
+    (
+        "sizeCHyQMOM",
+        quadratureProperties,
+        moments,
+        momentOrders,
+        nodeIndexes,
+        velocityIndexes,
+        nDims,
+        nSizeMoments,
+        nSizeNodes,
+        tolerance
+    );
+
+    testInversion
+    <
+        multivariateMomentInversions::sizeCHyQMOMPlus,
+        multivariateMomentInversions::CHyQMOMPlus
+    >
+    (
+        "sizeCHyQMOMPlus",
+        quadratureProperties,
+        moments,
+        momentOrders,
+        nodeIndexes,
+        velocityIndexes,
+        nDims,
+        nSizeMoments,
+        nSizeNodes,
+        tolerance
+    );
+
+
+    // * * * * * * * * * * * * * * The two scales * * * * * * * * * * * * //
+
+    // The measure scaled by c = 1e-20, as a volume fraction of particles of
+    // a few nanometres is small in its own units. smallM0, the threshold on
+    // the moment of order zero, is lowered with it in the dictionary.
+    {
+        const scalar c = 1.0e-20;
+        const scalar smallM0 = 1.0e-40;
+
+        dictionary smallMeasure(quadratureProperties);
+        smallMeasure.set("smallM0", smallM0);
+
+        const quadratureOf reference
+        (
+            invertOnce<multivariateMomentInversions::sizeCHyQMOM>
+            (
+                smallMeasure, moments, momentOrders, nodeIndexes,
+                velocityIndexes
+            )
+        );
+
+        quadratureOf expected(reference);
+
+        forAll(expected.w, nodei)
+        {
+            expected.w[nodei] *= c;
+        }
+
+        const quadratureOf computed
+        (
+            invertOnce<multivariateMomentInversions::sizeCHyQMOM>
+            (
+                smallMeasure,
+                scaledMoments
+                (
+                    moments, momentOrders, nDims, 1.0, c, smallM0
+                ),
+                momentOrders, nodeIndexes, velocityIndexes
+            )
+        );
+
+        compareQuadratures
+        (
+            computed,
+            expected,
+            tolerance,
+            "scaling the measure by " + Foam::name(c)
+          + " scales the weights by it and moves nothing else"
+        );
+    }
+
+    // The size coordinate scaled by 1e-18, as a volume in cubic metres
+    // against a diameter in metres. This holds because the size moments are
+    // normalised by their mean before they are inverted: the zeta_k the
+    // realizability check compares with smallZeta carry the units of the
+    // abscissa, and a size small in them would otherwise be declared
+    // degenerate however spread it is.
+    {
+        const scalar sizeScale = 1.0e-18;
+
+        const quadratureOf reference
+        (
+            invertOnce<multivariateMomentInversions::sizeCHyQMOM>
+            (
+                quadratureProperties, moments, momentOrders, nodeIndexes,
+                velocityIndexes
+            )
+        );
+
+        quadratureOf expected(reference);
+
+        forAll(expected.x, nodei)
+        {
+            expected.x[nodei] *= sizeScale;
+        }
+
+        const quadratureOf computed
+        (
+            invertOnce<multivariateMomentInversions::sizeCHyQMOM>
+            (
+                quadratureProperties,
+                scaledMoments
+                (
+                    moments, momentOrders, nDims, sizeScale, 1.0, SMALL
+                ),
+                momentOrders, nodeIndexes, velocityIndexes
+            )
+        );
+
+        compareQuadratures
+        (
+            computed,
+            expected,
+            tolerance,
+            "scaling the size coordinate by " + Foam::name(sizeScale)
+          + " scales the size abscissae by it and moves nothing else"
+        );
+    }
+
+    Info<< "\n\nEnd\n" << endl;
 
     return 0;
 }

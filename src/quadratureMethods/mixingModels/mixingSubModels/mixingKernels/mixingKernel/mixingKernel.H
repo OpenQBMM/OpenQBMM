@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,9 +30,10 @@ Class
     Foam::mixingSubModels::mixingKernel
 
 Description
-    Abstract class for mixing model kernels. Turbulence modeling is generic, 
-    with support for both incompressible and compressible turbulence models, 
-    as long as a k and epsilon field are provided by the model.
+    Abstract class of the mixing kernels. The kernels read k and epsilon of
+    any incompressible or compressible turbulence model, and the moments of
+    a distribution of any number of dimensions, a distribution of one
+    dimension writing the orders of its moments as lists of one.
 
 SourceFiles
     mixingKernel.C
@@ -48,6 +49,8 @@ SourceFiles
 #include "fvMatrices.H"
 #include "fvm.H"
 #include "momentFieldSets.H"
+#include "mappedListKey.H"
+#include "UPtrList.H"
 #include "turbulentTransportModel.H"
 #include "turbulentFluidThermoModel.H"
 #include "runTimeSelectionTables.H"
@@ -69,11 +72,13 @@ protected:
 
     // Protected data
 
+        //- Dictionary of the kernel
         const dictionary& dict_;
 
+        //- Mesh
         const fvMesh& mesh_;
 
-        //- Coefficient of aggregation kernel
+        //- Coefficient of the mixing kernel
         const dimensionedScalar Cphi_;
 
         //- Coefficient of relaxation control
@@ -82,15 +87,46 @@ protected:
         //- Turbulence model
         const turbulenceModel& flTurb_;
 
-        //- Turbulent kinetic energy field
-        const volScalarField& k_;
+        //- Turbulent kinetic energy of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
+        mutable tmp<volScalarField> k_;
 
-        //- Turbulent dissipation rate field
-        const volScalarField& epsilon_;
+        //- Turbulent dissipation rate of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
+        mutable tmp<volScalarField> epsilon_;
 
-        //- Reference to moments
-        const volScalarMomentFieldSet& moments_;
-        
+        //- Time step k_ and epsilon_ were taken at
+        mutable label turbulenceTimeIndex_;
+
+        //- The moment fields the kernel reads
+        const UPtrList<const volScalarField>& moments_;
+
+        //- Index from the orders of a moment to its field in moments_
+        const mappedListKey momentIndex_;
+
+
+    // Protected Member Functions
+
+        //- Turbulent kinetic energy
+        const volScalarField& k() const;
+
+        //- Turbulent dissipation rate
+        const volScalarField& epsilon() const;
+
+        //- Take k and epsilon from the turbulence model, once per time step
+        void updateTurbulence() const;
+
+        //- The moment of the given orders in a cell
+        scalar moment(const labelList& momentOrder, const label celli) const;
+
+        //- The same moment with the order of one dimension lowered by one
+        scalar momentBelow
+        (
+            const labelList& momentOrder,
+            const label dimi,
+            const label celli
+        ) const;
+
 public:
 
     //- Runtime type information
@@ -105,9 +141,10 @@ public:
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const volScalarMomentFieldSet& moments
+            const labelListList& momentOrders,
+            const UPtrList<const volScalarField>& moments
         ),
-        (dict, mesh, moments)
+        (dict, mesh, momentOrders, moments)
     );
 
 
@@ -118,7 +155,8 @@ public:
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const volScalarMomentFieldSet& moments
+            const labelListList& momentOrders,
+            const UPtrList<const volScalarField>& moments
         );
 
         //- Disallow default bitwise copy construct
@@ -127,11 +165,13 @@ public:
 
     // Selectors
 
+        //- Select the mixing kernel of the dictionary
         static autoPtr<mixingKernel> New
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const volScalarMomentFieldSet& moments
+            const labelListList& momentOrders,
+            const UPtrList<const volScalarField>& moments
         );
 
 
@@ -141,10 +181,10 @@ public:
 
     // Member Functions
 
-        //- Cell-based mixing kernel
+        //- Mixing source of the moment of the given orders in a cell
         virtual scalar mixingSource
         (
-            const label& momentOrder,
+            const labelList& momentOrder,
             const label celli,
             const label environment = 0
         ) const = 0;

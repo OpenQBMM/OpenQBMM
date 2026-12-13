@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -22,12 +25,17 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::kineticTheoryModel
+    Foam::denseAG::kineticTheoryModel
 
 Description
-    Kinetic theory particle phase RAS model
+    Base class of the kinetic theory models of a particle phase, selected by
+    the kineticTheory RAS model. It holds the granular temperature, the
+    radial distribution function, the particle viscosity, bulk viscosity and
+    conductivity, and the run-time selected models of the viscosity, the
+    conductivity, the radial distribution, the granular pressure and the
+    frictional stress.
 
-    Reference:
+    Reference
     \verbatim
         "Derivation, implementation, and validation of computer simulation
          models for gas-solid fluidized beds",
@@ -63,6 +71,8 @@ SourceFiles
 
 namespace Foam
 {
+namespace denseAG
+{
 
 /*---------------------------------------------------------------------------*\
                            Class kineticTheoryModel Declaration
@@ -76,7 +86,7 @@ protected:
 
     // Protected data
 
-            // Refrence to phase model
+            //- Reference to the phase model
             const phaseModel& phase_;
 
 
@@ -282,7 +292,7 @@ public:
         virtual void transportMoments()
         {}
 
-        //- Max time-step
+        //- Return the largest speed of the kinetic transport [m/s]
         virtual scalar maxUxDx() const
         {
             return 0.0;
@@ -332,6 +342,8 @@ public:
             );
         }
 
+        //- Return the rate of change of the volume fraction due to the
+        //  kinetic transport [1/s]
         virtual tmp<volScalarField> ddtAlphaDilute() const
         {
             return tmp<volScalarField>
@@ -377,6 +389,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 
+} // End namespace denseAG
 } // End namespace Foam
 
 

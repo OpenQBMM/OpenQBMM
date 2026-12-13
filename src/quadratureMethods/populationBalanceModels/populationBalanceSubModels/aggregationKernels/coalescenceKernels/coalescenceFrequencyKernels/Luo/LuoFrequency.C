@@ -5,7 +5,9 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2020 OpenCFD Ltd.
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -65,6 +67,7 @@ coalescenceFrequencyKernels::Luo::Luo
 )
 :
     coalescenceFrequencyKernel(dict, mesh, continuousPhase),
+    beta_(dict.getOrDefault<scalar>("beta", 2.05)),
     epsilonf_
     (
         IOobject
@@ -112,7 +115,7 @@ coalescenceFrequencyKernels::Luo::omega
 ) const
 {
     scalar uRel =
-        2.0*cbrt(epsilonf_[celli])
+        sqrt(beta_)*cbrt(epsilonf_[celli])
        *sqrt(pow(d1, 2.0/3.0) + pow(d2, 2.0/3.0));
 
     return constant::mathematical::pi/4.0*sqr(d1 + d2)*uRel;

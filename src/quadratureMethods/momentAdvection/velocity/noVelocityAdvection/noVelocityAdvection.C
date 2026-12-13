@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -70,6 +70,12 @@ Foam::scalar
 Foam::velocityAdvection::noAdvection::realizableCo() const
 {
     return 1.0;
+}
+
+Foam::scalar
+Foam::velocityAdvection::noAdvection::realizableDeltaTFactor() const
+{
+    return GREAT;
 }
 
 Foam::scalar Foam::velocityAdvection::noAdvection::CoNum() const

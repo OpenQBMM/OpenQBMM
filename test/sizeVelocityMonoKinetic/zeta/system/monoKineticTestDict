@@ -1,0 +1,160 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      monoKineticTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// One group of the bubbles of a column: 1, 2 and 3 mm of air, each size
+// rising at its own velocity, with velocities along y and z of their own
+groups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.15 0.01 -0.02) (0.25 -0.01 0) (0.3 0.02 0.01));
+    }
+);
+
+// The same group with one velocity for every size
+shiftGroups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.2 0.01 -0.02) (0.2 0.01 -0.02) (0.2 0.01 -0.02));
+    }
+);
+
+// Two groups that overlap for the single flux: the first from the cyclic
+// faces to 0.4, the second from 0.3 to 0.6, of other sizes and with almost
+// none of its largest, so that where the first ends the phase goes on and
+// the largest node is absent
+presenceGroups
+(
+    {
+        centre      0.2;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.15 0.01 -0.02) (0.25 -0.01 0) (0.3 0.02 0.01));
+    }
+    {
+        centre      0.45;
+        width       0.3;
+        weights     (2e7 3e7 0.1);
+        masses      (1.2e-9 4e-9 2.5e-8);
+        velocities  ((0.1 0 0) (0.2 0 0.01) (0.35 -0.01 0));
+    }
+);
+
+// Below the realizable limit of the zeta kinetic scheme, a node's share of
+// its weight through one face of 1/(F + 1), a third on this line where a
+// cell has two faces, with room for the nodes the inversion makes faster
+Co              0.25;
+
+// The moments of the size are conserved to round-off. The velocity moments
+// drift through the closure, not the transport: at the leading edge of a
+// group the slowest node arrives last and carries less than smallM0 while
+// the others carry more, so the inversion gives it the mean velocity of
+// the cell (smallVelocityWeight), which rewrites the velocity moments of
+// that cell; the sharper edges of a second-order scheme leave more mass in
+// such cells than the first order's (1.4e-4 of the scale over four periods
+// against 1e-9; 7e-5 without the bound on the face moments and 1e-5 with
+// a bound of a hundredth: where the limiter acts decides which cells the
+// closure rewrites)
+velocityDriftTolerance 2e-4;
+
+// Two groups of different sizes that overlap, every node at one velocity,
+// so that the size distribution varies along the line and the exact
+// solution after a period is the initial one
+accuracyGroups
+(
+    {
+        centre      0.35;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+    {
+        centre      0.6;
+        width       0.4;
+        weights     (2e7 3e7 1e7);
+        masses      (1.2e-9 4e-9 2.5e-8);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+);
+
+// The fluxes of the nodes set apart are checked on these groups, whose
+// sizes vary along the line, so that the face nodes the scheme
+// reconstructs mix the nodes of their cell
+nodeFluxGroups  accuracyGroups;
+
+// The limiter of the scheme makes discrete choices (halving or removing a
+// reconstruction, capping an outflow), which amplify the round-off of two
+// mirrored runs once one of them flips: they agree to 1e-13 over a tenth of
+// a period and differ by 1e-8 after a fifth, where the first-order scheme
+// keeps 1e-10 over four periods. The mirror images are compared over a
+// tenth of a period
+mirrorPeriods   0.1;
+
+accuracyCo      0.1;
+accuracyRatio   0.3;
+accuracyPeak    1.02;
+
+// A population of large bubbles at 0.4 m/s crossing two of small ones at
+// 0.2 m/s, three sizes in all, which the three nodes hold exactly; after a
+// period of the fast one the slow ones have moved half the line and are
+// their own images. The cells where one population enters the other hold
+// a node of the other below presenceTolerance, and are first order
+crossingGroups
+(
+    {
+        centre      0.25;
+        width       0.3;
+        weights     (0 0 2.0e6);
+        masses      (7.33e-10 5.864e-9 3.0e-8);
+        velocities  ((0.4 0 0) (0.4 0 0) (0.4 0 0));
+    }
+    {
+        centre      0.5;
+        width       0.3;
+        weights     (6.3e7 7.88e6 0);
+        masses      (7.33e-10 5.864e-9 3.0e-8);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+    {
+        centre      0.0;
+        width       0.3;
+        weights     (6.3e7 7.88e6 0);
+        masses      (7.33e-10 5.864e-9 3.0e-8);
+        velocities  ((0.2 0 0) (0.2 0 0) (0.2 0 0));
+    }
+);
+
+crossingCo      0.1;
+crossingRatio   0.7;
+crossingPeak    1.0;
+
+checks
+(
+    conservation realizability mirror nodeFluxes demotion accuracy
+    crossing fluxLimit
+);
+
+// ************************************************************************* //

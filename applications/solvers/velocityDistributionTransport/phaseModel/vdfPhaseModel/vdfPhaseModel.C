@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2019-04-29 Jeff Heylmun:    Added population balance model
 -------------------------------------------------------------------------------
@@ -30,7 +33,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::vdfPhaseModel::vdfPhaseModel
+Foam::vdf::vdfPhaseModel::vdfPhaseModel
 (
     const fvMesh& mesh,
     const dictionary& dict,
@@ -81,7 +84,9 @@ Foam::vdfPhaseModel::vdfPhaseModel
         )
     ),
     sizeIndex_(quadrature_.nodes()[0].sizeIndex()),
+    momentSetType_(-1),
     m0VolumeFraction_(false),
+    sizeType_(-1),
     volumeFractionMoment_(quadrature_.momentOrders()[0].size(), 0),
     sizeMoment_(quadrature_.momentOrders()[0].size(), 0)
 {
@@ -217,33 +222,40 @@ Foam::vdfPhaseModel::vdfPhaseModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::vdfPhaseModel::~vdfPhaseModel()
+Foam::vdf::vdfPhaseModel::~vdfPhaseModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::label Foam::vdfPhaseModel::nNodes() const
+Foam::label Foam::vdf::vdfPhaseModel::nNodes() const
 {
     return quadrature_.nodes().size();
 }
 
-Foam::tmp<Foam::volScalarField> Foam::vdfPhaseModel::volumeFraction
+Foam::tmp<Foam::volScalarField> Foam::vdf::vdfPhaseModel::volumeFraction
 (
     const label nodei
 ) const
 {
     if (nodei == -1)
     {
-        tmp<volScalarField> alpha
-        (
-            quadrature_.moments()(volumeFractionMoment_)
-        );
-        if (sizeType_ == mass)
+        // The moment of order zero of volume fractions; for number
+        // densities the sum of n v, pi M_3/6 on a length, M_1/rho on a mass
+        // and M_1 on a volume
+        if (momentSetType_ == numberDensityLength)
         {
-            alpha.ref() /= rho();
+            return
+                Foam::constant::mathematical::pi/6.0
+               *quadrature_.moments()(volumeFractionMoment_);
         }
-        return alpha;
+
+        if (momentSetType_ == numberDensityMass)
+        {
+            return quadrature_.moments()(volumeFractionMoment_)/rho();
+        }
+
+        return quadrature_.moments()(volumeFractionMoment_);
     }
 
     if (m0VolumeFraction_)
@@ -268,7 +280,8 @@ Foam::tmp<Foam::volScalarField> Foam::vdfPhaseModel::volumeFraction
     else if (momentSetType_ == numberDensityLength)
     {
         return
-            pow3(node.abscissae()[sizeIndex_])
+            Foam::constant::mathematical::pi/6.0
+           *pow3(node.abscissae()[sizeIndex_])
            *node.weight();
     }
 
@@ -277,7 +290,7 @@ Foam::tmp<Foam::volScalarField> Foam::vdfPhaseModel::volumeFraction
 }
 
 Foam::tmp<Foam::volScalarField>
-Foam::vdfPhaseModel::d(const label nodei) const
+Foam::vdf::vdfPhaseModel::d(const label nodei) const
 {
     if (sizeIndex_ == -1)
     {
@@ -292,13 +305,15 @@ Foam::vdfPhaseModel::d(const label nodei) const
 
         tmp<volScalarField> dtmp(quadrature_.moments()(sizeMoment_)/m0);
 
+        // The diameter of the mean size: of its volume where the size is a
+        // mass or a volume
         if (sizeType_ == mass)
         {
-            dtmp = Foam::max(6.0*(dtmp/rho())/pi, minD_);
+            dtmp = Foam::max(cbrt(6.0*(dtmp/rho())/pi), minD_);
         }
         else if (sizeType_ == volume)
         {
-            dtmp = Foam::max(6.0*dtmp/pi, minD_);
+            dtmp = Foam::max(cbrt(6.0*dtmp/pi), minD_);
         }
         return dtmp;
     }
@@ -314,16 +329,16 @@ Foam::vdfPhaseModel::d(const label nodei) const
     {
         return Foam::max(cbrt(6.0*size/pi), minD_);
     }
-    else if (sizeType_ == numberDensityLength)
+    else if (sizeType_ == mass)
     {
-        return Foam::max(6.0*(size/rho())/pi, minD_);
+        return Foam::max(cbrt(6.0*(size/rho())/pi), minD_);
     }
 
     NotImplemented;
     return size;
 }
 
-const Foam::volVectorField& Foam::vdfPhaseModel::U(const label nodei) const
+const Foam::volVectorField& Foam::vdf::vdfPhaseModel::U(const label nodei) const
 {
     if (nodei == -1)
     {
@@ -332,7 +347,7 @@ const Foam::volVectorField& Foam::vdfPhaseModel::U(const label nodei) const
     return quadrature_.nodes()[nodei].velocityAbscissae();
 }
 
-Foam::volVectorField& Foam::vdfPhaseModel::U(const label nodei)
+Foam::volVectorField& Foam::vdf::vdfPhaseModel::U(const label nodei)
 {
     if (nodei == -1)
     {
@@ -342,7 +357,7 @@ Foam::volVectorField& Foam::vdfPhaseModel::U(const label nodei)
 }
 
 Foam::tmp<Foam::volVectorField>
-Foam::vdfPhaseModel::Vs(const label nodei) const
+Foam::vdf::vdfPhaseModel::Vs(const label nodei) const
 {
     if (nodei == -1)
     {
@@ -367,7 +382,7 @@ Foam::vdfPhaseModel::Vs(const label nodei) const
     return U(nodei) - U_;
 }
 
-void Foam::vdfPhaseModel::solve()
+void Foam::vdf::vdfPhaseModel::solve()
 {
     populationBalance_->solve();
 
@@ -396,13 +411,11 @@ void Foam::vdfPhaseModel::solve()
     label sizeIndex = quadrature_.nodes()[0].sizeIndex();
     if (sizeIndex != -1)
     {
-        labelList orderOne(orderZero);
-        orderOne[sizeIndex] = 1;
         d_ = d();
     }
 }
 
-void Foam::vdfPhaseModel::correct()
+void Foam::vdf::vdfPhaseModel::correct()
 {
     quadrature_.updateMoments();
 
@@ -457,26 +470,32 @@ void Foam::vdfPhaseModel::correct()
 }
 
 
-Foam::scalar Foam::vdfPhaseModel::realizableCo() const
+Foam::scalar Foam::vdf::vdfPhaseModel::realizableCo() const
 {
    return populationBalance_->realizableCo();
 }
 
 
-Foam::scalar Foam::vdfPhaseModel::CoNum() const
+Foam::scalar Foam::vdf::vdfPhaseModel::realizableDeltaTFactor() const
+{
+   return populationBalance_->realizableDeltaTFactor();
+}
+
+
+Foam::scalar Foam::vdf::vdfPhaseModel::CoNum() const
 {
     return populationBalance_->CoNum();
 }
 
-void Foam::vdfPhaseModel::relativeTransport()
+void Foam::vdf::vdfPhaseModel::relativeTransport()
 {}
 
 
-void Foam::vdfPhaseModel::averageTransport()
+void Foam::vdf::vdfPhaseModel::averageTransport()
 {}
 
 
-void Foam::vdfPhaseModel::solveSource()
+void Foam::vdf::vdfPhaseModel::solveSource()
 {}
 
 // ************************************************************************* //

@@ -1,17 +1,685 @@
 #!/bin/sh
 
 cd "${0%/*}" || exit                            # Run from this directory
+#------------------------------------------------------------------------------
+# A failing test does not stop the ones after it, so that a single run reports
+# everything that is broken, but the suite exits non-zero so that a caller sees
+# it. A test that was never built exits 127 and is reported the same way.
+
+nFail=0
+failed=""
+
+runTest()
+{
+    _dir="$1"
+    _test="$2"
+
+    echo "Running $_test in $_dir"
+
+    if ( cd "$_dir" && "$_test" )
+    then
+        echo "$_test: passed"
+    else
+        echo "$_test: FAILED"
+        nFail=$((nFail + 1))
+        failed="$failed $_test"
+    fi
+
+    echo
+}
+
+# A test that has to end in a given error: it passes when it exits non-zero
+# with the message, within the time given, and fails when it hangs, exits
+# cleanly, or stops for any other reason
+runFailingTest()
+{
+    _dir="$1"
+    _test="$2"
+    _message="$3"
+    _seconds="$4"
+
+    echo "Running $_test in $_dir, which has to stop with: $_message"
+
+    _log=$(cd "$_dir" && timeout "$_seconds" "$_test" 2>&1)
+    _status=$?
+
+    if [ "$_status" -ne 0 ] && [ "$_status" -ne 124 ] \
+        && echo "$_log" | grep -q -- "$_message"
+    then
+        echo "$_test: passed (stopped as it should)"
+    else
+        if [ "$_status" -eq 124 ]
+        then
+            echo "$_test: FAILED (still running after $_seconds s)"
+        else
+            echo "$_test: FAILED (exit $_status, message not found)"
+            echo "$_log" | tail -20
+        fi
+
+        nFail=$((nFail + 1))
+        failed="$failed $_test"
+    fi
+
+    echo
+}
 
 # Basic functionality
-Test-Vandermonde
+runTest . Test-Vandermonde
+runTest . Test-GolubWelsch
+runTest . Test-MappedList
+runTest . Test-MappedPtrList
 
 # Moment sets
-Test-UnivariateMomentSet
+runTest . Test-UnivariateMomentSet
+runTest . Test-MultivariateMomentSet
 
 # Quadrature algorithms
-(cd ./momentInversions/univariate/univariateMomentInversion && Test-UnivariateMomentInversion)
+runTest ./momentInversions/univariate/univariateMomentInversion \
+    Test-UnivariateMomentInversion
 
-# Move back to the main OpenQBMM directory
-cd ..
+runTest ./momentInversions/univariate/extendedMomentInversion \
+    Test-ExtendedMomentInversion
+
+# A primary quadrature that adds nodes of a model distribution has to be
+# refused when the extended inversion is built
+runFailingTest \
+    ./momentInversions/univariate/extendedMomentInversion/refusedGQMOM \
+    Test-ExtendedMomentInversion "is not the Gauss quadrature" 60
+
+# The hyperbolic inversion on small variances: a variance is kept however
+# small, one of 1e-200 included, and one within the round-off of the
+# difference that gives it has no spread
+runTest . Test-HyperbolicMomentInversion
+
+runTest ./momentInversions/multivariate/CHyQMOMMomentInversion \
+    Test-CHyQMOMMomentInversion
+
+runTest ./momentInversions/multivariate/monoKineticMomentInversion \
+    Test-monoKineticMomentInversion
+
+# The same inversion conditioning scalars on a primary coordinate: a mixture
+# fraction and its compositions, recovered exactly, clipped to their support
+runTest . Test-ConditionalMeansMomentInversion
+
+runTest ./momentInversions/multivariate/sizeCHyQMOMMomentInversion \
+    Test-sizeCHyQMOMMomentInversion
+
+runTest ./momentInversions/multivariate/TensorProductMomentInversion \
+    Test-TensorProductMomentInversion
+
+runTest ./momentInversions/multivariate/conditionalMomentInversion \
+    Test-ConditionalMomentInversion
+
+# Self-contained: it builds its own moment sets rather than reading a
+# quadratureProperties from its directory
+runTest . Test-CHyQMOMDegenerate
+
+# The test of the variance of CHyQMOM and CHyQMOM+, which has no unit: a
+# Gaussian of variance 1e-12 m2/s2 comes back, the quadrature scales with
+# the velocities, and it does not depend on which axis is warm or cold
+runTest . Test-CHyQMOMVariance
+
+# Moment advection: the reconstruction maps of the zeta scheme without a
+# mesh, then each univariate scheme on a periodic line, where transport by
+# a uniform velocity conserves every moment, keeps every cell realizable,
+# and does not know left from right
+runTest . Test-MomentAdvection
+
+runTest ./momentAdvection/univariate/cases/firstOrderKinetic \
+    Test-UnivariateAdvection
+
+runTest ./momentAdvection/univariate/cases/zeta \
+    Test-UnivariateAdvection
+
+runTest ./momentAdvection/univariate/cases/zetaZeroOne \
+    Test-UnivariateAdvection
+
+# The same scheme integrated in time with the second-order strong stability
+# preserving Runge-Kutta scheme, at its Courant limit, where the Euler step
+# makes it less accurate than the first-order scheme
+runTest ./momentAdvection/univariate/cases/zetaSSPRK2 \
+    Test-UnivariateAdvection
+
+# The kinetic velocity schemes and every boundary condition of theirs, on
+# beams whose transport is known exactly: crossing beams shift by a cell
+# per step, walls conserve what they should, and the outflow empties
+runTest ./momentAdvection/velocity/cases/crossing \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/crossingVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/thermalVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/reflectiveElastic \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/reflectiveInelastic \
+    Test-VelocityAdvection
+
+# Particles of one size reaching a reflective wall: the moments of the size
+# stay those of one size in every cell and in the flux through the wall
+runTest ./momentAdvection/velocity/cases/reflectiveSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/reflectiveSizeVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/fixedTemperatureSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/outflowSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/symmetrySize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/wedgeSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/fixedTemperatureSizeVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/outflowSizeVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/symmetrySizeVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/wedgeSizeVikas \
+    Test-VelocityAdvection
+
+# Particles of one size entering an empty domain through an inlet of fixed
+# moments, calculated or inflow: they carry the size of the inlet
+runTest ./momentAdvection/velocity/cases/inletSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/inletSizeVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/inflowSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/inflowOutflowSize \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/inflowSizeVikas \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/fixedTemperature \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/noFlux \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/symmetry \
+    Test-VelocityAdvection
+
+runTest ./momentAdvection/velocity/cases/outflow \
+    Test-VelocityAdvection
+
+# A quadrature of conditional means carried by the velocity of the fluid: on
+# a periodic line the moments are conserved, a Courant number of one is a
+# shift, and the answer does not know left from right
+runTest ./momentAdvection/fluidVelocity/case \
+    Test-FluidVelocityAdvection
+
+
+# Field level: the quadrature approximation of the moment fields of a mesh
+runTest ./univariateQuadratureApproximation/testCase \
+    Test-UnivariateQuadratureApproximation
+
+# Source terms of the aggregation, breakup and growth models
+runTest ./populationBalanceSubModels/testCase \
+    Test-PopulationBalanceSubModels
+
+# The first-order (Enskog) terms of the Boltzmann collision kernel on nodes
+# set by the test on a graded line of cells: the collisional stress of Table
+# 6.4 of Marchisio and Fox (2013), the first-order source in a velocity
+# gradient, what they conserve, the planes of symmetry with the normal
+# momentum of the pairs with the mirror image, the dissipation of the flux on
+# the transported moments and its Courant number
+runTest ./BoltzmannEnskog/testCase \
+    Test-BoltzmannEnskog
+
+# A wall of restitution coefficient below one, on which those terms have no
+# rule, has to be refused
+runFailingTest ./BoltzmannEnskog/refusedReflective \
+    Test-BoltzmannEnskog "are available on cyclic and processor patches" 60
+
+# The zeroth-order sources of the collision kernels on nodes set in one cell:
+# those of Boltzmann against the collision integral over the hemisphere, with
+# the relative velocity along a diagonal; those of BGK with two sizes, a size
+# split in two, the rates of Fox et al. (2024) and the equilibrium of a pair
+# of cold streams, which is that of elastic hard spheres; and a step of the
+# Boltzmann source in the cell of the riser, whose energy across the pipe
+# sizeCHyQMOM returns in both directions alike
+runTest ./collisionKernels/testCase \
+    Test-CollisionKernels
+
+# The breakup of Luo and Svendsen (1996): its frequency and its daughter
+# distribution against the integrals of the paper evaluated independently,
+# the closed form of the integral over the eddies and the figures of the
+# paper, two daughters conserving the volume, and the source of the moments
+runTest ./LuoSvendsen/case \
+    Test-LuoSvendsen
+
+# Source of the nucleation of particles in a size-velocity population
+# balance, whose nuclei are born with the velocity of the continuous phase
+runTest ./sizeVelocityNucleation/testCase \
+    Test-SizeVelocityNucleation
+
+# A size with one velocity at every node, the monokinetic closure: its nodes
+# are recovered, carry the velocities given to them through a restart, and
+# are transported by the kinetic scheme conservatively and realizably on a
+# periodic line, between reflective walls, out through outflows and in
+# through an inflow, with a node that carries a negligible share of its
+# cell, and back in through an outflow that admits the return;
+# and the second-order zeta kinetic scheme: conservation, realizability,
+# symmetry, the fluxes of the nodes, and accuracy against the first order
+runTest ./sizeVelocityMonoKinetic/periodic \
+    Test-SizeVelocityMonoKinetic
+
+runTest ./sizeVelocityMonoKinetic/reflective \
+    Test-SizeVelocityMonoKinetic
+
+runTest ./sizeVelocityMonoKinetic/outflow \
+    Test-SizeVelocityMonoKinetic
+
+runTest ./sizeVelocityMonoKinetic/inflow \
+    Test-SizeVelocityMonoKinetic
+
+runTest ./sizeVelocityMonoKinetic/returning \
+    Test-SizeVelocityMonoKinetic
+
+runTest ./sizeVelocityMonoKinetic/zeta \
+    Test-SizeVelocityMonoKinetic
+
+# The same closure with the enthalpy of the bubbles conditioned on their
+# size as well: the nodes are recovered, a negligible node has the mean
+# enthalpy of its cell, a uniform enthalpy stays uniform through transport,
+# which conserves the enthalpy of the bubbles and makes no new extremes
+runTest ./sizeVelocityEnthalpy/periodic \
+    Test-SizeVelocityEnthalpy
+
+# The same with the zeta kinetic scheme, which reconstructs the enthalpy of
+# every node as it does the size: the same properties, and on a smooth
+# profile the moments of the mass and of the enthalpy at less than a third
+# of the error of the first order
+runTest ./sizeVelocityEnthalpy/zeta \
+    Test-SizeVelocityEnthalpy
+
+# One size node, two populations of different mass and enthalpy crossing:
+# the node of a cell where they meet is their merge, and the enthalpy of the
+# bubbles, carried from <m h>, is conserved through it and stays between the
+# enthalpies of the two (carried from <h> the merge takes the number mean,
+# and a cell of one node makes or loses energy where sizes meet)
+runTest ./sizeVelocityEnthalpy/oneNode \
+    Test-SizeVelocityEnthalpy
+
+# The bubbles of a column and the liquid they are dispersed in: the fields of
+# the bubbles are what their nodes say, the liquid takes the volume they
+# leave, and the thermo and turbulence of the liquid are registered where
+# the kernels of the population balance look for them
+runTest ./bubblePhases/case \
+    Test-BubblePhases
+
+# Bubbles of a perfect gas whose size is their diameter have to be refused:
+# the transport conserves the moments, and the mass of a compressible gas is
+# among them only where the size is the mass
+runFailingTest ./bubblePhases/refusedLength \
+    Test-BubblePhases "and their gas is compressible" 60
+
+# The fluid-mediated stress on the faces of a column whose bubbles go from
+# dispersed to the gas alone through the band of the blend: on each side of
+# every face it is the closed form of its chain rule times the smaller of
+# the shares of the blend of the two sides, nil on a face of free gas, and
+# its part on the gradient of the fraction keeps the sign of that gradient
+runTest ./bubbleStress/case \
+    Test-BubbleStress
+
+# The same bubbles carrying their composition, carbon dioxide and nitrogen:
+# every node has the temperature, density and heat capacity of its own
+# composition, whose mass fractions sum to one, the phase the mean
+# composition of its nodes over their mass, and the heat of the liquid
+# relaxes every node on the heat capacity of its composition, conserving
+# the energy of the column
+runTest ./bubbleComposition/case \
+    Test-BubbleComposition
+
+# The same with Sutherland's transport, which the viscosity and the
+# conductivity of every node take at its own temperature
+runTest ./bubbleComposition/caseSutherland \
+    Test-BubbleComposition
+
+# Carbon dioxide dissolving from bubbles of carbon dioxide and nitrogen into
+# water, with the heat, in the order of the solver: the carbon dioxide, the
+# mass and the energy of the column are conserved at every step, the
+# nitrogen of every node is kept, the node of pure carbon dioxide dissolves
+# entirely and is gone, and the others end in equilibrium with the liquid
+runTest ./bubbleMassTransfer/case \
+    Test-BubbleMassTransfer
+
+# Coalescence of bubbles that carry their enthalpy, composition and
+# velocity: the bubble two make has the mean of theirs over their masses, so
+# that the mass, the enthalpy, every species and the momentum are conserved,
+# and every coalescence makes one bubble of two
+runTest ./coalescenceMixing/case \
+    Test-CoalescenceMixing
+
+# The kernels of coalescence and breakup of bubbles against their formulas,
+# breakup conserving what the bubbles carry, and the share of the cells on
+# which the population balance of the bubbles lets them act
+runTest ./bubbleKernels/case \
+    Test-BubbleKernels
+
+# The reactions of the gas of every node against their exact solution: a
+# gas A that turns into two moles of B, releasing heat, the mass of every
+# node conserved, its temperature, density and diameter following
+runTest ./bubbleReaction/case \
+    Test-BubbleReaction
+
+# The nucleation of bubbles from a supersaturated liquid: the rate and the
+# diameters of the model, and the nuclei joining the bubbles, every moment
+# gaining exactly what they carry
+runTest ./bubbleNucleation/case \
+    Test-BubbleNucleation
+
+# The evaporation of the solvent of the liquid into the bubbles and its
+# condensation from them: the vapour pressure of Antoine, the relaxation of
+# the vapour of every node through the resistance of the gas, the mass and
+# the energy, the latent heat included, conserved, on the weight of the
+# bubbles in the liquid in the blend, nothing exchanged where it is zero
+runTest ./bubbleEvaporation/case \
+    Test-BubbleEvaporation
+
+# The diffusion form of the evaporation has to refuse a blend of the mass
+# transfer whose weight of the bubbles in the liquid is not zero at a gas
+# fraction of one: a cell without liquid would give the bubbles its vapour
+runFailingTest ./bubbleEvaporation/refusedBlend \
+    kineticBubbleFoam "at a gas fraction of one, where it has to be zero" 120
+
+runTest ./bubbleBoiling/case \
+    Test-BubbleBoiling
+
+# The thermal phase change in bubbles of water vapour and nitrogen has to be
+# refused by the solver: the vapour of a node of a mixture does not bound
+# its condensation over the step
+runFailingTest ./bubbleBoiling/refusedMixture \
+    kineticBubbleFoam "takes bubbles of the vapour of the solvent alone" 120
+
+# The turbulence models of OpenFOAM on the liquid of a column, against their
+# equations in a uniform shear across which the volume fraction of the
+# liquid varies: a step of k-epsilon, and the subgrid scales of Smagorinsky
+runTest ./liquidTurbulence/caseRAS \
+    Test-LiquidTurbulence
+
+runTest ./liquidTurbulence/caseLES \
+    Test-LiquidTurbulence
+
+# The bubbles when they carry their enthalpy: every node has the
+# temperature of its enthalpy and the density of a perfect gas at it, its
+# volume that of its mass at that density, and the phase the mean
+# temperature of the nodes over their mass and their mass over their volume;
+# a higher pressure compresses every node and changes neither its mass nor
+# its temperature
+runTest ./bubbleEnergy/case \
+    Test-BubbleEnergy
+
+# The same bubbles with their gas at the pressure inside them, p + 4 sigma/d
+# (laplacePressure): every node has the density of the equation of state at
+# that pressure with the diameter of its mass at that density, the fixed
+# point of the two, and its volume and diameter follow
+runTest ./bubbleEnergy/caseLaplace \
+    Test-BubbleEnergy
+
+# The same bubbles of hydrogen, whose enthalpy at 283.15 K is below that of
+# air at 100 K: the range of the gas is one of temperature
+runTest ./bubbleEnergy/caseHydrogen \
+    Test-BubbleEnergy
+
+# The energy equation of the liquid on a periodic line, for an internal
+# energy and for an enthalpy: a cosine of the temperature decays as the mode
+# of the discrete Laplacian it is, a uniform heat raises the mean as it
+# should, a velocity takes its kinetic energy from the energy, and a higher
+# pressure does its work
+runTest ./liquidEnergy/caseE \
+    Test-LiquidEnergy
+
+runTest ./liquidEnergy/caseH \
+    Test-LiquidEnergy
+
+# The species of the liquid, carbon dioxide dissolved in water, on a
+# periodic line: a cosine of its mass fraction decays as the mode of the
+# discrete Laplacian it is, a mass received is mixed in exactly, a
+# relaxation to an equilibrium takes its implicit form, and the water takes
+# what the carbon dioxide leaves
+runTest ./liquidSpecies/case \
+    Test-LiquidSpecies
+
+# The chemistry of the liquid: a solute that turns into another at a
+# constant rate decays exponentially, the rates per unit volume of the
+# liquid taken times its volume fraction, and its heat raises the
+# temperature by what it releases
+runTest ./liquidReaction/case \
+    Test-LiquidReaction
+
+# A restart of kineticBubbleFoam continues the run it is taken from: a
+# column with air above its surface and breakup, run straight and restarted
+# halfway, agrees to round-off
+runTest ./kineticBubbleFoamRestart \
+    ./Allrun
+
+# A column of water at rest under a headspace of air stays at rest, its
+# surface where it was, the gas the pressure pushes through the face of the
+# surface bounded, the fractions summing to one and the water conserved
+runTest ./kineticBubbleFoamAtRest \
+    ./Allrun
+
+# The same column filled with water through its bottom, at a velocity of a
+# fixedValue and of a mixed condition rising from rest, with ten outer
+# correctors and with one: the flux of the water through the bottom is that
+# of the velocity at the time of the step, and the water gains the mass it
+# brings in; an advective condition on its top is refused
+runTest ./kineticBubbleFoamInflow \
+    ./Allrun
+
+# The same column with bubbles rising and the pseudo-turbulent stress of
+# the water: the residue of liquid in the headspace takes none of it and
+# falls as its drops do
+runTest ./kineticBubbleFoamPseudoTurbulence \
+    ./Allrun
+
+# The transport of vdfTransportFoam on four processors reproduces the serial
+# run to the bit: a Riemann problem without collisions on a mesh whose
+# volumes are exact in binary
+runTest ./vdfTransportFoamParallel \
+    ./Allrun
+
+# The drag and virtual mass of a node of bubbles in the liquid against their
+# formulas, worked out cell by cell: Schiller and Naumann in both regimes and
+# at its floor, the liquid dispersed in the gas, the segregated drag of the
+# two continuous, and linear blending and no blending
+runTest ./interfacialTransfer/case \
+    Test-InterfacialTransfer
+
+# The flux functions of explicitRhoFoam on a face oblique to the axes: equal
+# states give the Euler flux, a gas at rest only its pressure, a supersonic
+# face the upwind flux and a reflective wall no mass; the shear waves of Roe
+runTest ./compressibleFluxes/case \
+    Test-CompressibleFluxes
+
+# The Runge-Kutta tables of the compressible solvers: the rows of their
+# stages and the order conditions up to the order of each
+runTest ./ButcherTables/case \
+    Test-ButcherTables
+
+# The viscous step of the compressible solvers on a decaying shear wave,
+# with the molecular and the eddy viscosity
+runTest ./compressibleViscosity \
+    ./Allrun
+
+# The moments of the gaussian generator against a Gauss-Hermite rule
+runTest ./momentGeneration/gaussian/case \
+    Test-GaussianMoments
+
+# The face gradient of a backward-Euler step of diffusion that the implicit
+# holdup of the bubble pressure takes, bounded on a mesh that is not
+# orthogonal: on planes of parallelograms sheared by 38 and 20 degrees a
+# smooth field against its exact solution, the error a third on the mesh
+# twice as fine where that of the two-point flux does not fall, a block
+# that stays in its range where the Laplacian with its correction unlimited
+# leaves it, the field carried by the gradient returned and conserved; the
+# same block under explicit steps on the limited gradient of the field as it
+# is; on an orthogonal mesh the face gradient of the field; and the block on
+# a slice of the O-grid of a cylinder
+runTest ./boundedDiffusionGradient/sheared38_16 \
+    Test-BoundedDiffusionGradient
+
+runTest ./boundedDiffusionGradient/sheared38_32 \
+    Test-BoundedDiffusionGradient
+
+runTest ./boundedDiffusionGradient/sheared20_32 \
+    Test-BoundedDiffusionGradient
+
+runTest ./boundedDiffusionGradient/orthogonal \
+    Test-BoundedDiffusionGradient
+
+runTest ./boundedDiffusionGradient/oGrid \
+    Test-BoundedDiffusionGradient
+
+# The realizable ODE solver integrates a source over every step, whatever
+# the lengths of the steps and however small the moments are in their units,
+# and subdivides a step its tolerances ask it to, on a source stiff enough
+# to need it
+runTest ./realizableOdeSolver/testCase \
+    Test-RealizableOdeSolver
+
+runTest ./realizableOdeSolver/stiffCase \
+    Test-RealizableOdeSolver
+
+# A source that does not depend on the moments leaves no error to scale the
+# next step by, which has to grow the step rather than divide by zero
+runTest ./realizableOdeSolver/nucleationCase \
+    Test-RealizableOdeSolver
+
+# The same nucleation with the sizes as masses, at a density of 800 kg/m^3:
+# a nucleus adds its mass over the density times x^k
+runTest ./realizableOdeSolver/nucleationMassCase \
+    Test-RealizableOdeSolver
+
+# A tolerance the controller can never meet has to end the run at the floor
+# of the local step, not shrink the step without end
+runFailingTest ./realizableOdeSolver/floorCase \
+    Test-RealizableOdeSolver "fell below its floor" 120
+
+# A population of two sizes at rest across a pipe, along x to 1e-44 m/s and
+# along z exactly: the components of the velocity share one scale, and a
+# step of the collisions of the riser, which scatter energy into x and z,
+# ends and conserves the moments of the sizes and the momentum
+runTest ./realizableOdeSolver/collisionCase \
+    Test-RealizableOdeSolver
+
+# The mixing kernels on a mixture fraction in one cell of homogeneous
+# turbulence: the zero-order moment stays one, the mean is conserved and the
+# variance decays at Cphi epsilon/k, for Fokker-Planck whatever Cmixing is
+runTest ./mixingKernels/IEM \
+    Test-MixingKernels
+
+runTest ./mixingKernels/FokkerPlanck \
+    Test-MixingKernels
+
+runTest ./mixingKernels/FokkerPlanckC3 \
+    Test-MixingKernels
+
+# k-omega does not solve for epsilon and builds it anew when asked for it:
+# a kernel that keeps a reference to it reads a destroyed temporary
+runTest ./mixingKernels/IEMkOmega \
+    Test-MixingKernels
+
+# The population balance of two environments of a mixture fraction, on a
+# population that only mixes: its mean moments are constant, and the ones
+# weighted by the mixture fraction follow its second moment, which holds
+# only if the environments are told apart and mixed at the rate of the
+# mixture fraction
+runTest ./mixingPopulationBalance/case \
+    Test-MixingPopulationBalance
+
+# The same population as volume fractions on a length, with particles
+# formed at a constant rate in both environments: the mean moments grow by
+# J pi/6 x_0^(k + 3) t, and those weighted by the mixture fraction by <xi>
+# times that
+runTest ./mixingPopulationBalance/caseNucleation \
+    Test-MixingPopulationBalance
+
+# The same mixing of a mixture fraction and of a composition conditioned on
+# it: the means are conserved and the variance and the covariance decay at
+# Cphi epsilon/k
+runTest ./mixingModels/conditionalMixing/case \
+    Test-ConditionalMixing
+
+# The chemistry of OpenFOAM solved in every environment of the mixture
+# fraction: A = B at a constant rate, so every moment <xi^k Y_A> decays at
+# that rate, the mass fractions sum to one, and, with the enthalpy linear in
+# the mixture fraction, the temperature of the cell is the mean of those of
+# the environments; with IEM on, the mean still decays at the rate, and an
+# enthalpy carried as a coordinate stays linear in the mixture fraction
+runTest ./mixingModels/conditionalReaction/isothermal \
+    Test-ConditionalReaction
+
+runTest ./mixingModels/conditionalReaction/linearEnthalpy \
+    Test-ConditionalReaction
+
+runTest ./mixingModels/conditionalReaction/mixing \
+    Test-ConditionalReaction
+
+runTest ./mixingModels/conditionalReaction/conditionalEnthalpy \
+    Test-ConditionalReaction
+
+# The moments generateMoments gives a mixture fraction and the compositions
+# conditioned on it where two streams have only mixed: those of a beta
+# distribution, of one value and of given nodes, the compositions linear in
+# the mixture fraction between the streams
+runTest ./momentGeneration/mixtureFractionStreams/case \
+    Test-MixtureFractionStreams
+
+# Moments of a size distribution from the volume fraction and the diameter
+# of each node, on the cells, a patch and a set of cells
+runTest ./momentGeneration/alphaAndDiameter/case \
+    Test-AlphaAndDiameter
+
+# The moments computeMoments computes from the nodes of a univariate
+# quadrature, of one of velocities and of one of a size and velocities, those
+# of the distributions their moments are of
+runTest ./computeMoments \
+    ./Allrun
+
+# An entry supports of a length other than the number of coordinates of the
+# quadrature has to be refused
+runFailingTest ./computeMoments/refusedSupports \
+    computeMoments "needs one support per coordinate" 60
+
+# Diameters and volume fraction of the phase of the velocity-distribution
+# solvers, where the size is a volume and where it is a mass
+runTest ./vdfPhaseModel/caseVolume \
+    Test-VdfPhaseModel
+runTest ./vdfPhaseModel/caseMass \
+    Test-VdfPhaseModel
+
+# The same where the size is a length, and where it is a mass with the
+# weights as volume fractions
+runTest ./vdfPhaseModel/caseLength \
+    Test-VdfPhaseModel
+runTest ./vdfPhaseModel/caseVolumeFractionMass \
+    Test-VdfPhaseModel
+
+if [ "$nFail" -gt 0 ]
+then
+    echo "$nFail test(s) failed:$failed"
+    exit 1
+fi
+
+echo "All tests passed"
 
 #------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -67,17 +67,17 @@ IxFuncHeader(0,1,1)
 IxFuncHeader(1,0,1)
 {
     Ix(1,0,1) =
-      - (2.0*omegaPow[2]/35.0)*(gMagSqr + 2.0*gPow[2].z())
-        *(gPow[1].x() + vPow[1].z())
-      + (4.0*omegaPow[1]/15.0)*gPow[1].x()*gPow[1].z()*vPow[1].x();
+      - (2.0*omegaPow[2]/35.0)*(gMagSqr + 2.0*gPow[2].x())*gPow[1].z()
+      + (4.0*omegaPow[1]/15.0)*gPow[1].x()*gPow[1].z()*vPow[1].x()
+      + (2.0*omegaPow[1]/15.0)*(gMagSqr + 2.0*gPow[2].x())*vPow[1].z();
 }
 
 IxFuncHeader(1,1,0)
 {
     Ix(1,1) =
-      - (2.0*omegaPow[2]/35.0)*(gMagSqr + 2.0*gPow[2].y())
-        *(gPow[1].x() + vPow[1].y())
-      + (4.0*omegaPow[1]/15.0)*gPow[1].x()*gPow[1].y()*vPow[1].x();
+      - (2.0*omegaPow[2]/35.0)*(gMagSqr + 2.0*gPow[2].x())*gPow[1].y()
+      + (4.0*omegaPow[1]/15.0)*gPow[1].x()*gPow[1].y()*vPow[1].x()
+      + (2.0*omegaPow[1]/15.0)*(gMagSqr + 2.0*gPow[2].x())*vPow[1].y();
 }
 
 IxFuncHeader(0,2,0)
@@ -109,7 +109,7 @@ IxFuncHeader(0,1,2)
 {
     Ix(0,1,2) =
         (8.0*omegaPow[3]/315.0)
-       *(3.0*gMagSqr + 2.0*gPow[2].z())*gPow[1].x()*gPow[1].y()
+       *(gMagSqr + 2.0*gPow[2].z())*gPow[1].x()*gPow[1].y()
       - (2.0*omegaPow[2]/35.0)
        *(
            (gMagSqr + 2.0*gPow[2].z())*gPow[1].x()*vPow[1].y()
@@ -121,9 +121,9 @@ IxFuncHeader(0,1,2)
 
 IxFuncHeader(0,2,1)
 {
-    Ix(0,1,2) =
+    Ix(0,2,1) =
         (8.0*omegaPow[3]/315.0)
-       *(3.0*gMagSqr + 2.0*gPow[2].y())*gPow[1].x()*gPow[1].z()
+       *(gMagSqr + 2.0*gPow[2].y())*gPow[1].x()*gPow[1].z()
       - (2.0*omegaPow[2]/35.0)
        *(
            (gMagSqr + 2.0*gPow[2].y())*gPow[1].x()*vPow[1].z()
@@ -155,7 +155,7 @@ IxFuncHeader(1,0,2)
       - (2.0*omegaPow[2]/35.0)
        *(
            (gMagSqr + 2.0*gPow[2].z())*gPow[1].x()*vPow[1].x()
-         + (gMagSqr + 2.0*gPow[2].x())*gPow[1].z()*vPow[1].z()
+         + 2.0*(gMagSqr + 2.0*gPow[2].x())*gPow[1].z()*vPow[1].z()
         )
       + (2.0*omegaPow[1]/15.0)
        *(
@@ -168,14 +168,14 @@ IxFuncHeader(1,1,1)
 {
     Ix(1,1,1) =
         (8.0*omegaPow[3]/315.0)
-       *(3.0*gMagSqr + 2.0*gPow[2].x())*gPow[1].y()*gPow[1].z()
+       *(gMagSqr + 2.0*gPow[2].x())*gPow[1].y()*gPow[1].z()
       - (2.0*omegaPow[2]/35.0)
        *(
             2.0*gPow[1].x()*gPow[1].y()*gPow[1].z()*vPow[1].x()
           + (gMagSqr + 2.0*gPow[2].x())
            *(gPow[1].y()*vPow[1].z() + gPow[1].z()*vPow[1].y())
         )
-      + (4.0*omegaPow[1]/15.0)
+      + (2.0*omegaPow[1]/15.0)
        *(
            2.0*gPow[1].x()*vPow[1].x()
           *(gPow[1].y()*vPow[1].z() + gPow[1].z()*vPow[1].y())
@@ -195,7 +195,7 @@ IxFuncHeader(1,2,0)
       - (2.0*omegaPow[2]/35.0)
        *(
            (gMagSqr + 2.0*gPow[2].y())*gPow[1].x()*vPow[1].x()
-         + (gMagSqr + 2.0*gPow[2].x())*gPow[1].y()*vPow[1].y()
+         + 2.0*(gMagSqr + 2.0*gPow[2].x())*gPow[1].y()*vPow[1].y()
         )
       + (2.0*omegaPow[1]/15.0)
        *(
@@ -240,7 +240,7 @@ IxFuncHeader(2,1,0)
 IxFuncHeader(3,0,0)
 {
     Ix(3) =
-        (2.0*omegaPow[2]/315.0)
+        (2.0*omegaPow[3]/315.0)
        *(3.0*sqr(gMagSqr) + 24.0*gMagSqr*gPow[2].x() + 8.0*gPow[4].x())
       - (6.0*omegaPow[2]/35.0)
        *(3.0*gMagSqr + 2.0*gPow[2].x())*gPow[1].x()*vPow[1].x()

@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -55,7 +55,84 @@ namespace collisionKernels
 // * * * * * * * * * * * * * Protected Functions * * * * * * * * * * * * * * //
 
 Foam::symmTensor
-Foam::populationBalanceSubModels::collisionKernels::BGKCollision::covariance
+Foam::populationBalanceSubModels::collisionKernels::BGKCollision::identity()
+const
+{
+    symmTensor I(Zero);
+    I.xx() = 1;
+
+    if (nDimensions_ > 1)
+    {
+        I.yy() = 1;
+
+        if (nDimensions_ > 2)
+        {
+            I.zz() = 1;
+        }
+    }
+
+    return I;
+}
+
+
+Foam::symmTensor
+Foam::populationBalanceSubModels::collisionKernels::BGKCollision
+::cellCovariance
+(
+    const label celli,
+    const scalar& u,
+    const scalar& v,
+    const scalar& w
+) const
+{
+    symmTensor sigma(Zero);
+
+    const volVelocityMomentFieldSet& moments = quadrature_.moments();
+    scalar m0 = max(moments(0)[celli], SMALL);
+    sigma.xx() = moments(2)[celli]/m0 - sqr(u);
+
+    if (nDimensions_ > 1)
+    {
+        sigma.xy() = moments(1,1)[celli]/m0 - u*v;
+        sigma.yy() = moments(0,2)[celli]/m0 - sqr(v);
+
+        if (nDimensions_ > 2)
+        {
+            sigma.xz() = moments(1,0,1)[celli]/m0 - u*w;
+            sigma.yz() = moments(0,1,1)[celli]/m0 - v*w;
+            sigma.zz() = moments(0,0,2)[celli]/m0 - sqr(w);
+        }
+    }
+
+    // A component without spread has no covariance with the others
+    if (sigma.xx() < 0)
+    {
+        sigma.xx() = 0;
+        sigma.xy() = 0;
+        sigma.xz() = 0;
+    }
+
+    if (sigma.yy() < 0)
+    {
+        sigma.yy() = 0;
+        sigma.xy() = 0;
+        sigma.yz() = 0;
+    }
+
+    if (sigma.zz() < 0)
+    {
+        sigma.zz() = 0;
+        sigma.xz() = 0;
+        sigma.yz() = 0;
+    }
+
+    return sigma;
+}
+
+
+Foam::symmTensor
+Foam::populationBalanceSubModels::collisionKernels::BGKCollision
+::equilibriumCovariance
 (
     const label celli,
     const scalar& u,
@@ -63,27 +140,20 @@ Foam::populationBalanceSubModels::collisionKernels::BGKCollision::covariance
     const scalar& w
 )
 {
-    symmTensor sigma(Zero);
-
-    const volVelocityMomentFieldSet& moments = quadrature_.moments();
-    scalar m0 = max(moments(0)[celli], SMALL);
-    sigma.xx() = max(moments(2)[celli]/m0 - sqr(u), scalar(0));
-
-    if (nDimensions_ > 1)
-    {
-        sigma.xy() = moments(1,1)[celli]/m0 - u*v;
-        sigma.yy() = max(moments(0,2)[celli]/m0 - sqr(v), scalar(0));
-
-        if (nDimensions_ > 2)
-        {
-            sigma.xz() = moments(1,0,1)[celli]/m0 - u*w;
-            sigma.yz() = moments(0,1,1)[celli]/m0 - v*w;
-            sigma.zz() = max(moments(0,0,2)[celli]/m0 - sqr(w), scalar(0));
-        }
-    }
-
-    return sigma;
+    // The granular temperature, which elastic collisions conserve
+    return (tr(cellCovariance(celli, u, v, w))/nDimensions_)*identity();
 }
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::collisionKernels::BGKCollision::tau
+(
+    const label
+) const
+{
+    return tauCollisional_.value();
+}
+
 
 Foam::symmTensor
 Foam::populationBalanceSubModels::collisionKernels::BGKCollision::covariance
@@ -147,10 +217,11 @@ void Foam::populationBalanceSubModels::collisionKernels::BGKCollision
             }
         }
 
-        symmTensor sigma = covariance(celli, u, v, w);
+        symmTensor sigma = equilibriumCovariance(celli, u, v, w);
 
-        // Temporay moments
-        mappedScalarList tmpMoments(momentOrders_.size(), momentOrders_);
+        // Equilibrium moments, from zero. The constructor checks that every
+        // moment of the list has a function that writes it.
+        mappedScalarList tmpMoments(momentOrders_.size(), momentOrders_, Zero);
 
         // Compute equilibrium distribuition moments given mean velocity
         // and covariance tensor
@@ -173,6 +244,17 @@ void Foam::populationBalanceSubModels::collisionKernels::BGKCollision
         Meq_[mi][celli] = Zero;
     }
 
+    // A cell that carries no particles has no collisions. The test is on
+    // the volume fraction, which is dimensionless and so does not have to
+    // be chosen against the size of the particles of the case, and not on
+    // a diameter, which does. Without it the size abscissae of an empty
+    // cell collapse on the minimum diameter, and the ratio of diameters of
+    // the collision time scale, which is cubed, is then unbounded.
+    if (m0 < minM0_)
+    {
+        return;
+    }
+
     // Construct conditional moments
     forAll(velocityMoments_, sizei)
     {
@@ -186,9 +268,6 @@ void Foam::populationBalanceSubModels::collisionKernels::BGKCollision
             }
         }
     }
-
-    // Continuous phase volume fraction used for radial distribution
-    scalar alphac = 1.0 - m0;
 
     // Particle diameters
     scalarList ds(nSizes_);
@@ -253,8 +332,13 @@ void Foam::populationBalanceSubModels::collisionKernels::BGKCollision
                 }
             }
 
+            // The covariance of the size, and not the relaxation tensor
+            // of the model: the pair equilibrium below is built from it
+            // with its own restitution factors, so a covariance that
+            // already carries them, as the one of esBGK does, would apply
+            // the inelasticity of the collision twice.
             Sigmas[sizei] =
-                covariance
+                BGKCollision::covariance
                 (
                     velocityMoments_[sizei],
                     Us[sizei].x(),
@@ -264,47 +348,52 @@ void Foam::populationBalanceSubModels::collisionKernels::BGKCollision
         }
     }
 
-    scalar alphard(0);
+    // The radial distribution of a pair is that of Santos et al., on the
+    // Sauter mean diameter of the sizes that carry particles, those that
+    // collide below; the weight of a size is its volume fraction, so that
+    // the diameter is sum_k w_k/sum_k (w_k/d_k)
+    scalar sumW = 0;
+    scalar sumWByD = 0;
 
-    forAll(velocityMoments_, sizei)
+    forAll(weights, sizei)
     {
-        alphard += weights[sizei]/ds[sizei];
+        if (weights[sizei] > minM0_)
+        {
+            sumW += weights[sizei];
+            sumWByD += weights[sizei]/ds[sizei];
+        }
     }
+
+    const scalar d32 = sumWByD > 0 ? sumW/sumWByD : scalar(0);
 
     // Compute source term coefficients and pair equilibrium distributions
     forAll(velocityMoments_, sizei)
     {
         scalar di = ds[sizei];
         scalar Vi = Foam::constant::mathematical::pi/6.0*pow3(di);
-        scalar ni= weights[sizei]/Vi;
 
         forAll(velocityMoments_, sizej)
         {
-            scalar m0ij = weights[sizei] + weights[sizej];
-
-            //- Do not compute null moment sets
-            if (m0ij > minM0_)
+            //- Do not compute null moment sets. Both sizes are required,
+            //  and not only their sum: a size that carries no particles
+            //  has no collisions, and its mean velocity and its covariance
+            //  are left null above rather than computed.
+            if (weights[sizei] > minM0_ && weights[sizej] > minM0_)
             {
                 scalar dj = ds[sizej];
                 scalar Vj = Foam::constant::mathematical::pi/6.0*pow3(dj);
-                scalar nj = weights[sizej]/Vj;
                 scalar dij = (di + dj)*0.5;
 
                 vector Uij = Us[sizei];
                 symmTensor Sigmaij = Sigmas[sizei];
 
-                scalar xi = Foam::constant::mathematical::pi*(ni*sqr(di) 
-                    + nj*sqr(dj))/6.0;
-
-                scalar g0ij =
-                    1.0/alphac
-                  + 1.5*xi*di*dj/(sqr(alphac)*(dij))
-                  + 0.5*sqr(xi)/pow3(alphac)*sqr(di*dj/dij);
+                const scalar g0ij = g0Pair(m0, d32, di, dj);
 
                 if (sizei == sizej)
                 {
                     // Total granular temperature
-                    scalar Thetai = max(tr(Sigmas[sizei]), scalar(0));
+                    scalar Thetai =
+                        max(tr(Sigmas[sizei]), scalar(0))/nDimensions_;
                     symmTensor Si = Sigmas[sizei] + symmTensor::I*Thetai;
 
                     // Covariance tensor
@@ -318,49 +407,39 @@ void Foam::populationBalanceSubModels::collisionKernels::BGKCollision
                 }
                 else
                 {
-                    const mappedScalarList& vmi = velocityMoments_[sizei];
-                    const mappedScalarList& vmj = velocityMoments_[sizej];
+                    // Granular temperatures of the two sizes
+                    scalar Thetai =
+                        max(tr(Sigmas[sizei]), scalar(0))/nDimensions_;
 
-                    // Total granular temperature
+                    scalar Thetaj =
+                        max(tr(Sigmas[sizej]), scalar(0))/nDimensions_;
+
+                    // Energy of the pair, the mean square of a component of
+                    // the relative velocity of the two sizes (Kong and Fox,
+                    // 2020, Eq. 21; Fox et al., 2024, Eq. A.6, in three
+                    // dimensions),
+                    // E_ij = Theta_i + Theta_j + |U_i - U_j|^2/n_D,
+                    // which does not depend on the amount of either size.
+                    // The rate of Eq. A.7 of Fox et al. (2024),
+                    // 24 g_ij alpha_j chi_ij^3 sqrt(E_ij)/(sqrt(2 pi) d_ij),
+                    // is that below with Theta_ij = E_ij/2.
                     scalar Thetaij =
-                        max
-                        (
-                            (vmi(2) + vmj(2))/m0ij
-                          - sqr((vmi(1) + vmj(1))/m0ij),
-                            scalar(0)
-                        );
+                        0.5*(Thetai + Thetaj)
+                      + 0.5*magSqr(Us[sizei] - Us[sizej])/nDimensions_;
 
-                    if (nDimensions_ > 1)
-                    {
-                        Thetaij +=
-                            max
-                            (
-                                (vmi(0,2) + vmj(0,2))/m0ij
-                              - sqr((vmi(0,1) + vmj(0,1))/m0ij),
-                                scalar(0)
-                            );
-                    }
-
-                    if (nDimensions_ > 2)
-                    {
-                        Thetaij +=
-                            max
-                            (
-                                (vmi(0,0,2) + vmj(0,0,2))/m0ij
-                              - sqr((vmi(0,0,1) + vmj(0,0,1))/m0ij),
-                                scalar(0)
-                            );
-                    }
-
-                    Thetaij /= nDimensions_;
-
+                    // Second moment tensor of the pair. Its trace is the
+                    // sum of the traces of the two covariances and the
+                    // energy of the relative motion of their means, which
+                    // is what leaves the energy of the pair unchanged when
+                    // e is one. The relative motion enters it isotropic,
+                    // as it does E_ij above (Fox et al., 2024, Eq. A.6). It
+                    // is the tensor of the branch above when the two sizes
+                    // are the same.
                     symmTensor Sij =
-                        0.5
-                       *(
-                            Sigmas[sizei]
-                          + Sigmas[sizej]
-                          + symmTensor::one*Thetaij
-                        );
+                        0.5*(Sigmas[sizei] + Sigmas[sizej])
+                      + symmTensor::I*0.5*(Thetai + Thetaj)
+                      + symmTensor::I*0.5
+                       *magSqr(Us[sizej] - Us[sizei])/nDimensions_;
 
                     scalar XiPow3 = pow3(dij/dj);
                     scalar massi = Vi*rhos_[sizei];
@@ -462,8 +541,69 @@ Foam::populationBalanceSubModels::collisionKernels::BGKCollision::BGKCollision
     ),
     Meq_(momentOrders_.size(), momentOrders_),
     Ks_(nSizes_, scalarList(nSizes_, Zero)),
-    minM0_(dict.lookupOrDefault("minM0", SMALL))
+    implicitDeltaT_(0)
 {
+    // The equilibrium is that of the velocity, for each size where there
+    // is one: a moment in another coordinate has none
+    if
+    (
+        quadrature.nodes()[0].scalarIndexes().size()
+      > (sizeIndex_ != -1 ? 1 : 0)
+    )
+    {
+        FatalIOErrorInFunction(dict)
+            << "The " << typeName << " collision kernels are available for "
+            << "a velocity distribution with no internal coordinate other "
+            << "than the size." << exit(FatalIOError);
+    }
+
+    // The first-order terms are those of the Boltzmann collision integral
+    if (dict.lookupOrDefault("Enskog", false))
+    {
+        FatalIOErrorInFunction(dict)
+            << "The first-order terms of the collision integral (Enskog on) "
+            << "are available with the Boltzmann collision kernel."
+            << exit(FatalIOError);
+    }
+
+    // The kernel relaxes to a Maxwellian at the temperature of the cell and
+    // is elastic: a restitution coefficient other than one in the
+    // dictionary is reported and not used. esBGK, derived from this class,
+    // reads it, so the test is on the selected kernel, typeName being that
+    // of this class whatever class is constructed.
+    const bool selected = word(dict.lookup("collisionKernel")) == typeName;
+
+    // Without a size coordinate the time scale is an input of the case
+    if (selected && nSizes_ == 0 && !dict.found("tau"))
+    {
+        FatalIOErrorInFunction(dict)
+            << "The " << typeName << " collision kernel without a size "
+            << "coordinate needs its collisional time scale, the entry tau."
+            << exit(FatalIOError);
+    }
+
+    if (selected && nSizes_ == 0 && tauCollisional_.value() <= 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The collisional time scale tau = " << tauCollisional_.value()
+            << " is not positive." << exit(FatalIOError);
+    }
+
+    if (selected && dict.found("e"))
+    {
+        const scalar eDict = readScalar(dict.lookup("e"));
+
+        if (mag(eDict - 1.0) > SMALL)
+        {
+            WarningInFunction
+                << "The " << typeName << " collision kernel is elastic, "
+                << "and the restitution coefficient e = " << eDict
+                << " of the dictionary is not used." << nl
+                << "    Select the esBGK kernel for an inelastic "
+                << "collision, or remove the entry." << endl;
+        }
+    }
+
     if (nSizes_ > 0)
     {
         implicit_ = false;
@@ -499,8 +639,14 @@ Foam::populationBalanceSubModels::collisionKernels::BGKCollision::BGKCollision
         );
     }
 
-    // Add required equilibrium moment functions
-    mappedLabelList map(velocityMomentOrders_.size(), velocityMomentOrders_, 0);
+    // Equilibrium moment functions. Without a size coordinate they write the
+    // list of the moments of the set; with one, the list of the velocity
+    // moments of the equilibrium of every pair of sizes. A function is added
+    // when its moment is an element of that list, and the element is marked.
+    const labelListList& equilibriumOrders =
+        nSizes_ > 0 ? velocityMomentOrders_ : momentOrders_;
+
+    mappedLabelList map(equilibriumOrders.size(), equilibriumOrders, 0);
 
     addMomentFunction1(map, equilibriumMomentFunctions_, 0)
 
@@ -569,11 +715,45 @@ Foam::populationBalanceSubModels::collisionKernels::BGKCollision::BGKCollision
     addMomentFunction2(map, equilibriumMomentFunctions_, 5,1)
 
     addMomentFunction3(map, equilibriumMomentFunctions_, 0,2,5)
-    addMomentFunction3(map, equilibriumMomentFunctions_, 0,5,1)
+    addMomentFunction3(map, equilibriumMomentFunctions_, 0,5,2)
     addMomentFunction3(map, equilibriumMomentFunctions_, 2,0,5)
     addMomentFunction2(map, equilibriumMomentFunctions_, 2,5)
     addMomentFunction3(map, equilibriumMomentFunctions_, 5,0,2)
     addMomentFunction2(map, equilibriumMomentFunctions_, 5,2)
+
+    // A moment of the list left unmarked has no equilibrium, and the kernel
+    // does not close the moment set
+    labelListList missingOrders;
+
+    forAll(map, mi)
+    {
+        if (map[mi] == 0)
+        {
+            missingOrders.append(equilibriumOrders[mi]);
+        }
+    }
+
+    if (missingOrders.size())
+    {
+        FatalIOErrorInFunction(dict)
+            << "The " << word(dict.lookup("collisionKernel"))
+            << " collision kernel has no equilibrium for the "
+            << (nSizes_ > 0 ? "velocity moments" : "moments")
+            << " of orders" << nl;
+
+        forAll(missingOrders, mi)
+        {
+            FatalIOError
+                << "        " << missingOrders[mi] << nl;
+        }
+
+        FatalIOError
+            << "    of the moment set." << nl
+            << "    Its equilibria cover the velocity moment sets of "
+            << "CHyQMOM and CHyQMOMPlus, in one, two and three dimensions, "
+            << "with or without a size coordinate." << nl
+            << exit(FatalIOError);
+    }
 
     if (nSizes_ > 0)
     {
@@ -654,15 +834,8 @@ Foam::tmp<Foam::fvScalarMatrix>
 Foam::populationBalanceSubModels::collisionKernels::BGKCollision
 ::implicitCollisionSource(const volVelocityMoment& m) const
 {
-    if (implicit_)
-    {
-        return
-        (
-            Meq_(m.cmptOrders())/tauCollisional_
-          - fvm::Sp(1.0/tauCollisional_, m)
-        );
-    }
-
+    // No source in the transport of the moments: the implicit kernel
+    // relaxes the transported moments
     return tmp<fvScalarMatrix>
     (
         new fvScalarMatrix
@@ -672,4 +845,77 @@ Foam::populationBalanceSubModels::collisionKernels::BGKCollision
         )
     );
 }
+
+
+void Foam::populationBalanceSubModels::collisionKernels::BGKCollision::relax
+(
+    volVelocityMomentFieldSet& moments,
+    const scalar deltaT
+)
+{
+    if (!implicit_)
+    {
+        return;
+    }
+
+    // The equilibrium is built on the moments of the quadrature
+    if (&moments != &quadrature_.moments())
+    {
+        FatalErrorInFunction
+            << "The moments to relax are not those of the quadrature of "
+            << "the kernel." << abort(FatalError);
+    }
+
+    // The collisions conserve the number and the momentum: the moments of
+    // order two and above in the velocity are relaxed
+    boolList relaxed(moments.size(), false);
+
+    forAll(moments, mi)
+    {
+        label order = 0;
+
+        forAll(velocityIndexes_, cmpt)
+        {
+            order += momentOrders_[mi][velocityIndexes_[cmpt]];
+        }
+
+        relaxed[mi] = order > 1;
+    }
+
+    // The equilibrium of the end of the step: its number and mean velocity
+    // are those of the transported moments, its covariance that of
+    // equilibriumCovariance over the step
+    implicitDeltaT_ = deltaT;
+
+    forAll(moments[0], celli)
+    {
+        // A cell that carries no particles has no collisions
+        if (moments(0)[celli] < minM0_)
+        {
+            continue;
+        }
+
+        updateCells(celli);
+
+        const scalar r = deltaT/tau(celli);
+
+        forAll(moments, mi)
+        {
+            if (relaxed[mi])
+            {
+                moments[mi][celli] =
+                    (moments[mi][celli] + r*Meq_[mi][celli])/(1 + r);
+            }
+        }
+    }
+
+    implicitDeltaT_ = 0;
+
+    forAll(moments, mi)
+    {
+        moments[mi].correctBoundaryConditions();
+    }
+}
+
+
 // ************************************************************************* //

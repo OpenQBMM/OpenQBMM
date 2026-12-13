@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -35,16 +38,21 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     defineTypeNameAndDebug(wallLubricationModel, 0);
     defineRunTimeSelectionTable(wallLubricationModel, dictionary);
 }
+}
 
-const Foam::dimensionSet Foam::wallLubricationModel::dimF(1, -2, -2, 0, 0);
+const Foam::dimensionSet
+Foam::denseAG::wallLubricationModel::dimF(1, -2, -2, 0, 0);
 
 
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
-Foam::tmp<Foam::volVectorField> Foam::wallLubricationModel::zeroGradWalls
+Foam::tmp<Foam::volVectorField>
+Foam::denseAG::wallLubricationModel::zeroGradWalls
 (
     tmp<volVectorField> tFi
 ) const
@@ -69,7 +77,7 @@ Foam::tmp<Foam::volVectorField> Foam::wallLubricationModel::zeroGradWalls
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallLubricationModel::wallLubricationModel
+Foam::denseAG::wallLubricationModel::wallLubricationModel
 (
     const dictionary& dict,
     const phasePair& pair
@@ -82,13 +90,13 @@ Foam::wallLubricationModel::wallLubricationModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallLubricationModel::~wallLubricationModel()
+Foam::denseAG::wallLubricationModel::~wallLubricationModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volVectorField> Foam::wallLubricationModel::F
+Foam::tmp<Foam::volVectorField> Foam::denseAG::wallLubricationModel::F
 (
     const label nodei,
     const label nodej
@@ -98,7 +106,7 @@ Foam::tmp<Foam::volVectorField> Foam::wallLubricationModel::F
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::wallLubricationModel::Ff
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::wallLubricationModel::Ff
 (
     const label nodei,
     const label nodej

@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +27,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::univariatePDFTransportModel
+    Foam::PDFTransportModels::univariatePDFTransportModel
 
 Description
     Solve a univariate PDF transport equation with the quadrature method of
@@ -65,11 +65,16 @@ protected:
 
     // Protected data
 
-        //- Univariate quadrature approximation used to solve PDF transport
+        //- Univariate quadrature approximation of the distribution
         scalarQuadratureApproximation quadrature_;
 
         //- Moment advection
         autoPtr<univariateMomentAdvection> momentAdvection_;
+
+        //- Whether the advection is integrated in time with the strong
+        //  stability preserving Runge-Kutta scheme of second order, rather
+        //  than with the explicit Euler step
+        bool SSPRK2_;
 
     // Protected member functions
 
@@ -86,8 +91,13 @@ protected:
         //- Are moments updated due to sources
         virtual bool solveMomentSources() const = 0;
 
-        //- Is the realizable ode solver used to solve sources
+        //- Whether the realizable ODE solver integrates the sources
         virtual bool solveMomentOde() const = 0;
+
+        //- Advance the moments by the advection over the step with the
+        //  second-order strong stability preserving Runge-Kutta scheme,
+        //  then by the implicit source from the advected moments
+        void solveSSPRK2();
 
 
 public:

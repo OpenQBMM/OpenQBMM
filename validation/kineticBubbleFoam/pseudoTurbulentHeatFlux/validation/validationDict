@@ -1,0 +1,64 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "validation";
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The temperature of the air through a fixed assembly of particles against
+// the balance of its energy with the pseudo-turbulent heat flux of the
+// model of Subramaniam (Peng et al. 2019, eq. 20), and the same balance
+// without it, for the size of the effect
+
+figures
+{
+    temperature
+    {
+        xLabel      "Position, $x$ [m]";
+        yLabel      "Temperature of the air, $T$ [K]";
+        xRange      (0 0.0075);
+        legend      "upper right";
+
+        curves
+        {
+            reference
+            {
+                file        "profile.dat";
+                y           "c2";
+                label       "energy balance with the pseudo-turbulent heat flux";
+                color       "#1d1f20";
+                style       dashed;
+            }
+            noPT
+            {
+                file        "profileNoPT.dat";
+                y           "c2";
+                label       "energy balance without it";
+                color       "#5b5c60";
+                style       dotted;
+            }
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/line_T.air_alpha.particles.xy";
+                y           "c2";
+                label       "OpenQBMM";
+                compare
+                {
+                    reference   0.001;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

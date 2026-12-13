@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace virtualMassModels
 {
     defineTypeNameAndDebug(noVirtualMass, 0);
     addToRunTimeSelectionTable(virtualMassModel, noVirtualMass, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::virtualMassModels::noVirtualMass::noVirtualMass
+Foam::denseAG::virtualMassModels::noVirtualMass::noVirtualMass
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -56,14 +62,14 @@ Foam::virtualMassModels::noVirtualMass::noVirtualMass
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::virtualMassModels::noVirtualMass::~noVirtualMass()
+Foam::denseAG::virtualMassModels::noVirtualMass::~noVirtualMass()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::virtualMassModels::noVirtualMass::Cvm
+Foam::denseAG::virtualMassModels::noVirtualMass::Cvm
 (
     const label nodei,
     const label nodej
@@ -74,7 +80,7 @@ Foam::virtualMassModels::noVirtualMass::Cvm
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::virtualMassModels::noVirtualMass::Cvm() const
+Foam::denseAG::virtualMassModels::noVirtualMass::Cvm() const
 {
     const fvMesh& mesh(this->pair_.phase1().mesh());
 
@@ -97,7 +103,7 @@ Foam::virtualMassModels::noVirtualMass::Cvm() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::virtualMassModels::noVirtualMass::K
+Foam::denseAG::virtualMassModels::noVirtualMass::K
 (
     const label nodei,
     const label nodej
@@ -108,7 +114,7 @@ Foam::virtualMassModels::noVirtualMass::K
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::virtualMassModels::noVirtualMass::K() const
+Foam::denseAG::virtualMassModels::noVirtualMass::K() const
 {
     return Cvm()*dimensionedScalar("zero", dimDensity, 0);
 }

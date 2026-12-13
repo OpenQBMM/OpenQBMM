@@ -1,0 +1,90 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// The diameter of the two nodes of the bubbles of carbon dioxide, 2 and 4 mm
+// when they enter, along the column of water at the last time, held against
+// the one of the equation of the mass of a bubble of each node along its
+// path, followed in time from the sparger on the velocities, the
+// temperatures, the pressure and the carbon dioxide dissolved in the water
+// the run has where the bubble is when it is there (dissolutionProfile):
+// the carbon dioxide dissolving with the coefficient of Higbie towards the
+// solubility of Henry's law, while the water takes it up. The smaller
+// bubbles dissolve entirely on their way up, at 0.28 m. Above, the node
+// carries a thousandth of the gas, the spread the first-order transport gives
+// the sizes of the other node, which the two nodes of the quadrature take up,
+// and it is drawn where it carries more than 1e-4 of the volume. The two
+// agree to 0.2 % and 0.05 % rms, held to 1 % and 0.5 %.
+figures
+{
+    diameter
+    {
+        xLabel      "Height, $y$ [m]";
+        yLabel      "Diameter of the bubbles, $d$ [mm]";
+        xRange      (0 0.4);
+        legend      "upper right";
+
+        curves
+        {
+            reference0
+            {
+                file        "dissolution_node0.dat";
+                y           "1e3*c2";
+                label       "mass along the path, 2 mm";
+                color       "#1d1f20";
+                style       dashed;
+            }
+
+            reference1
+            {
+                file        "dissolution_node1.dat";
+                y           "1e3*c2";
+                label       "mass along the path, 4 mm";
+                color       "#5b5c60";
+                style       dashed;
+            }
+
+            OpenQBMM0
+            {
+                file        "../postProcessing/sampleDict/*/column_*.xy";
+                y           "1e3*c8 if c6 > 1e-4 else None";
+                label       "OpenQBMM, 2 mm";
+
+                compare
+                {
+                    reference0      0.01;
+                }
+            }
+
+            OpenQBMM1
+            {
+                file        "../postProcessing/sampleDict/*/column_*.xy";
+                y           "1e3*c9 if c7 > 1e-4 else None";
+                label       "OpenQBMM, 4 mm";
+
+                compare
+                {
+                    reference1      0.005;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

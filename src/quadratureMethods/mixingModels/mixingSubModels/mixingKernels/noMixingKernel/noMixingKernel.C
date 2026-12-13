@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -60,10 +60,11 @@ Foam::mixingSubModels::mixingKernels::noMixingKernel::noMixingKernel
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const volScalarMomentFieldSet& moments
+    const labelListList& momentOrders,
+    const UPtrList<const volScalarField>& moments
 )
 :
-    mixingKernel(dict, mesh, moments)
+    mixingKernel(dict, mesh, momentOrders, moments)
 {}
 
 
@@ -79,7 +80,7 @@ Foam::mixingSubModels::mixingKernels::noMixingKernel
 Foam::scalar
 Foam::mixingSubModels::mixingKernels::noMixingKernel::mixingSource
 (
-    const label& momentOrder,
+    const labelList& momentOrder,
     const label celli,
     const label environment
 ) const

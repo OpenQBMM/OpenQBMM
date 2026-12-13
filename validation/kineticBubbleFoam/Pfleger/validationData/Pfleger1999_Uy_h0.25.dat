@@ -1,0 +1,20 @@
+# Time-averaged vertical velocity of the liquid across the width of the
+# column of Pfleger, Gomes, Gilbert and Wagner (1999), Hydrodynamic
+# simulations of laboratory scale bubble columns fundamental studies of the
+# Eulerian-Eulerian modelling approach, Chemical Engineering Science 54,
+# 5091-5099: the LDA measurements (black circles) of the figure of the
+# vertical fluid velocity at h = 0.25 m, digitised on 2026-09-23 from the
+# figure by locating the circles and calibrating on the grid of the axes;
+# about 0.003 m in x and 0.005 m/s in the velocity.
+# x [m]   U_y [m/s]
+0.020 -0.036
+0.040 -0.034
+0.050 -0.014
+0.060 +0.015
+0.080 +0.095
+0.100 +0.109
+0.119 +0.079
+0.141 +0.009
+0.160 -0.037
+0.180 -0.059
+0.198 -0.023

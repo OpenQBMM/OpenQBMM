@@ -1,0 +1,82 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectFluid;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Water at 300 K, the solvent of the ammonia it takes up from the bubbles,
+// which has the density and the viscosity of the water, so that the
+// solution has them whatever its composition
+inertSpecie H2O;
+
+species (H2O NH3);
+
+H2O
+{
+    specie
+    {
+        molWeight   18.015;
+    }
+    equationOfState
+    {
+        R           3000;
+        rho0        1027;
+    }
+    thermodynamics
+    {
+        Cp          4180;
+        Hf          0;
+    }
+    transport
+    {
+        mu          8.5e-4;
+        Pr          5.8;
+    }
+}
+
+NH3
+{
+    specie
+    {
+        molWeight   17.031;
+    }
+    equationOfState
+    {
+        R           3000;
+        rho0        1027;
+    }
+    thermodynamics
+    {
+        Cp          4180;
+        Hf          0;
+    }
+    transport
+    {
+        mu          8.5e-4;
+        Pr          5.8;
+    }
+}
+
+// ************************************************************************* //

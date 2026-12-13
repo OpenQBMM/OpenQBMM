@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      advectionTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Particles of one size moving towards the right one of two symmetry planes,
+// the cells next to both empty at the start. Run twice, the second time with
+// nodes on the boundary that differ from those of the cells next to it, as the
+// quadrature of a patch, inverted from its own moments, may: the patch carries
+// the nodes of the cells alone
+beams
+(
+    { centre 0.6; width 0.6; alpha 1e-3; U (0.5 0.1 0); Theta (0.05 0.05 0); }
+);
+
+size            3e-4;
+
+// The particles returned by the walls widen the spread of the velocities
+// of the nodes: the step keeps a margin for it
+Co              0.3;
+
+steps           40;
+
+checks          (sizeRatio deltaTFactor factorLimit);
+
+// ************************************************************************* //

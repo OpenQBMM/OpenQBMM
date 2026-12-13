@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2014-2025 Alberto Passalacqua
+    Copyright (C) 2014-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,10 +24,22 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
-    Test-CHyQMOM.C
+    Test-CHyQMOMMomentInversion
 
 Description
-    Test the conditional hyperbolic moment inverion class.
+    Checks the conditional hyperbolic moment inversions CHyQMOM and
+    CHyQMOM+ in three dimensions.
+
+    The moments of a random quadrature of twenty-seven nodes are inverted by
+    both methods. Each must reproduce every moment of its own moment set to
+    1e-10 of the largest moment (checkMomentConservation). The other moments
+    of the quadrature are closed by the method, so they are reported and not
+    asserted.
+
+    A moment set of moments up to 1e206 must be inverted by CHyQMOM without
+    raising a floating point exception.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -40,45 +52,209 @@ Description
 #include "CHyQMOMMomentInversion.H"
 #include "CHyQMOMPlusMomentInversion.H"
 #include "Random.H"
+#include <cfenv>
+#include "multivariateMomentTest.H"
 
 using namespace Foam;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-int main(int argc, char *argv[])
+//- Invert a moment set of very large moments and check that it raises no
+//  floating point exception.
+//
+//  The set has zero-order moment one and second and fourth order moments
+//  of 1e102 and 1e206, as a size-conditioned inversion can hand over.
+//  Written as c2 c4 < c2^3 + c3^2, the realizability condition forms a
+//  product beyond the range of a double; written on the standardised
+//  moments, eta < 1 + q^2, it stays within it.
+//
+//  The check is on the exception flags rather than on the moments returned:
+//  an inversion that overflows still returns numbers, and the overflow is
+//  what stops a solver, since OpenFOAM traps it.
+void testExtremeMomentSet(const dictionary& dict)
+{
+    Info<< "\n\nInverting a moment set of very large moments" << endl;
+
+    const labelListList momentOrders
+    (
+        multivariateMomentInversions::CHyQMOM::getMomentOrders(3)
+    );
+
+    const labelListList nodeIndexes
+    (
+        multivariateMomentInversions::CHyQMOM::getNodeIndexes(3)
+    );
+
+    const scalarList values
+    ({
+        1.0,
+       -1.3784e+35,   1.08747e+35, -1.52797e+36,
+        3.63077e+102, 4.00183e+100, 4.00183e+100,
+        3.63077e+102, 4.00183e+100, 3.63077e+102,
+       -1.15483e+139, 1.87662e+139, -1.67508e+139,
+        5.04075e+205, 5.04075e+205, 5.04075e+205
+    });
+
+    multivariateMomentSet moments
+    (
+        momentOrders.size(),
+        momentOrders,
+        List<supportType>(3, supportType::R),
+        SMALL,
+        SMALL
+    );
+
+    forAll(momentOrders, mi)
+    {
+        moments(momentOrders[mi]) = values[mi];
+    }
+
+    multivariateMomentInversions::CHyQMOM inverter
+    (
+        dict, momentOrders, nodeIndexes, {0, 1, 2}
+    );
+
+    std::feclearexcept(FE_ALL_EXCEPT);
+
+    inverter.invert(moments);
+
+    const int raised =
+        std::fetestexcept(FE_OVERFLOW | FE_DIVBYZERO | FE_INVALID);
+
+    if (raised)
+    {
+        FatalErrorInFunction
+            << "The inversion of a moment set of very large moments raised "
+            << "a floating point exception." << nl
+            << "    Overflow: " << bool(raised & FE_OVERFLOW) << nl
+            << "    Division by zero: " << bool(raised & FE_DIVBYZERO) << nl
+            << "    Invalid: " << bool(raised & FE_INVALID) << nl
+            << exit(FatalError);
+    }
+
+    Info<< "  no floating point exception was raised" << endl;
+}
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+//- Invert the moments with the given method and assert that it conserves
+//  every moment of its own moment set
+template<class inversionType>
+void testInversion
+(
+    const word& what,
+    const dictionary& dict,
+    const multivariateMomentSet& moments,
+    const labelListList& momentOrders,
+    const labelListList& nodeIndexes,
+    const labelList& velocityIndexes,
+    const label nDims,
+    const scalar tolerance,
+    const labelListList& knownFailures = labelListList()
+)
+{
+    Info<< "\n\nInverting moments with " << what << endl;
+
+    inversionType inverter(dict, momentOrders, nodeIndexes, velocityIndexes);
+
+    if (!inverter.invert(moments))
+    {
+        FatalErrorInFunction
+            << "The inversion with " << what << " failed." << nl
+            << exit(FatalError);
+    }
+
+    const mappedScalarList& weights = inverter.weights();
+    const mappedVectorList& abscissae = inverter.velocityAbscissae();
+
+    mappedList<scalar> reconstructed(momentOrders.size(), momentOrders, Zero);
+
+    forAll(momentOrders, mi)
+    {
+        const labelList& momentOrder = momentOrders[mi];
+
+        scalar m = 0.0;
+
+        forAll(nodeIndexes, nodei)
+        {
+            const labelList& nodeIndex = nodeIndexes[nodei];
+
+            scalar cmpt = weights(nodeIndex);
+
+            for (label dimi = 0; dimi < nDims; dimi++)
+            {
+                cmpt *= pow(abscissae(nodeIndex)[dimi], momentOrder[dimi]);
+            }
+
+            m += cmpt;
+        }
+
+        reconstructed(momentOrder) = m;
+    }
+
+    // The moments of the method, which it has to conserve
+    const labelListList controlled(inversionType::getMomentOrders(nDims));
+
+    checkMomentConservation
+    (
+        reconstructed,
+        moments,
+        controlled,
+        tolerance,
+        what,
+        knownFailures
+    );
+
+    // The remaining moments of the quadrature are closed by the method
+    Info<< "\nMoments outside the set of " << what
+        << ", closed rather than conserved:" << endl;
+
+    forAll(momentOrders, mi)
+    {
+        const labelList& momentOrder = momentOrders[mi];
+
+        bool isControlled = false;
+
+        forAll(controlled, ci)
+        {
+            if (controlled[ci] == momentOrder)
+            {
+                isControlled = true;
+                break;
+            }
+        }
+
+        if (!isControlled)
+        {
+            Info<< "  " << momentName(momentOrder) << " = "
+                << reconstructed(momentOrder)
+                << ", of a quadrature with " << moments(momentOrder) << endl;
+        }
+    }
+}
+
+
+int main()
 {
     #include "createFields.H"
 
-    mappedList<scalarList> x
-    (
-        nNodes,
-        nodeIndexes,
-        scalarField(nDims, Zero)
-    );
-
+    mappedList<scalarList> x(nNodes, nodeIndexes, scalarField(nDims, Zero));
     mappedList<scalar> w(nNodes, nodeIndexes, 0.0);
+
+    // A fixed seed, so that the moments the inversions are asked for are the
+    // same on every run and on every machine
+    Random rndGen(20260904);
 
     forAll(x, nodei)
     {
-        w[nodei] = scalar(rand())/scalar(RAND_MAX);
+        w[nodei] = rndGen.sample01<scalar>();
+
         forAll(x[nodei], dimi)
         {
-            x[nodei][dimi] = 2.0*scalar(rand())/scalar(RAND_MAX) - 1.0;
+            x[nodei][dimi] = 2.0*rndGen.sample01<scalar>() - 1.0;
         }
     }
-
-//     scalar T = Foam::sqrt(2.0/3.0);
-//     vector U(1.0, 2.0, 2.0);
-//     x[0][0] = T + U.x();
-//     x[0][1] = T + U.y();
-//     x[0][2] = T + U.y();
-//     x[1][0] = -T + U.x();
-//     x[1][1] = -T + U.y();
-//     x[1][2] = -T + U.z();
-//     w[0] = 0.025;
-//     w[1] = 0.025;
-
-    Info<< "Original moments:" << endl;
 
     multivariateMomentSet moments
     (
@@ -89,10 +265,13 @@ int main(int argc, char *argv[])
         SMALL
     );
 
+    Info<< "Moments of the quadrature:" << endl;
+
     forAll(momentOrders, mi)
     {
         const labelList& momentOrder = momentOrders[mi];
-        moments(momentOrder) = 0.0;
+
+        scalar m = 0.0;
 
         forAll(nodeIndexes, nodei)
         {
@@ -105,127 +284,43 @@ int main(int argc, char *argv[])
                 cmpt *= pow(x(nodeIndex)[dimi], momentOrder[dimi]);
             }
 
-            moments(momentOrder) += cmpt;
+            m += cmpt;
         }
 
-        Info<< "moment.";
+        moments(momentOrder) = m;
 
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-
-        Info<< ": " << moments(momentOrder) << endl;
+        Info<< "  " << momentName(momentOrder) << ": " << m << endl;
     }
 
-    multivariateMomentInversions::CHyQMOM momentInverter
+    const scalar tolerance = 1e-10;
+
+    testInversion<multivariateMomentInversions::CHyQMOM>
     (
-        quadratureProperties, momentOrders, nodeIndexes, velocityIndexes
+        "CHyQMOM",
+        quadratureProperties,
+        moments,
+        momentOrders,
+        nodeIndexes,
+        velocityIndexes,
+        nDims,
+        tolerance
     );
 
-    Info<< "\nInverting moments with CHyQMOM" << endl;
-
-    momentInverter.invert(moments);
-
-    Info<< "\nReconstructed moments:" << endl;
-
-    const mappedScalarList& weights = momentInverter.weights();
-
-    const mappedVectorList& velocityAbscissae =
-        momentInverter.velocityAbscissae();
-
-    mappedList<scalar> newMoments(nMoments, momentOrders);
-
-    forAll(momentOrders, mi)
-    {
-        const labelList& momentOrder = momentOrders[mi];
-        newMoments(momentOrder) = 0.0;
-
-        forAll(nodeIndexes, nodei)
-        {
-            const labelList& nodeIndex = nodeIndexes[nodei];
-
-            scalar cmpt = weights(nodeIndex);
-
-            for(label dimi = 0; dimi < momentOrder.size(); dimi++)
-            {
-                cmpt *=
-                    pow
-                    (
-                        velocityAbscissae(nodeIndex)[dimi],
-                        momentOrder[dimi]
-                    );
-            }
-
-            newMoments(momentOrder) += cmpt;
-        }
-
-        Info<< "moment.";
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-        Info<< ": " << newMoments(momentOrder)
-            << ",\trel error: "
-            << (mag(moments(momentOrder)
-                - newMoments(momentOrder))/moments(momentOrder))<< endl;
-    }
-
-    multivariateMomentInversions::CHyQMOMPlus momentInverterp
+    testInversion<multivariateMomentInversions::CHyQMOMPlus>
     (
-        quadratureProperties, momentOrders, nodeIndexes, velocityIndexes
+        "CHyQMOMPlus",
+        quadratureProperties,
+        moments,
+        momentOrders,
+        nodeIndexes,
+        velocityIndexes,
+        nDims,
+        tolerance
     );
 
-    Info<< "\nInverting moments with CHyQMOMPlus" << endl;
+    testExtremeMomentSet(quadratureProperties);
 
-    momentInverterp.invert(moments);
-
-    Info<< "\nReconstructed moments:" << endl;
-
-    const mappedScalarList& weightsp = momentInverterp.weights();
-
-    const mappedVectorList& velocityAbscissaep =
-        momentInverterp.velocityAbscissae();
-
-    mappedList<scalar> newMomentsp(nMoments, momentOrders);
-
-    forAll(momentOrders, mi)
-    {
-        const labelList& momentOrder = momentOrders[mi];
-        newMomentsp(momentOrder) = 0.0;
-
-        forAll(nodeIndexes, nodei)
-        {
-            const labelList& nodeIndex = nodeIndexes[nodei];
-
-            scalar cmpt = weightsp(nodeIndex);
-
-            for(label dimi = 0; dimi < momentOrder.size(); dimi++)
-            {
-                cmpt *=
-                    pow
-                    (
-                        velocityAbscissaep(nodeIndex)[dimi],
-                        momentOrder[dimi]
-                    );
-            }
-
-            newMomentsp(momentOrder) += cmpt;
-        }
-
-        Info<< "moment.";
-        forAll(momentOrder, dimi)
-        {
-            Info<< momentOrder[dimi];
-        }
-        Info<< ": " << newMomentsp(momentOrder)
-            << ",\trel error: "
-            << (mag(moments(momentOrder)
-                - newMomentsp(momentOrder))/moments(momentOrder))<< endl;
-    }
-
-
-    Info << "\nEnd\n" << endl;
+    Info<< "\n\nEnd\n" << endl;
 
     return 0;
 }

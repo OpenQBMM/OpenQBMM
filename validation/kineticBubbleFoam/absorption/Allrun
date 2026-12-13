@@ -1,0 +1,22 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# Bubbles of nitrogen and ammonia at rest in the water
+runStep generateMoments
+
+runStep kineticBubbleFoam
+
+# The ammonia of the bubbles from its equation, the two sides in series, and
+# the figures
+validation/absorptionProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

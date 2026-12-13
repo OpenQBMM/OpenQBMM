@@ -1,0 +1,18 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../../AllrunFunctions
+
+# The initial volume fraction is the field setFields works on, so it is
+# made from its .orig before setFields runs
+cp 0/alpha.air.orig 0/alpha.air
+
+runStep blockMesh
+runStep generateMoments
+runStep setFields
+runStep kineticBubbleFoam
+runStep postProcess -func sampleDict -time '0.3,0.6,1'
+
+plotCase

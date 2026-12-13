@@ -1,0 +1,55 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Half of a plane channel standing for the pipe of Bartolomei and
+// Chanturiya (1967), 15.4 mm across and 2 m long, heated through its wall:
+// the half-width is a quarter of the diameter, so that a metre of the
+// channel heats the water that flows through it as a metre of the pipe does,
+// with the centre a plane of symmetry and the wall the heater, 2 m tall
+convertToMeters 1;
+
+h   0.00385;
+L   2.0;
+
+vertices
+(
+    (0  0  -0.0005) ($h 0  -0.0005) ($h $L -0.0005) (0  $L -0.0005)
+    (0  0   0.0005) ($h 0   0.0005) ($h $L  0.0005) (0  $L  0.0005)
+);
+
+// Cells a third of a millimetre across at the wall, two centimetres tall:
+// the bubbles' motion across the channel holds the time step to the cells
+// across
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (10 100 1) simpleGrading (0.5 1 1)
+);
+
+edges ();
+
+boundary
+(
+    inlet        { type patch;         faces ((0 1 5 4)); }
+    outlet       { type patch;         faces ((3 2 6 7)); }
+    heater       { type wall;          faces ((1 2 6 5)); }
+    centre       { type symmetry;      faces ((0 4 7 3)); }
+    frontAndBack { type empty;         faces ((0 3 2 1) (4 5 6 7)); }
+);
+
+mergePatchPairs ();
+
+// ************************************************************************* //

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -22,7 +25,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Typedef
-    Foam::phaseCompressibleTurbulenceModel
+    Foam::denseAG::phaseCompressibleTurbulenceModel
 
 Description
     Forward declaration of typedef for phaseCompressibleTurbulenceModel
@@ -36,16 +39,19 @@ Description
 
 namespace Foam
 {
-    class phaseModel;
-
     template<class TransportModel>
     class PhaseCompressibleTurbulenceModel;
 
     template<class BasicTurbulenceModel>
     class ThermalDiffusivity;
 
+namespace denseAG
+{
+    class phaseModel;
+
       typedef ThermalDiffusivity<PhaseCompressibleTurbulenceModel<phaseModel>>
           phaseCompressibleTurbulenceModel;
+}
 }
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

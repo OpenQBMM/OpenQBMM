@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -37,42 +37,37 @@ template <class mappedType>
 Foam::word
 Foam::mappedList<mappedType>::listToWord(const labelList& list)
 {
-    word listWord;
-
-    forAll(list, dimi)
-    {
-        listWord += Foam::name(list[dimi]);
-    }
-
-    return listWord;
+    return mappedListKey::ordersToWord(list);
 }
 
+
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
+
 template <class mappedType>
-Foam::label
-Foam::mappedList<mappedType>::listToLabel
-(
-    const labelList& list,
-    const label nDimensions
-)
+void Foam::mappedList<mappedType>::setIndexes(const labelListList& indexes)
 {
-    label listLabel = 0;
-    label size = max(nDimensions, list.size());
-
-    forAll(list, dimi)
+    if (indexes.size() != this->size())
     {
-        const label exponent = size - dimi - 1;
-
-        // Compute 10^exponent using integer arithmetic
-        label factor = 1;
-        for (label i = 0; i < exponent; ++i)
-        {
-            factor *= 10;
-        }
-
-        listLabel += list[dimi] * factor;
+        FatalErrorInFunction
+            << "Size mismatch: "
+            << endl
+            << "  List size = " << this->size()
+            << endl
+            << "  Indexes list size = " << indexes.size()
+            << exit(FatalError);
     }
 
-    return listLabel;
+    index_ = mappedListKey(indexes);
+}
+
+
+template <class mappedType>
+void Foam::mappedList<mappedType>::notFound(const labelList& list) const
+{
+    FatalErrorInFunction
+        << "No element of orders " << list << " in a mapped list of "
+        << index_.nDimensions() << " dimensions." << nl
+        << exit(FatalError);
 }
 
 
@@ -85,22 +80,9 @@ template <class mappedType> Foam::mappedList<mappedType>::mappedList
 )
 :
     List<mappedType>(size),
-    map_(size),
-    nDimensions_(0)
+    index_()
 {
-    forAll(indexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, indexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(indexes[elemi], nDimensions_),
-            elemi
-        );
-    }
+    setIndexes(indexes);
 }
 
 template <class mappedType> Foam::mappedList<mappedType>::mappedList
@@ -111,48 +93,9 @@ template <class mappedType> Foam::mappedList<mappedType>::mappedList
 )
 :
     List<mappedType>(size, initValue),
-    map_(size),
-    nDimensions_(0)
+    index_()
 {
-    forAll(indexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, indexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(indexes[elemi], nDimensions_),
-            elemi
-        );
-    }
-}
-
-template <class mappedType> Foam::mappedList<mappedType>::mappedList
-(
-    const label size,
-    const Map<label>& map,
-    const mappedType& initValue
-)
-:
-    List<mappedType>(size, initValue),
-    map_(map),
-    nDimensions_(0)
-{
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-        label nD = 0;
-
-        while (key)
-        {
-            key /= 10;
-            nD++;
-        }
-
-        nDimensions_ = max(nDimensions_, nD);
-    }
+    setIndexes(indexes);
 }
 
 template <class mappedType> Foam::mappedList<mappedType>::mappedList
@@ -162,67 +105,13 @@ template <class mappedType> Foam::mappedList<mappedType>::mappedList
 )
 :
     List<mappedType>(initList),
-    map_(initList.size()),
-    nDimensions_(0)
+    index_()
 {
-    forAll(indexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, indexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(indexes[elemi], nDimensions_),
-            elemi
-        );
-    }
+    setIndexes(indexes);
 }
-
-
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
-
-template <class mappedType>
-Foam::mappedList<mappedType>::~mappedList()
-{}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
-
-template <class mappedType>
-Foam::label Foam::mappedList<mappedType>::calcMapIndex
-(
-    std::initializer_list<Foam::label> indexes
-) const
-{
-    label mapIndex = 0;
-
-    if (indexes.size() > 0)
-    {
-        for
-        (
-            std::initializer_list<label>::iterator iter = indexes.begin();
-            iter < indexes.end();
-            iter++
-        )
-        {
-            const label argIndex = std::distance(indexes.begin(), iter);
-            const label exponent = nDimensions_ - argIndex - 1;
-
-            // Compute 10^exponent using integer arithmetic
-            label factor = 1;
-            for (label i = 0; i < exponent; ++i)
-            {
-                factor *= 10;
-            }
-
-            mapIndex += (*iter)*factor;
-        }
-    }
-
-    return mapIndex;
-}
 
 template <class mappedType>
 void Foam::mappedList<mappedType>::setSize
@@ -231,37 +120,8 @@ void Foam::mappedList<mappedType>::setSize
     const labelListList& newIndexes
 )
 {
-    if (newIndexes.size() != newSize)
-    {
-        FatalErrorInFunction
-            << "Size mismatch: "
-            << endl
-            << "  New list size =" << newSize
-            << endl
-            << "  New indexes list size = " << newIndexes.size()
-            << exit(FatalError);
-    }
-
-    // Resize the underlying list
     Foam::List<mappedType>::setSize(newSize);
-
-    // Rebuild the map with new indexes
-    map_.clear();
-    nDimensions_ = 0;
-
-    forAll(newIndexes, indexi)
-    {
-        nDimensions_ = max(nDimensions_, newIndexes[indexi].size());
-    }
-
-    forAll(*this, elemi)
-    {
-        map_.insert
-        (
-            listToLabel(newIndexes[elemi], nDimensions_),
-            elemi
-        );
-    }
+    setIndexes(newIndexes);
 }
 
 template <class mappedType>
@@ -277,47 +137,19 @@ void Foam::mappedList<mappedType>::resize
 template <class mappedType>
 bool Foam::mappedList<mappedType>::found(const labelList& list) const
 {
-    if (list.size() > nDimensions_)
-    {
-        return false;
-    }
-
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-
-        if (key == listToLabel(list, nDimensions_))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    // Access takes zeros past the dimensions of the list as the element
+    // without them; found is asked whether the orders, as given, belong
+    // to the list
+    return list.size() <= index_.nDimensions() && index_.find(list) >= 0;
 }
 
 template <class mappedType>
 template <typename ...ArgsT>
 bool Foam::mappedList<mappedType>::found(ArgsT...args) const
 {
-    if
-    (
-        label(std::initializer_list<Foam::label>({args...}).size()) > nDimensions_
-    )
-    {
-        return false;
-    }
-
-    forAllConstIter(Map<label>, map_, iter)
-    {
-        label key = iter.key();
-
-        if (key == calcMapIndex({args...}))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    return
+        label(sizeof...(args)) <= index_.nDimensions()
+     && index_.find({args...}) >= 0;
 }
 
 // ************************************************************************* //

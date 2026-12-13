@@ -8,7 +8,7 @@
     Code created 2015 by Matteo Icardi and 2017 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-03-28 Alberto Passalacqua: Adapted to single scalar calculation.
 -------------------------------------------------------------------------------
@@ -63,9 +63,7 @@ Foam::populationBalanceSubModels::growthModels::constantGrowth
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh),
-    minAbscissa_(dict.lookupOrDefault("minAbscissa", scalar(0))),
-    maxAbscissa_(dict.lookupOrDefault("maxAbscissa", GREAT))
+    growthModel(dict, mesh, dimensionedScalar("Cg", dimVelocity, 1.0))
 {}
 
 
@@ -81,14 +79,11 @@ Foam::populationBalanceSubModels::growthModels::constantGrowth
 Foam::scalar
 Foam::populationBalanceSubModels::growthModels::constantGrowth::Kg
 (
-    const scalar& abscissa,
-    const bool lengthBased,
+    const scalar& d,
     const label environment
 ) const
 {
-    return Cg_.value()
-          *pos0(abscissa - minAbscissa_)
-          *neg0(abscissa - maxAbscissa_);
+    return Cg_.value();
 }
 
 // ************************************************************************* //

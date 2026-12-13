@@ -1,0 +1,83 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases
+(
+    gas
+);
+
+boundaries
+{
+    bottom
+    {
+        type    zeroGradient;
+    }
+    defaultFaces
+    {
+        type    empty;
+    }
+    walls
+    {
+        type    zeroGradient;
+    }
+    outlet
+    {
+        type    zeroGradient;
+    }
+}
+
+gas
+{
+    type                alphaAndDiameterVelocity;
+    Radau               false;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension   [1 0 0 0 0 0 0];
+    abscissaDimension1  [0 2 -2 0 0 0 0];
+    abscissaDimension2  [0 0 0 0 0 0 0];
+    abscissaDimension3  [0 1 -1 0 0 0 0];
+    abscissaDimension4  [0 1 -1 0 0 0 0];
+    abscissaDimension5  [0 1 -1 0 0 0 0];
+
+    // No bubbles at the start: the water forms them
+    internal
+    {
+        node0
+        {
+            diameter    uniform 2.0e-5;
+            alpha       uniform 0.5;
+            T           uniform 300;
+            U           uniform (0 0 0);
+            Y
+            {
+                CO2     uniform 1;
+            }
+        }
+        node1
+        {
+            diameter    uniform 1.0e-4;
+            alpha       uniform 0.5;
+            T           uniform 300;
+            U           uniform (0 0 0);
+            Y
+            {
+                CO2     uniform 1;
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

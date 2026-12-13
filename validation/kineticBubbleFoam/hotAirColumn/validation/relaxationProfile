@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     relaxationProfile
+#
+# Description
+#     The temperature every node of the bubbles has along the column once
+#     the flow is steady, from the equation of its energy along its path,
+#     integrated from the sparger with the velocity of the node, the
+#     temperature of the water and the pressure the run has there:
+#
+#         dT/dy = -(T - T_water)/(U tau) + (dp/dy)/(rho Cp)
+#
+#     the heat from the water, over the time tau = rho Cp d^2/(6 Nu kappa)
+#     a bubble takes to reach its temperature, and the work of the pressure
+#     as the bubble rises into a lower one and expands, with the density of
+#     the perfect gas at the temperature of the node and the pressure, and
+#     the diameter of the node the run gives. The properties are those of
+#     the air of the case, and the Nusselt number the one of its heat
+#     transfer. It is integrated by the fourth-order Runge-Kutta scheme on
+#     steps a tenth of a cell, the fields interpolated linearly between the
+#     centres of the cells, from the temperature the bubbles enter at on the
+#     face of the sparger, up to the height where the water is left.
+#
+#     Writes relaxation_node0.dat and relaxation_node1.dat, the height and
+#     the temperature, which validationDict holds the run against. Run it
+#     after the fields of the last time are sampled.
+#
+#------------------------------------------------------------------------------
+import glob
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+
+# The air of the case (constant/thermophysicalProperties.air) and its heat
+# transfer (constant/phaseProperties)
+molWeight = 28.9
+Cp = 1007.0
+mu = 1.84e-5
+Pr = 0.7
+kappa = mu*Cp/Pr
+Nu = 0.25
+Rgas = 8314.4626/molWeight
+
+Tin = 350.0
+
+# The top of the region compared: below the surface of the water, where the
+# bubbles are dispersed in it
+yTop = 0.4
+
+
+def latest(pattern):
+    files = glob.glob(os.path.join(here, pattern))
+    return max(files, key=lambda f: float(f.split(os.sep)[-2]))
+
+
+def read(path):
+    rows = []
+    with open(path) as f:
+        for line in f:
+            if line.strip() and not line.startswith('#'):
+                rows.append([float(x) for x in line.split()])
+    return rows
+
+
+# The set of the last time: y, the scalars in the order of their names,
+# T.air.0, T.air.1, T.water, alpha.air, d.air.0, d.air.1 and p, then the
+# three components of U.air.0 and of U.air.1
+rows = read(latest(
+    '../postProcessing/sampleDict/*/'
+    'column_T.air.0_T.air.1_T.water_alpha.air_d.air.0_d.air.1_p'
+    '_U.air.0_U.air.1.xy'))
+
+y = [r[0] for r in rows]
+Twater = [r[3] for r in rows]
+d = [[r[5] for r in rows], [r[6] for r in rows]]
+p = [r[7] for r in rows]
+U = [[r[9] for r in rows], [r[12] for r in rows]]
+
+n = len(y)
+dx = y[1] - y[0]
+
+
+def interp(values, yy):
+    """Linear between the centres of the cells, constant beyond them"""
+    if yy <= y[0]:
+        return values[0]
+    if yy >= y[-1]:
+        return values[-1]
+    i = min(int((yy - y[0])/dx), n - 2)
+    s = (yy - y[i])/dx
+    return (1 - s)*values[i] + s*values[i + 1]
+
+
+# The gradient of the pressure between the centres of the cells
+dpdy = [0.0]*n
+for i in range(n):
+    lo = max(i - 1, 0)
+    hi = min(i + 1, n - 1)
+    dpdy[i] = (p[hi] - p[lo])/(y[hi] - y[lo])
+
+
+def rate(nodei, yy, T):
+    Ui = interp(U[nodei], yy)
+    di = interp(d[nodei], yy)
+    pi = interp(p, yy)
+    rho = pi/(Rgas*T)
+    tau = rho*Cp*di*di/(6.0*Nu*kappa)
+
+    return (
+        -(T - interp(Twater, yy))/(Ui*tau)
+      + interp(dpdy, yy)/(rho*Cp)
+    )
+
+
+for nodei in range(2):
+    h = dx/10
+    yy = 0.0
+    T = Tin
+    out = []
+
+    i = 0
+    while y[i] < yTop:
+        # To the centre of the next cell
+        while yy < y[i] - 1e-12:
+            step = min(h, y[i] - yy)
+            k1 = rate(nodei, yy, T)
+            k2 = rate(nodei, yy + step/2, T + step/2*k1)
+            k3 = rate(nodei, yy + step/2, T + step/2*k2)
+            k4 = rate(nodei, yy + step, T + step*k3)
+            T += step/6*(k1 + 2*k2 + 2*k3 + k4)
+            yy += step
+
+        out.append((y[i], T))
+        i += 1
+
+    with open(os.path.join(here, 'relaxation_node%d.dat' % nodei), 'w') as f:
+        f.write('# y [m]  T [K] of node %d from the equation of its energy\n'
+                % nodei)
+        for yi, Ti in out:
+            f.write('%.8e %.10e\n' % (yi, Ti))
+
+    print('node %d: %d points, from %.3f K at the first cell to %.4f K at '
+          '%.3f m' % (nodei, len(out), out[0][1], out[-1][1], out[-1][0]))
+
+#------------------------------------------------------------------------------

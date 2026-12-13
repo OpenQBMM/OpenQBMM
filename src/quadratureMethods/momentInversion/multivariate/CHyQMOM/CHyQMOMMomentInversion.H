@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,11 +27,29 @@ Class
     Foam::multivariateMomentInversions::CHyQMOM
 
 Description
-    Implementation of the hyperbolic conditional quadrature method of moment
+    Implementation of the hyperbolic conditional quadrature method of moments
     for velocity. Three nodes are used in each direction. Moment realizability
     is verified analytically.
 
     Five moments are used in 1D, ten moments in 2D, and sixteen moments in 3D.
+
+    A direction has no spread where its variance, the difference of the
+    second moment and the square of the mean, is within the round-off of
+    that difference: \f$c_{20} \le\f$ varianceTolerance
+    \f$m_{20}/m_{00}\f$. Its nodes are then at its mean. The conditional
+    variances are tested the same way, against the variance they are
+    subtracted from. A variance above the round-off is kept, however small:
+    the test has no unit, does not depend on the scale of the velocities,
+    and is made on every direction alike.
+
+Usage
+    \verbatim
+    basicMultivariateMomentInversion
+    {
+        type                CHyQMOM;
+        varianceTolerance   1e-12;      // default
+    }
+    \endverbatim
 
 SourceFiles
     CHyQMOMMomentInversion.C
@@ -72,17 +90,10 @@ class CHyQMOM
         //- Univariate moment inversion method
         autoPtr<hyperbolicMomentInversion> univariateInverter_;
 
-        //- Minimum value of the variance to compute eta
-        scalar etaMin_;
-
-        //- Maximum normalized skewness
-        scalar qMax_;
-
-        //- Small negative value for realizability
-        scalar smallNegRealizability_;
-
-        //- Minimum value of variance
-        scalar varMin_;
+        //- Relative tolerance on a variance: at or below this fraction of
+        //  the second moment (of the marginal variance, for a conditional
+        //  one) it is zero
+        scalar varianceTolerance_;
 
         //- Minimum value of correlation
         scalar minCorrelation_;

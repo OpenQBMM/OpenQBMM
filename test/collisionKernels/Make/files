@@ -1,0 +1,3 @@
+Test-CollisionKernels.C
+
+EXE = $(FOAM_USER_APPBIN)/Test-CollisionKernels

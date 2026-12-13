@@ -1,0 +1,11 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial clean functions
+. $WM_PROJECT_DIR/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf 0/moment.* 0/alpha.gas
+rm -rf validation/figures validation/comparisons* validation/supersaturation.dat validation/equilibrium.dat validation/firstStep.dat
+
+# ----------------------------------------------------------------- end-of-file

@@ -1,0 +1,53 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Water vapour alone, with its heat capacity and the enthalpy of formation
+// that gives it the latent heat of water, 2.442e6 J/kg at 298.15 K, over the
+// liquid water of the water, whose is zero
+species (H2O);
+
+H2O
+{
+    specie
+    {
+        molWeight   18.015;
+    }
+    thermodynamics
+    {
+        Cp          1864;
+        Hf          2.442e6;
+    }
+    transport
+    {
+        mu          1.0e-05;
+        Pr          0.9;
+    }
+}
+
+
+// ************************************************************************* //

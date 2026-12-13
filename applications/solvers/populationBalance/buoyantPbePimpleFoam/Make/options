@@ -52,6 +52,5 @@ EXE_LIBS = \
     -lmomentSets \
     -lmomentInversion \
     -lfieldMomentInversion \
-    -lquadratureApproximation \
     -lmomentAdvection \
     -lpopulationBalance

@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,13 +30,18 @@ Class
     Foam::mixingSubModels::mixingKernels::FokkerPlanck
 
 Description
-    Fokker-Planck mixing model.
+    Fokker-Planck mixing model of a scalar on [0, 1]: a drift of every value
+    to the mean at the rate \f$(1 + C_{mixing}) C_\phi \varepsilon/(2 k)\f$
+    and a diffusion proportional to \f$\phi (1 - \phi)\f$ that restores
+    \f$C_{mixing} C_\phi \varepsilon/k\f$ of the variance, so that the
+    variance decays at \f$C_\phi \varepsilon/k\f$ for any \f$C_{mixing}\f$.
+    The kernel is of the moments of one coordinate.
 
-    References
+    Reference
     \verbatim
         "Computational Models for Turbulent Reacting Flows"
         R O Fox
-        Cambridge University Press
+        Cambridge University Press, 2003
     \endverbatim
 
 SourceFiles
@@ -79,7 +84,8 @@ public:
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const volScalarMomentFieldSet& moments
+            const labelListList& momentOrders,
+            const UPtrList<const volScalarField>& moments
         );
 
 
@@ -92,7 +98,7 @@ public:
         //- Cell-based mixing kernel
         virtual scalar mixingSource
         (
-            const label& momentOrder,
+            const labelList& momentOrder,
             const label celli,
             const label environment = 0
         ) const;

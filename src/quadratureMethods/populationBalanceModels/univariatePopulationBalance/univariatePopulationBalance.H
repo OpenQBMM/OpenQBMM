@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,11 +27,18 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceModels::univariatePopulationBalance
+    Foam::PDFTransportModels::populationBalanceModels::
+    univariatePopulationBalance
 
 Description
     Solve a univariate population balance equation with the extended quadrature
     method of moments.
+
+    The sources of aggregation, breakup, growth and nucleation are the rates
+    of change of the share of the particles in each moment, x^k for number
+    densities and v x^k for volume fractions, v = pi d^3/6 the volume of a
+    particle (quadratureNode); nuclei, formed at the rate J with the size
+    x_0 of the nucleation model, add J c x_0^(k + q).
 
 SourceFiles
     univariatePopulationBalance.C
