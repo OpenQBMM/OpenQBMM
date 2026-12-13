@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2021-2023 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -58,7 +58,7 @@ Foam::populationBalanceSubModels::growthModels::LageCondensation
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh)
+    growthModel(dict, mesh, dimensionedScalar("Cg", inv(dimTime), 0.5))
 {}
 
 
@@ -74,12 +74,11 @@ Foam::populationBalanceSubModels::growthModels::LageCondensation
 Foam::scalar
 Foam::populationBalanceSubModels::growthModels::LageCondensation::Kg
 (
-    const scalar& abscissa,
-    const bool lengthBased,
+    const scalar& d,
     const label environment
 ) const
 {
-    return 0.5*abscissa;
+    return Cg_.value()*d;
 }
 
 // ************************************************************************* //

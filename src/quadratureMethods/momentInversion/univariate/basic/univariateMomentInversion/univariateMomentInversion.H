@@ -36,17 +36,28 @@ Description
     Every inversion reads from its dictionary
 
     \table
-        Property          | Description                          | Default
-        smallM0           | Smallest zero-order moment inverted  | SMALL
-        smallZeta         | Smallest accepted zeta_k             | 0
-        boundaryTolerance | On [0, 1], how close to zero or to \
-                            one a canonical moment is taken to \
-                            be at it                             | 1e-12
+        Property          | Description                               | Default
+        smallM0           | Smallest zero-order moment inverted       | SMALL
+        smallZeta         | Smallest accepted zeta_k                  | 0
+        boundaryTolerance | Tolerance of a canonical moment at 0 or 1 | 1e-12
+        zetaTolerance     | On R+, smallest zeta_k over the mean      | 0
     \endtable
+
+    On R+ a moment set whose zeta_k falls below zetaTolerance times its
+    mean is taken to be on the boundary of the moment space and is given
+    the fewer nodes of its measure: the moments of a population of one
+    size come back as one node, where round-off alone would give further
+    nodes of no weight at sizes of no meaning.
+
+    A canonical moment within boundaryTolerance of zero or one is taken to
+    be at it.
 
     A moment set on [0, 1] with a canonical moment at an end is on the
     boundary of the moment space, where its measure is unique, and is given
-    that measure whatever quadrature was asked for (see invertOnBoundary).
+    that measure, whatever quadrature was asked for, where its nodes hold it
+    (see invertOnBoundary): 2k + 1 moments with p_2k at one have a measure
+    of k + 1 nodes, which a Gauss quadrature of k nodes does not hold, and
+    are inverted by the ordinary path on their first 2k moments.
     The default of boundaryTolerance is what round-off leaves of a canonical
     moment that is exactly zero or one, as the one of two pure streams is.
     A larger value also treats as pure a stream that is almost so: a node
@@ -100,6 +111,9 @@ class univariateMomentInversion
         //  boundary of the moment space
         scalar boundaryTolerance_;
 
+        //- On R+, the smallest zeta_k accepted over the mean
+        scalar zetaTolerance_;
+
         //- Whether the moment set of the last inversion had a moment
         //  beyond the interval the ones below it allow on [0, 1]
         bool boundaryBeyond_;
@@ -124,20 +138,13 @@ protected:
         //- Quadrature weights
         scalarList weights_;
 
-        //- Gaussian quadrature of the recurrence relationship. It holds the
-        //  work arrays of the eigenvalue problem, so that repeated
-        //  inversions of the same size do not allocate.
+        //- Gaussian quadrature of the recurrence relationship, holding the
+        //  work arrays of the eigenvalue problem
         GolubWelsch golubWelsch_;
 
-        //- Work copy of the alpha coefficients of the recurrence relation.
-        //  correctRecurrence builds the coefficients of the quadrature, which
-        //  are not the ones the moment vector determines: Gauss-Radau and
-        //  Gauss-Lobatto correct the last of them to fix a known abscissa,
-        //  and GQMOM extends them to the additional nodes. The coefficients
-        //  of the moment set are left untouched, so the work is done on a
-        //  copy, kept as a member to avoid allocating it on every inversion.
-        //  Note that GQMOM does extend the zeta chain of the moment set in
-        //  place, which the realizability check rebuilds for the next cell.
+        //- Work copy of the alpha coefficients, which correctRecurrence
+        //  turns into those of the quadrature; GQMOM extends the zeta chain
+        //  of the moment set in place, rebuilt by its next realizability check
         scalarList alpha_;
 
         //- Work copy of the beta coefficients of the recurrence relation
@@ -154,31 +161,18 @@ protected:
         );
 
 
-        //- The measure of a moment set on the boundary of the moment space
-        //  of [0, 1], which is the only one with those moments, so that no
-        //  rule has anything to choose: returns false for a set in the
-        //  interior, or on another support.
-        //
-        //  The zeta_k of such a measure stop: with the first canonical
-        //  moment at an end being p_N, zeta_N is zero where p_N is zero,
-        //  and zeta_(N+1) is where p_N is one, zeta_N being then 1 -
-        //  p_(N-1). The Jacobi matrix the zeta_k give, alpha_j = zeta_2j +
-        //  zeta_(2j+1) and beta_j = zeta_(2j-1) zeta_2j, stops with them,
-        //  and its eigenvalues are the nodes: those of a Gauss rule, or a
-        //  node at zero, at one or at both with the interior ones,
-        //  whichever the moments say. Two pure streams, m_k = m_1 for every
-        //  k, have p_2 = 1 and come back as nodes at zero and one of
-        //  weights 1 - m_1 and m_1; a Gauss rule gives them one node at
-        //  the mean, which is the two streams mixed.
+        //- Give a moment set on the boundary of the moment space of [0, 1]
+        //  its measure, the only one with those moments; false for a set in
+        //  the interior or on another support, or where the nodes of the
+        //  quadrature do not hold the measure
         bool invertOnBoundary(univariateMomentSet& moments);
 
         //- Calculate weights and abscissae
         void calcQuadrature(const univariateMomentSet& moments);
 
-        //- Evaluate the monic orthogonal polynomials of the recurrence
-        //  relationship at x, up to degree nNodes_ - 1, and return the value
-        //  of the polynomial of degree nNodes_ - 2 in pMinus1. Used by
-        //  Gauss-Radau and Gauss-Lobatto to fix a known abscissa.
+        //- The monic orthogonal polynomial of degree nNodes_ - 1 at x, and
+        //  that of degree nNodes_ - 2 in pMinus1, with which Gauss-Radau and
+        //  Gauss-Lobatto fix a known abscissa
         scalar orthogonalPolynomial
         (
             const scalarList& alpha,
@@ -237,6 +231,7 @@ public:
             const label nMoments
         );
 
+        //- Select the inversion the dictionary names
         static autoPtr<univariateMomentInversion> New
         (
             const dictionary& dict,
@@ -266,10 +261,9 @@ public:
             univariateMomentSet& moments
         );
 
-        //- Return the number of quadrature nodes, in excess of the ones a
-        //  Gauss quadrature builds from nMoments moments, for which the
-        //  moment set has to reserve room in the coefficients of the
-        //  recurrence relationship and in the chain of the zeta_k
+        //- Return the number of quadrature nodes beyond those of a Gauss
+        //  quadrature of nMoments moments, for which the moment set reserves
+        //  room in the recurrence relationship and the zeta_k
         virtual label nAdditionalQuadraturePoints(const label nMoments) const;
 
         //- Return quadrature abscissae
@@ -295,19 +289,15 @@ public:
         }
 
         //- Whether the last moment set inverted had, on [0, 1], a moment
-        //  beyond the interval the ones below it allow, and so was the
-        //  moment set of no measure. What was returned is the measure of
-        //  the moments below that one. A caller that inverts a field
-        //  counts these and reports them.
+        //  beyond the interval the ones below it allow; the measure
+        //  returned is then that of the moments below it
         bool boundaryBeyond() const
         {
             return boundaryBeyond_;
         }
 
         //- How far beyond that interval the moment, over the one of order
-        //  zero, lay: what the report of a field says, so that the
-        //  round-off the moments carry out of their own equations is told
-        //  apart from a moment set that is wrong
+        //  zero, lay: round-off is told apart from a wrong moment set
         scalar boundaryExcess() const
         {
             return boundaryExcess_;

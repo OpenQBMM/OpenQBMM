@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -36,7 +36,7 @@ Description
 
     \f[
         \mathcal{D}_k = \nabla \cdot \left[ \left( \Gamma_l
-            + \frac{\mu_t}{Sc_t} \right) \nabla m_k \right]
+            + \frac{\nu_t}{Sc_t} \right) \nabla m_k \right]
     \f]
 
     where
@@ -46,7 +46,7 @@ Description
         m_k                 |   Moment of order k [-]
         Sc_t                |   Turbulent Schmidt number [-]
         \Gamma_l            |   Molecular diffusivity [m2/s]
-        \mu_t               |   Turbulent dynamic viscosity [m2/s]
+        \nu_t               |   Turbulent kinematic viscosity [m2/s]
     \endvartable
 
 SourceFiles

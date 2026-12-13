@@ -5,9 +5,9 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2016-2018 Alberto Passalacqua
+    Copyright (C) 2016-2026 Alberto Passalacqua
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -26,13 +26,19 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
-    Application to construct moments give other parameters. Builds initial
-    field files for main solver to use as input.
+    generateMoments
 
 Description
-    Utility to generate moments to initialize solvers. Instead moments are 
-    consucted using inputs from generateMomentsDict. 
-    Different methods can be used to specify the moment definition.
+    Generates the initial moment fields of a case from the parameters of the
+    distribution given in system/generateMomentsDict.
+
+    For each phase listed in the dictionary, the moment set is that of the
+    inversion selected in constant/quadratureProperties.\<phase\>. A
+    momentGenerationModel computes the moments from the entries of the
+    internal field, of each patch of fixed value and of the regions selected
+    by topoSet sources, as setFields does. The boundary conditions are read
+    from the moment\<orders\>Boundary subdictionary of the phase or from the
+    common boundaries subdictionary. The moments are written to time 0.
 
     With -singleCell the moments are generated on the mesh of one cell the
     single-cell solvers, mixingFoam among them, build for themselves, so
@@ -123,7 +129,7 @@ int main(int argc, char *argv[])
 
         Info<< "Creating moments for phase: " << phaseName << endl;
 
-        // Read number of nodes from quadratureProperties.phaseName
+        // Quadrature properties of the phase
         IOdictionary quadratureDict
         (
             IOobject
@@ -140,7 +146,7 @@ int main(int argc, char *argv[])
             )
         );
 
-        // The inversion the case selects owns its moment set
+        // Moment orders and node indexes of the inversion the case selects
         labelListList momentOrders;
         labelListList nodeIndexes;
 
@@ -187,7 +193,7 @@ int main(int argc, char *argv[])
 
         mappedPtrList<volScalarField> moments(nMoments, momentOrders);
 
-        //  Set internal field values and initialize moments.
+        // Internal field of the moments
         {
             Info<< "Setting internal fields" << nl << endl;
 
@@ -220,7 +226,7 @@ int main(int argc, char *argv[])
                                     phases[phasei]
                                 )
                             ),
-                            "0",
+                            runTime.timeName(),
                             mesh,
                             IOobject::NO_READ,
                             IOobject::AUTO_WRITE
@@ -238,8 +244,9 @@ int main(int argc, char *argv[])
                 moments[mi].primitiveFieldRef() =
                     momentGenerator().moments()(momentOrder);
 
-                //  Set boundaries based oboundary section
-                //  Initial values specified in the dictionary are overwritten
+                // Boundary conditions from the boundary dictionary; the
+                // values of the fixed-value patches are then replaced by the
+                // moments of the distribution given for the patch
                 moments(momentOrder).boundaryFieldRef().readField
                 (
                     moments(momentOrder).internalField(),
@@ -279,7 +286,7 @@ int main(int argc, char *argv[])
             }
         }
 
-        //- Set regions of domain using methods seen in setFields
+        // Regions of the domain, selected by topoSet sources as in setFields
         if (phaseDict.found("regions"))
         {
             PtrList<entry> regions(phaseDict.lookup("regions"));

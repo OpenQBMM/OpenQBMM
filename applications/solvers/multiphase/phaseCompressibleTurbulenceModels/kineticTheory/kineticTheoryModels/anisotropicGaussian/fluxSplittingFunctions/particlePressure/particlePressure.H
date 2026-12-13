@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-26 Jeff Heylmun:    Changed alpha to phase so that twoPhaseSystem can
                             be accessed
@@ -25,9 +28,22 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::kineticTheoryModels::fluxSplittingFunctions::alphG0
+    Foam::denseAG::kineticTheoryModels::fluxSplittingFunctions::particlePressure
 
 Description
+    Flux splitting function of the share of the collisional and frictional
+    particle pressure in the total particle pressure:
+    \f[
+        h_2 = \left(\frac{p_s}{p_s + p_k}\right)^n,
+        \quad
+        p_k = \max(\alpha \rho \Theta, p_{k,min}),
+        \quad
+        p_s = 4 \eta \alpha g_0 p_k + p_{fr}
+    \f]
+    where \f$ p_k \f$ is the kinetic pressure, \f$ p_s \f$ the collisional
+    and frictional pressure, \f$ \eta = (1 + e)/2 \f$, e the coefficient of
+    restitution, \f$ p_{fr} \f$ the frictional pressure, \f$ p_{k,min} \f$
+    the keyword minPpk (default SMALL) and n the exponent h2FluxPow.
 
 SourceFiles
     particlePressure.C
@@ -42,6 +58,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
 namespace kineticTheoryModels
 {
@@ -58,7 +76,7 @@ class particlePressure
 {
     // Private data
 
-        //- Minimum pressure
+        //- Lower bound of the kinetic pressure [Pa]
         const dimensionedScalar minPpk_;
 
 
@@ -80,6 +98,8 @@ public:
 
     // Member functions
 
+        //- Return the fraction h2 of the flux carried by the hydrodynamic
+        //  transport
         tmp<volScalarField> h2
         (
             const volScalarField& alpha1,
@@ -97,6 +117,7 @@ public:
 
 } // End namespace fluxSplittingFunctions
 } // End namespace kineticTheoryModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

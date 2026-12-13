@@ -40,7 +40,7 @@ B
     }
     thermodynamics
     {
-        Cp              1000;
+        Cp              1500;
         Hf              0;
     }
     transport

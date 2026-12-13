@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -90,10 +90,8 @@ Foam::PDFTransportModels::velocityPDFTransportModel::rho() const
 }
 
 
-void Foam::PDFTransportModels::velocityPDFTransportModel::solve()
+void Foam::PDFTransportModels::velocityPDFTransportModel::solveMomentEquations()
 {
-    momentAdvection_().update();
-
     // Solve moment transport equations
     updateImplicitMomentSource();
 
@@ -113,8 +111,35 @@ void Foam::PDFTransportModels::velocityPDFTransportModel::solve()
         momentEqn.solve();
     }
 
-    quadrature_.updateQuadrature();
+    // A source implicit in the moments relaxes them from the state the
+    // transport has left: the moments it conserves have taken the whole of
+    // their fluxes
+    relaxMoments();
 
+    quadrature_.updateQuadrature();
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::solve()
+{
+    momentAdvection_().update();
+
+    solveMomentEquations();
+
+    integrateSources();
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::advect()
+{
+    momentAdvection_().updateWithNodeFluxes();
+
+    solveMomentEquations();
+}
+
+
+void Foam::PDFTransportModels::velocityPDFTransportModel::integrateSources()
+{
     if (solveMomentSources())
     {
         this->explicitMomentSource();

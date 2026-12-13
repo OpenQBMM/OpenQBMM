@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-06-21 Alberto Passalacqua: Derived solver from chemFoam.
 2019-11-29 Alberto Passalacqua: Ported to OpenFOAM+ v1906.
@@ -32,10 +32,13 @@ Application
     mixingFoam
 
 Description
-    Solver for mixing problems
-    - designed for use on single cell cases
-    - single cell mesh created on-the-fly
-    - fields created on the fly from the initial conditions
+    Solver of zero-dimensional turbulent mixing problems.
+
+    The case is a single cell, whose mesh is built at run time, at rest:
+    the velocity and the face flux are zero. At every step the mixing model
+    of constant/mixingProperties advances its moments in the cell, and the
+    density is updated from the thermophysical model, which the mixing model
+    may have set to the mean state of its environments.
 
 \*---------------------------------------------------------------------------*/
 
@@ -82,8 +85,8 @@ int main(int argc, char *argv[])
         turbulence->validate();
         mixing->solve();
 
-        // The mixing model may have given the thermo the mean state of the
-        // environments, and corrected it
+        // The mixing model may have set the thermophysical model to the mean
+        // state of the environments
         rho = thermo.rho();
 
         #include "output.H"

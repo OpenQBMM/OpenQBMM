@@ -1,0 +1,23 @@
+# Cross-section-averaged void fraction along the heated pipe of Bartolomej,
+# G. G. and Chanturiya, V. M. (1967), Experimental study of true void
+# fraction when boiling subcooled water in vertical tubes, Thermal
+# Engineering 14(2), 123-128: a pipe of 15.4 mm heated over 2 m at 4.5 MPa,
+# 900 kg/m^2/s of water entering 58.2 K below saturation, 570 kW/m^2
+# through the wall. Digitised on 2026-10-07 from the markers of figure 1a of
+# Fu, H. and Anglart, H. (2017), arXiv:1709.01783, which reproduce the data
+# as given by Krepper, Koncar and Egorov (2007); about 0.005 in the void
+# fraction and 0.01 m in the height.
+# z [m]   void fraction
+0.976 0.007
+1.122 0.021
+1.210 0.042
+1.272 0.067
+1.347 0.097
+1.409 0.132
+1.488 0.174
+1.566 0.221
+1.634 0.272
+1.713 0.313
+1.778 0.350
+1.853 0.381
+1.928 0.406

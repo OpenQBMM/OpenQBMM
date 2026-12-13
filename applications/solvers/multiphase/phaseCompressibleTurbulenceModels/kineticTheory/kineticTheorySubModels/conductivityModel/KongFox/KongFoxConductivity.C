@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2017-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -32,6 +32,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace conductivityModels
@@ -47,11 +49,12 @@ namespace conductivityModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::conductivityModels::KongFox::KongFox
+Foam::denseAG::kineticTheoryModels::conductivityModels::KongFox::KongFox
 (
     const dictionary& dict
 )
@@ -62,14 +65,14 @@ Foam::kineticTheoryModels::conductivityModels::KongFox::KongFox
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::conductivityModels::KongFox::~KongFox()
+Foam::denseAG::kineticTheoryModels::conductivityModels::KongFox::~KongFox()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::conductivityModels::KongFox::kappa
+Foam::denseAG::kineticTheoryModels::conductivityModels::KongFox::kappa
 (
     const phaseModel& alpha1,
     const volScalarField& Theta,

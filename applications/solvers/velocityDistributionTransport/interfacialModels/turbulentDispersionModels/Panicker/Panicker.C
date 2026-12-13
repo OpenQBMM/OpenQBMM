@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2017-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -35,6 +38,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace turbulentDispersionModels
 {
     defineTypeNameAndDebug(Panicker, 0);
@@ -46,11 +51,12 @@ namespace turbulentDispersionModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::Panicker::Panicker
+Foam::vdf::turbulentDispersionModels::Panicker::Panicker
 (
     const dictionary& dict,
     const phasePair& pair
@@ -82,14 +88,14 @@ Foam::turbulentDispersionModels::Panicker::Panicker
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::Panicker::~Panicker()
+Foam::vdf::turbulentDispersionModels::Panicker::~Panicker()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::Panicker::D
+Foam::vdf::turbulentDispersionModels::Panicker::D
 (
     const label nodei,
     const label nodej
@@ -109,7 +115,7 @@ Foam::turbulentDispersionModels::Panicker::D
         );
 
     scalar b = 0.5;
-    scalar a = 1 + b - (1/3);
+    scalar a = 1 + b - 1.0/3.0;
     return
         0.75
        *drag.CdRe(nodei, nodej)

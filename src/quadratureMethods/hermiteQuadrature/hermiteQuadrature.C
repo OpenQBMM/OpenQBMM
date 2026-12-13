@@ -8,7 +8,7 @@
     Code created 2010-2014 by Bo Kong and 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -61,8 +61,8 @@ Foam::hermiteQuadrature::hermiteQuadrature
     }
 
     // The tensor product below is written out for one, two and three
-    // dimensions. Any other number left the weights and the abscissae at
-    // zero and returned a quadrature carrying nothing, without saying so.
+    // dimensions; any other number would leave the weights and the
+    // abscissae at zero
     if (nDim_ < 1 || nDim_ > 3)
     {
         FatalErrorInFunction

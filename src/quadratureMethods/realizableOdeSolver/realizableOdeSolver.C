@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2024 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -47,9 +47,11 @@ Foam::realizableOdeSolver<momentType, nodeType>::realizableOdeSolver
     (
         IOobject
         (
-            "realizableOde:localDt",
+            IOobject::groupName("realizableOdeLocalDt", dict.dictName()),
             mesh.time().timeName(),
-            mesh
+            mesh,
+            IOobject::NO_READ,
+            IOobject::AUTO_WRITE
         ),
         mesh,
         mesh.time().deltaT()
@@ -63,7 +65,25 @@ Foam::realizableOdeSolver<momentType, nodeType>::realizableOdeSolver
     (
         dict.subDict("odeCoeffs").lookupOrDefault("solveOde", true)
     )
-{}
+{
+    // The step each cell integrated its sources with last, which the next
+    // step starts from: written with the fields and read back on a restart,
+    // so that a restart continues the run it is taken from
+    IOobject localDtIO
+    (
+        localDt_.name(),
+        mesh.time().timeName(),
+        mesh,
+        IOobject::MUST_READ,
+        IOobject::NO_WRITE,
+        false
+    );
+
+    if (localDtIO.typeHeaderOk<volScalarField>(true))
+    {
+        localDt_ == volScalarField(localDtIO, mesh);
+    }
+}
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
@@ -78,8 +98,10 @@ void Foam::realizableOdeSolver<momentType, nodeType>::updateMomentScales
 (
     const labelListList& momentOrders,
     const labelList& scaleMoments,
+    const labelList& scaleWeights,
     const label zerothMoment,
     const List<supportType>& supports,
+    const labelList& velocityIndexes,
     const scalarList& cellMoments,
     scalarList& coordinateScales,
     scalarList& momentScales
@@ -90,15 +112,18 @@ void Foam::realizableOdeSolver<momentType, nodeType>::updateMomentScales
     // The scale of a coordinate is the root mean square of it over the
     // population where the moment set carries the second order of that
     // coordinate alone, which measures the population whatever its mean,
-    // and the magnitude of its mean where the set stops at the first.
-    // Zero marks a coordinate the moments say nothing about, and one the
-    // population has no extent in.
+    // and the magnitude of its mean where the set stops at the first, the
+    // mean taken on the weight the moment is carried with: the zeroth
+    // moment for a pure first-order moment, the moment of the other
+    // coordinates it multiplies where the set has no pure one, as <m h>/<m>
+    // for the enthalpy of bubbles carried by their mass. Zero marks a
+    // coordinate the moments say nothing about, and one the population has
+    // no extent in.
     //
     // A coordinate on [0, 1] has a scale of its own, the width of its
     // support: one. A mass fraction the population does not hold has a
-    // mean of zero, and measured against it a moment of 1e-16, which is
-    // what the round-off of its neighbours leaves, was asked for a part in
-    // ten thousand of itself, which no step can give.
+    // mean of zero, against which the round-off its neighbours leave in
+    // its moments would be asked for an accuracy no step can give.
     forAll(coordinateScales, dimi)
     {
         const label mi = scaleMoments[dimi];
@@ -115,14 +140,40 @@ void Foam::realizableOdeSolver<momentType, nodeType>::updateMomentScales
 
         coordinateScales[dimi] = 0;
 
-        if (mi >= 0 && m0 > 0)
+        const scalar weight =
+            scaleWeights[dimi] >= 0 ? cellMoments[scaleWeights[dimi]] : m0;
+
+        if (mi >= 0 && weight > 0)
         {
-            const scalar mean = cellMoments[mi]/m0;
+            const scalar mean = cellMoments[mi]/weight;
 
             coordinateScales[dimi] =
                 momentOrders[mi][dimi] == 2
               ? sqrt(max(mean, scalar(0)))
               : mag(mean);
+        }
+    }
+
+    // The components of the velocity are one vector and share one scale,
+    // the root mean square of a component over all of them. A component
+    // alone gives a scale that depends on the axes, and none where the
+    // population is at rest along it, while a source that scatters the
+    // velocities, as the collisions do, feeds its moments at the rate the
+    // others set.
+    if (velocityIndexes.size() > 1)
+    {
+        scalar sumSqr = 0;
+
+        forAll(velocityIndexes, i)
+        {
+            sumSqr += sqr(coordinateScales[velocityIndexes[i]]);
+        }
+
+        const scalar velocityScale = sqrt(sumSqr/velocityIndexes.size());
+
+        forAll(velocityIndexes, i)
+        {
+            coordinateScales[velocityIndexes[i]] = velocityScale;
         }
     }
 
@@ -169,7 +220,7 @@ template<class momentType, class nodeType>
 void Foam::realizableOdeSolver<momentType, nodeType>::solve
 (
     quadratureType& quadrature,
-    const label enviroment
+    const label environment
 )
 {
     if (!solveSources_)
@@ -206,7 +257,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                         momentOrders[mi],
                         celli,
                         quadrature,
-                        enviroment
+                        environment
                     );
             }
 
@@ -236,6 +287,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
     const label nDimensions = momentOrders[0].size();
 
     labelList scaleMoments(nDimensions, -1);
+    labelList scaleWeights(nDimensions, -1);
     label zerothMoment = -1;
 
     forAll(momentOrders, mi)
@@ -266,12 +318,68 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
             if (total == 2 || scaleMoments[lastDim] < 0)
             {
                 scaleMoments[lastDim] = mi;
+                scaleWeights[lastDim] = -1;
+            }
+        }
+    }
+
+    // A coordinate without a pure moment, as a scalar carried by the mass
+    // of the particles from <m phi>, is scaled by its first-order moment
+    // of the lowest total order times other coordinates, over the moment
+    // of those other coordinates alone, which the set must carry
+    forAll(scaleMoments, dimi)
+    {
+        if (scaleMoments[dimi] >= 0)
+        {
+            continue;
+        }
+
+        label lowestTotal = labelMax;
+
+        forAll(momentOrders, mi)
+        {
+            const labelList& order = momentOrders[mi];
+
+            if (order[dimi] != 1)
+            {
+                continue;
+            }
+
+            labelList weightOrder(order);
+            weightOrder[dimi] = 0;
+
+            label total = 0;
+            label weightMoment = -1;
+
+            forAll(weightOrder, dimj)
+            {
+                total += weightOrder[dimj];
+            }
+
+            forAll(momentOrders, mj)
+            {
+                if (momentOrders[mj] == weightOrder)
+                {
+                    weightMoment = mj;
+                }
+            }
+
+            if (weightMoment >= 0 && total < lowestTotal)
+            {
+                lowestTotal = total;
+                scaleMoments[dimi] = mi;
+                scaleWeights[dimi] = weightMoment;
             }
         }
     }
 
     scalarList coordinateScales(nDimensions, scalar(1));
     scalarList momentScales(nMoments, scalar(1));
+
+    // The coordinates that are the components of the velocity, none for a
+    // quadrature of scalars
+    const labelList& velocityIndexes =
+        quadrature.nodes()[0].velocityIndexes();
 
     forAll(moments[0], celli)
     {
@@ -296,8 +404,10 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
         (
             momentOrders,
             scaleMoments,
+            scaleWeights,
             zerothMoment,
             moments.supports(),
+            velocityIndexes,
             oldMoments,
             coordinateScales,
             momentScales
@@ -342,14 +452,13 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                             order,
                             celli,
                             quadrature,
-                            enviroment
+                            environment
                         );
 
                     // A source is null when it moves no moment by more than
-                    // a vanishing part of the tolerance of that moment. It
-                    // used to be null below SMALL, an absolute number: a
-                    // cell whose local step had shrunk to round-off then had
-                    // every source declared null, and stayed frozen.
+                    // a vanishing part of the tolerance of that moment. An
+                    // absolute threshold declares null every source of a
+                    // cell whose local step has shrunk to round-off.
                     if
                     (
                         mag(k1[mi])
@@ -364,22 +473,11 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                     }
                 }
 
-                // Nothing acts on the cell, so it stays where it is for the
-                // whole of the step. The moments are put back rather than
-                // left with the negligible k1, and the quadrature with them.
                 // The moments are advanced once the slopes of all of them
-                // are known. They used to be advanced one by one in the
-                // loop that evaluates the slopes, so that a source that
-                // reads the moments, as the mixing kernels do, which are
-                // closed in them, found the moments before its own at the
-                // new state and the ones after at the old: the slope of
-                // the third moment of IEM used the second one already
-                // advanced. The stages were then of no state at all, the
-                // scheme was first order in those moments, and the error
-                // estimate, which saw it, shrank the step to no avail. A
-                // source that reads the nodes, as the population balance
-                // kernels do, was not affected, since the nodes are
-                // updated between the stages only.
+                // are known, so that every stage is of one state. Where
+                // nothing acts on the cell it stays where it is for the
+                // whole of the step: the moments are put back rather than
+                // left with the negligible k1, and the quadrature with them.
                 forAll(k1, mi)
                 {
                     moments[mi][celli] = oldMoments[mi] + k1[mi];
@@ -417,7 +515,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                             order,
                             celli,
                             quadrature,
-                            enviroment
+                            environment
                         );
 
                 }
@@ -445,7 +543,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                             order,
                             celli,
                             quadrature,
-                            enviroment
+                            environment
                         );
 
                     diff23[mi] = (2.0*k3[mi] - k1[mi] - k2[mi])/3.0;
@@ -523,9 +621,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 // Calculate the scaling factor. The absolute tolerance is
                 // measured against the scale of the moment, so that it
                 // means the same for every moment of a set whose members
-                // differ by many orders of magnitude: taken as one number
-                // for all of them, it left the error of every moment far
-                // below it out of the estimate altogether.
+                // differ by many orders of magnitude.
                 scalar scalei =
                     ATol_*momentScales[mi]
                   + max
@@ -537,14 +633,8 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 error += sqr(diff23[mi]/scalei);
 
                 // Update the largest change in the moments, measured
-                // against the same scale as the error. Taken as it comes,
-                // the change is a moment difference, so what counts as
-                // small depends on how large the moments of the case are:
-                // a cell whose moments are of order 1e-12 was leaving the
-                // integration on a change that is a part in a thousand of
-                // them, while one of order 1e6 could never reach the
-                // threshold at all. The scale is what ATol and RTol are
-                // for, and the error beside it already uses it.
+                // against the same scale as the error, so that what counts
+                // as small does not depend on the magnitude of the moments
                 maxChange =
                     max
                     (
@@ -557,11 +647,8 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
 
             // A substep over which no moment changed, to a vanishing part of
             // its tolerance, leaves a cell that is stationary: it is done
-            // for the whole of the step. This used to be taken as complete
-            // as soon as either the change or the error estimate was
-            // vanishing, without the time integrated being advanced, so the
-            // rest of the step was dropped; and a substep the controller
-            // had already shrunk to round-off met it at once, every step.
+            // for the whole of the step, the time integrated advanced to its
+            // end
             if (maxChange < SMALL)
             {
                 localT = globalDt;
@@ -588,8 +675,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
 
                 // A step whose stages agree exactly, as they do where the
                 // source does not depend on the moments, has no error to
-                // scale the next step by: it grows by the most allowed.
-                // Dividing by the error there was a division by zero.
+                // scale the next step by: it grows by the most allowed
                 localDt *=
                     error > 0
                   ? min(facMax_, max(facMin_, fac_/pow(error, 1.0/3.0)))
@@ -619,10 +705,9 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
             {
                 // An error estimate that is not a number would pass no
                 // comparison and leave this branch by none, so it shrinks
-                // the step by the most the controller allows and reaches
-                // the floor. The floor used to be checked only when a
-                // moment set was not realizable: a tolerance the controller
-                // could never meet shrank the step without end.
+                // the step by the most the controller allows. The floor is
+                // checked on every rejected step, so that a tolerance the
+                // controller cannot meet does not shrink the step without end.
                 localDt *=
                     std::isfinite(error)
                   ? min(scalar(1), max(facMin_, fac_/pow(error, 1.0/3.0)))

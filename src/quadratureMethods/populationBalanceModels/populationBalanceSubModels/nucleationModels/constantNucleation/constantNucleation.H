@@ -27,11 +27,10 @@ Class
     Foam::populationBalanceSubModels::nucleationModels::constantNucleation
 
 Description
-    Particles of one size, formed at a rate that does not change.
-
-    The rate and the size are read from the dictionary, so the model suits
-    any internal coordinate: the size is written in the units the abscissae
-    of the case are in, a length, a volume or a mass.
+    Particles of one size, formed at a rate that does not change: the entry
+    nucleationRate, the number J formed per unit volume and time, and the
+    entry nucleationSize, their size x_0 in the coordinate of the size
+    abscissa of the case, a diameter, a volume or a mass.
 
 SourceFiles
     constantNucleation.C
@@ -91,7 +90,8 @@ public:
 
     // Member Functions
 
-        //- Nucleation rate
+        //- Rate of nucleation times the size of a nucleus to the given
+        //  order, J x_0^k
         virtual scalar nucleationSource
         (
             const label& momentOrder,

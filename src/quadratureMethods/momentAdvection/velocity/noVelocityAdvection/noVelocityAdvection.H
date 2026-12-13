@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,7 +24,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::noAdvection
+    Foam::velocityAdvection::noAdvection
 
 Description
     Empty scheme for cases without moment advection. Only to be used for
@@ -82,6 +82,9 @@ public:
 
         //- Return the maximum Courant number ensuring moment realizability
         virtual scalar realizableCo() const;
+
+        //- No transport, no bound on the step: GREAT
+        virtual scalar realizableDeltaTFactor() const;
 
         //- Return the maximum Courant number based on velocities
         virtual scalar CoNum() const;

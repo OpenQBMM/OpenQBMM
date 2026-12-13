@@ -30,7 +30,16 @@ Application
     Test-ConditionalMomentInversion
 
 Description
-    Test the conditional quadrature method of moments.
+    Checks the conditional quadrature method of moments (CQMOM).
+
+    A conditional quadrature, whose weights and abscissae in a direction
+    depend only on the node of the preceding directions, is represented
+    exactly by the method. The moments of such a quadrature in five
+    dimensions, and of a two by two one with an abscissa at zero, are
+    inverted, and every moment of the set must be reproduced to 1e-10 of
+    the largest moment.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -50,18 +59,12 @@ using namespace Foam;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-//- A conditional quadrature, which is what the method represents exactly.
-//
-//  The weights and abscissae of a direction depend on the node the
-//  preceding directions are at, and on nothing else. A distribution built
-//  that way is its own conditional quadrature, so the inversion recovers it
-//  and every moment of it has to come back.
-//
-//  A quadrature drawn at random is not of that form: its abscissae in a
-//  direction depend on the whole node index rather than on the preceding
-//  part of it, so the method closes it rather than reproducing it, and
-//  moments come back with tens of percent of error while it behaves as
-//  designed.
+// A conditional quadrature, which the method represents exactly: the
+// weights and abscissae of a direction depend on the node of the preceding
+// directions and on nothing else, so the inversion recovers the quadrature
+// and every moment of it. A quadrature drawn at random is not of that form,
+// since its abscissae in a direction depend on the whole node index, and
+// the method closes its moments rather than reproducing them.
 
 //- A number that depends on the node the directions before dimi are at
 scalar prefixKey(const labelList& nodeIndex, const label dimi)
@@ -102,11 +105,10 @@ scalar conditionalAbscissa(const labelList& nodeIndex, const label dimi)
 //- Invert a conditional quadrature one of whose abscissae is zero.
 //
 //  The distribution is a two by two conditional quadrature, so the method
-//  represents it exactly and every moment has to come back. The first
-//  direction carries its nodes at zero and at one, which is what a
-//  distribution with a still fraction looks like, and a zero abscissa is an
-//  ordinary node of a quadrature: it is the central node of any symmetric
-//  distribution.
+//  represents it exactly and every moment must come back, to 1e-10 of the
+//  largest moment. The first direction has its nodes at zero and at one, as
+//  a distribution with a fraction at rest has: a zero abscissa is an
+//  ordinary node, the central node of any symmetric distribution.
 void testZeroAbscissa()
 {
     Info<< "\n\nInverting a conditional quadrature with an abscissa at zero"
@@ -345,7 +347,7 @@ int main(int argc, char *argv[])
     }
 
     // The distribution is a conditional quadrature of the shape the method
-    // builds, so every moment of the set has to be reproduced
+    // builds, so every moment of the set is reproduced
     checkMomentConservation
     (
         newMoments,

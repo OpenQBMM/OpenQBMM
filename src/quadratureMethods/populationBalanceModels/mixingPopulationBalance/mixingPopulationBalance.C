@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -258,34 +258,16 @@ void Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
     // Difference between abscissae of the mixture fraction
     volScalarField xiDiff(xi1_ - xi2_);
 
-    // The moments of the two environments are those that give back the
-    // mean moments and the ones weighted by the mixture fraction,
+    // The moments of the two environments solve
     //
     //     p1 m1 + p2 m2 = <m>,  p1 xi1 m1 + p2 xi2 m2 = <xi m>,
     //
-    // which takes the two environments to be apart: the solution divides
-    // by p1, by p2 and by xi1 - xi2, with its sign. They are apart where
-    // the variance of the mixture fraction, p1 p2 (xi1 - xi2)^2, is above
-    // minMixtureFractionVariance, and each of them holds more than
-    // minEnvironmentWeight of the fluid. Elsewhere the fluid of the cell is
-    // mixed, to what those thresholds resolve, and both environments hold
-    // the mean moments.
-    //
-    // The test used to be on xi1 - xi2 itself, which is negative wherever
-    // the environments are apart, the nodes of the mixture fraction coming
-    // in ascending order: no cell was ever split, and the model was one
-    // of a single environment. An environment below minEnvironmentWeight
-    // used to be given null moments where the other was split from it,
-    // which would have taken what it held out of the mean.
-    //
-    // The solution is a population only where <xi m>/<m> lies between the
-    // two mixture fractions, for every moment: outside, one environment
-    // comes out negative, which transport, solving the two sets of moments
-    // apart from the mixture fraction, can leave a cell with. Such a cell
-    // is taken as mixed too: a negative environment used to be inverted to
-    // nothing, and what it held, with its sign, went out of the mean. Which
-    // cells hold two environments can be found from the fields of a time:
-    // the two sets of moments and those of the mixture fraction say it.
+    // which requires the environments apart: the variance of the mixture
+    // fraction, p1 p2 (xi1 - xi2)^2, above minMixtureFractionVariance and
+    // both weights above minEnvironmentWeight. The solution is a population
+    // only where <xi m>/<m> lies between xi1 and xi2 for every moment. In
+    // any other cell the fluid is taken as mixed: both environments hold
+    // the mean moments, which conserves them.
     forAll(xiDiff, celli)
     {
         bool apart =
@@ -412,7 +394,18 @@ Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
     }
     if (nucleation_)
     {
-        source += nucleationModel_->nucleationSource(momentOrder[0], celli);
+        // J times the share of a nucleus in the moment, c x_0^(k + q)
+        // (quadratureNode), in the environment
+        const volScalarNode& node0 = quadrature.nodes()[0];
+
+        source +=
+            node0.shareCoefficient(celli)
+           *nucleationModel_->nucleationSource
+            (
+                momentOrder[0] + node0.shareOrder(),
+                celli,
+                environment
+            );
     }
 
     return source;
@@ -451,15 +444,24 @@ void Foam::PDFTransportModels::populationBalanceModels::mixingPopulationBalance
     }
 
     // The population is shared out between the environments, changed by
-    // its sources in each and put together again with the environments of
-    // one time, the one the step starts from, which is also the time of the
-    // moments shared out. The mixing model used to be solved first: the
-    // moments weighted by the mixture fraction were then those of the old
-    // environments and the mixture fractions those of the new, and a
-    // population held by one stream alone, <xi m>/<m> being its mixture
-    // fraction, fell outside the new ones by what the stream had mixed in
-    // the step, which gave the other environment a negative population.
+    // its sources in each and put together again before the mixing model
+    // is solved, so that the moments weighted by the mixture fraction and
+    // the mixture fractions are of the same time. With the mixing model
+    // solved first, a population held by one stream alone gives the other
+    // environment a negative population.
     Info << "Solving population balance" << endl;
+
+    // The kernels read the flow as it is at the start of the step, and are
+    // shared by the two environments
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
 
     calcEnvironmentMoments();
 

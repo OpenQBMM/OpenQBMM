@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -30,7 +33,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::orderedPhasePair::orderedPhasePair
+Foam::vdf::orderedPhasePair::orderedPhasePair
 (
     const phaseModel& dispersed,
     const phaseModel& continuous,
@@ -54,25 +57,25 @@ Foam::orderedPhasePair::orderedPhasePair
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::orderedPhasePair::~orderedPhasePair()
+Foam::vdf::orderedPhasePair::~orderedPhasePair()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-const Foam::phaseModel& Foam::orderedPhasePair::dispersed() const
+const Foam::vdf::phaseModel& Foam::vdf::orderedPhasePair::dispersed() const
 {
     return phase1();
 }
 
 
-const Foam::phaseModel& Foam::orderedPhasePair::continuous() const
+const Foam::vdf::phaseModel& Foam::vdf::orderedPhasePair::continuous() const
 {
     return phase2();
 }
 
 
-Foam::word Foam::orderedPhasePair::name() const
+Foam::word Foam::vdf::orderedPhasePair::name() const
 {
     word namec(continuous().name());
     namec[0] = toupper(namec[0]);
@@ -80,7 +83,7 @@ Foam::word Foam::orderedPhasePair::name() const
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::orderedPhasePair::E
+Foam::tmp<Foam::volScalarField> Foam::vdf::orderedPhasePair::E
 (
     const label nodei,
     const label nodej

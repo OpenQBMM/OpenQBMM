@@ -27,38 +27,43 @@ Application
     Test-FluidVelocityAdvection
 
 Description
-    Test the transport of a quadrature of conditional means by the velocity
-    of the fluid that carries it, on a periodic line where the answer is
-    known: a uniform velocity moves the mixture fraction and the
-    composition conditioned on it around the line without changing them.
+    Checks the transport of a quadrature of conditional means by the
+    velocity of the fluid that carries it, on a periodic line where a
+    uniform velocity moves the mixture fraction and the composition
+    conditioned on it around the line without changing them.
 
-    The distribution is built from three nodes of the mixture fraction, each
-    carrying one composition, whose weights, abscissae and compositions vary
-    from cell to cell. Its moments are set from those nodes, so that every
-    check is against a known answer:
+    The distribution is built from three nodes of the mixture fraction,
+    each carrying one composition, whose weights, abscissae and
+    compositions vary from cell to cell; its moments are set from those
+    nodes. With a volume flux of one cell per step at a Courant number of
+    one, the checks are:
 
-    - every moment is conserved, whatever the Courant number;
-    - at a Courant number of one the moments come back exactly where they
-      started after one period, since upwinding is a shift then;
-    - the moment set of every cell stays realizable and every conditional
-      mean stays within [0, 1], at the Courant number the scheme allows;
-    - the answer does not know left from right: the mirror image of the
-      profile, transported the other way, is the mirror image of the result.
+    - the scheme allows a Courant number of one (realizableCo >= 1);
+    - the integral of every moment over the line changes by less than
+      1e-12 of its initial value, round-off, at every step;
+    - after one period at a Courant number of one the moments equal the
+      initial ones to 1e-12, since first-order upwinding is then an exact
+      shift;
+    - the moment set of the mixture fraction stays realizable on [0, 1] in
+      every cell, and every conditional mean stays within [0, 1];
+    - after half a period at a Courant number of one half, where upwinding
+      smears the profile, the mirror image of the profile carried the other
+      way gives the mirror image of the result to 1e-12.
 
-    Where the flux is a mass flux the distribution is mass-weighted, and
-    what is conserved is rho m. A steady mass flux through a density that
-    varies along the line, which satisfies continuity as it stands, carries
-    the same profile:
+    With a mass flux the distribution is mass-weighted, and transport
+    conserves rho m. A steady, uniform mass flux through a density that
+    varies as a sine along the line satisfies continuity, and over three
+    periods at a Courant number of one in the lightest cell:
 
-    - the scheme says the distribution is mass-weighted, and its Courant
-      number is the one taken with the mass of the cells;
-    - the mass of every moment, the sum of rho m over the line, is
-      conserved;
-    - moments that are the same in every cell stay so, since the density
-      obeys continuity with the flux that carries them: a distribution
-      that integrates to one keeps doing so;
-    - the moment sets stay realizable and the conditional means bounded,
-      at a Courant number of one in the lightest cell.
+    - the scheme reports itself density-weighted, and its Courant number
+      is the one taken with the mass of the cells, to 1e-12;
+    - the sum of rho m V over the line changes by less than 1e-12 of its
+      initial value for every moment;
+    - moments that are the same in every cell stay so to 1e-12 over a
+      period, since the density satisfies continuity with the flux that
+      carries them: a distribution that integrates to one keeps doing so;
+    - the moment sets stay realizable and the conditional means within
+      [0, 1].
 
 \*---------------------------------------------------------------------------*/
 
@@ -214,7 +219,7 @@ int main(int argc, char *argv[])
     #include "createMesh.H"
 
     // The mixture fraction and the composition conditioned on it are both
-    // on [0, 1]: the supports are the model's, and this test is the model
+    // on [0, 1], as in the conditional-means mixing model
     const List<supportType> supports(2, supportType::ZeroOne);
 
     velocityQuadratureApproximation quadrature("mixture", mesh, supports);

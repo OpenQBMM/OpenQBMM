@@ -24,10 +24,20 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
-    Test-monokineticMomentInversion
+    Test-monoKineticMomentInversion
 
 Description
-    Test the monoKinetic multivariate moment inversion.
+    Checks the monoKinetic moment inversion, conditionalMeans with one
+    velocity per size node.
+
+    A monokinetic distribution of N size nodes, each with its own velocity,
+    is its own quadrature: its moments of the size to order 2N - 1 and of
+    the first order in each velocity component times the size to order
+    N - 1 are inverted, and every moment of the set must be reproduced to
+    1e-10 of the largest moment. The check is made on a random distribution
+    with the size first, and on a given one with the size last.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -49,11 +59,10 @@ using namespace Foam;
 //  first and size last.
 //
 //  A monokinetic distribution carries one velocity per size node, so it is
-//  its own quadrature and the inversion has to reproduce every moment of
-//  it. The point of the permuted order is the size: an inversion that
-//  reads velocityIndexes to find out which dimension is which handles it,
-//  while one that assumes the size is the first dimension reads the moments
-//  of the wrong orders.
+//  its own quadrature and the inversion reproduces every moment of it, to
+//  1e-10 of the largest moment. An inversion that takes the size as the
+//  first dimension, rather than the dimension velocityIndexes leaves,
+//  reads the moments of the wrong orders here.
 void testPermutedDimensions(const dictionary& dict)
 {
     Info<< "\n\nInverting a distribution with the size as the last"
@@ -85,8 +94,8 @@ void testPermutedDimensions(const dictionary& dict)
     const labelListList nodeIndexes({{0}, {1}, {2}});
     const labelList velocityIndexes({0, 1});
 
-    // The supports are the model's: velocities on the reals, a size on
-    // the positive reals, which is what the size moments are inverted on
+    // Velocities on R, the size on R+, the support its moments are
+    // inverted on
     multivariateMomentSet moments
     (
         momentOrders.size(),

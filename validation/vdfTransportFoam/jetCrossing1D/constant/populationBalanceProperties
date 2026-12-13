@@ -37,7 +37,6 @@ sizeVelocityCoeffs
     {
         collisionKernel BGK;
         implicit off;
-        e           0.5;
         rho         2500;
     }
 }

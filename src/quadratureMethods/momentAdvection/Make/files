@@ -11,6 +11,7 @@ velocity/noVelocityAdvection/noVelocityAdvection.C
 velocity/firstOrderKineticVelocityAdvection/firstOrderKineticVelocityAdvection.C
 velocity/firstOrderFluidVelocityAdvection/firstOrderFluidVelocityAdvection.C
 velocity/VikasQuasiSecondOrderVelocityAdvection/VikasQuasiSecondOrderVelocityAdvection.C
+velocity/zetaKineticVelocityAdvection/zetaKineticVelocityAdvection.C
 
 velocity/fvQuadraturePatch/fvQuadraturePatch/fvQuadraturePatch.C
 velocity/fvQuadraturePatch/fvQuadraturePatch/newFvQuadraturePatch.C
@@ -21,6 +22,7 @@ velocity/fvQuadraturePatch/reflective/reflectiveFvQuadraturePatch.C
 velocity/fvQuadraturePatch/reflectiveMovingWall/reflectiveMovingWallFvQuadraturePatch.C
 velocity/fvQuadraturePatch/reflectiveRotatingWall/reflectiveRotatingWallFvQuadraturePatch.C
 velocity/fvQuadraturePatch/outflow/outflowFvQuadraturePatch.C
+velocity/fvQuadraturePatch/inflow/inflowFvQuadraturePatch.C
 velocity/fvQuadraturePatch/fixedTemperature/fixedTemperatureFvQuadraturePatch.C
 
 LIB = $(FOAM_MODULE_LIBBIN)/libmomentAdvection

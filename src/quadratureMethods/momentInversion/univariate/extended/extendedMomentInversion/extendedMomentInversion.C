@@ -19,7 +19,7 @@ License
     (at your option) any later version.
 
     OpenFOAM is distributed in the hope that it will be useful, but WITHOUT
-    ANY WARRANTY; without even the implied warranty of MERCHANTAbiLITY or
+    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
     for more details.
 
@@ -90,18 +90,28 @@ Foam::extendedMomentInversion::extendedMomentInversion
     // moments, so the primary quadrature has to be the Gauss quadrature of
     // the starred moments. A quadrature that fixes an abscissa builds one
     // node more, which leaves the moment set over-determined and overruns the
-    // lists of the primary and secondary quadrature.
-    if (momentInverter_().nAdditionalQuadraturePoints(nMoments_) != 0)
+    // lists of the primary and secondary quadrature. A quadrature that
+    // continues the recurrence relationship with a model distribution builds
+    // as many nodes with all the moments, and more with the fewer a cell
+    // may have realizable, from a distribution that is not the one of the
+    // starred moments: it is asked with two moments fewer as well.
+    if
+    (
+        momentInverter_().nAdditionalQuadraturePoints(nMoments_) != 0
+     || momentInverter_().nAdditionalQuadraturePoints(nMoments_ - 2) != 0
+    )
     {
         FatalErrorInFunction
-            << "The primary quadrature builds more nodes than the extended "
-            << "quadrature method of moments can use." << nl
+            << "The primary quadrature is not the Gauss quadrature of the "
+            << "moments it is given, which the extended quadrature method of "
+            << "moments requires." << nl
             << "    Primary quadrature: " << momentInverter_().type() << nl
             << "    Number of moments: " << nMoments_ << nl
             << "    Number of primary nodes: " << nPrimaryNodes_ << nl
             << nl
-            << "Select a quadrature that does not fix an abscissa, such as "
-            << "Gauss, in the basicQuadrature sub-dictionary." << nl
+            << "Select a quadrature that neither fixes an abscissa nor adds "
+            << "nodes of a model distribution, such as Gauss, in the "
+            << "basicQuadrature sub-dictionary." << nl
             << exit(FatalError);
     }
 }
@@ -256,7 +266,7 @@ void Foam::extendedMomentInversion::invert(const univariateMomentSet& moments)
         scalar sigmaHigh = sigMax;
         scalar fHigh = targetFunction(sigmaHigh, m, mStar);
 
-        // This should not happen with the new algorithm
+        // Not expected where sigmaMax bounds the root
         if (fLow*fHigh > 0)
         {
             // Root not found. Minimize target function in [0, sigma_]

@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -209,7 +209,7 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
 
     // The inverter reads the dictionary the scheme was selected from, not
     // the momentAdvection entry of the quadrature: they are the same in a
-    // case, but a scheme built from another dictionary read the wrong one
+    // case, but not for a scheme built from another dictionary
     momentFieldInverter_.reset
     (
         new basicFieldMomentInversion

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,10 +24,11 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::coalescenceEfficiencyKernel
+    Foam::populationBalanceSubModels::aggregationKernels::
+    coalescenceEfficiencyKernel
 
 Description
-    Abstract class for coalescence effeciency kernels.
+    Abstract class of the coalescence efficiency kernels.
 
 SourceFiles
     coalescenceEfficiencyKernel.C
@@ -109,6 +110,7 @@ public:
 
     // Selectors
 
+        //- Select the efficiency kernel of the dictionary
         static autoPtr<coalescenceEfficiencyKernel> New
         (
             const dictionary& dict,
@@ -123,7 +125,15 @@ public:
 
     // Member Functions
 
-        //- Update fields
+        //- Whether update reads the continuous phase; the coalescence
+        //  kernel looks up its thermo and turbulence model only where its
+        //  frequency or efficiency requires it. True by default
+        virtual bool requiresUpdate() const
+        {
+            return true;
+        }
+
+        //- Take the properties of the continuous phase of the step
         virtual void update
         (
             const fluidThermo& thermo,
@@ -131,7 +141,7 @@ public:
         )
         {}
 
-        //- Aggregation kernel
+        //- Efficiency of coalescence of two bubbles [-]
         virtual scalar Pc
         (
             const scalar& d1,

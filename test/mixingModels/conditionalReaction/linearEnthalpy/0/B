@@ -22,7 +22,7 @@ boundaryField
 {
     ".*"
     {
-        type            empty;
+        type            zeroGradient;
     }
 }
 

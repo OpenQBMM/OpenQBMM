@@ -108,12 +108,10 @@ Foam::multivariateMomentInversions::TensorProduct::TensorProduct
         // with its own thresholds. What the inversion reports as its
         // thresholds is the smallest of them: the directions share m0, so
         // a check made before any of them is inverted should be no stricter
-        // than the most permissive, and each still applies its own.
-        //
-        // They used to be the largest, floored at SMALL, and imposed on every
-        // direction. A threshold could then only ever be raised, and the
-        // zeta_k, which carry the units of the abscissa of their direction,
-        // were cut at 1e-15 whatever those units were.
+        // than the most permissive, and each still applies its own. The
+        // zeta_k carry the units of the abscissa of their direction, so one
+        // threshold imposed on every direction would mean a different cut
+        // in each.
         smallM0_ = min(smallM0_, univariateInverters_[dimi].smallM0());
         smallZeta_ = min(smallZeta_, univariateInverters_[dimi].smallZeta());
     }

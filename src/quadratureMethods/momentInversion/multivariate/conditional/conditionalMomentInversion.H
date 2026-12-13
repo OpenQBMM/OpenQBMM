@@ -30,9 +30,9 @@ Class
     Foam::multivariateMomentInversions::conditional
 
 Description
-    Implementation of the conditional quadrature method of moments
+    Implementation of the conditional quadrature method of moments.
 
-    References
+    Reference
     \verbatim
         "Conditional quadrature method of moments for kinetic equations"
         C Yuan, R O Fox
@@ -92,14 +92,16 @@ class conditional
         //- Stored conditional moments
         PtrList<PtrList<mappedList<scalar>>> conditionalMoments_;
 
-        //- Inverted VanderMonde matricies
+        //- Inverted Vandermonde matrices
         PtrList<mappedList<scalarSquareMatrix> > invVR_;
 
         //- Univariate moment inversion method
         PtrList<univariateMomentInversion> momentInverters_;
 
-        //- Current indexes
+        //- Current index among the velocity components
         label vi_;
+
+        //- Current index among the scalar components
         label si_;
 
         //- Minimum accepted value for m0

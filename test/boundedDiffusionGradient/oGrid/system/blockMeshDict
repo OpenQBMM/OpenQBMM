@@ -1,0 +1,115 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A slice of the O-grid of the column of Lefebvre et al., 0.4 m across,
+// its axis along y, between walls: a central square, four blocks to the
+// radius rIn and four to the wall, coarse
+
+scale   1;
+
+R   0.2;
+rIn 0.19;
+H   0.04;
+a   0.08;                   // half the side of the central square
+c   #calc "$R/sqrt(2.0)";
+ci  #calc "$rIn/sqrt(2.0)";
+mR  #calc "-$R";
+mrI #calc "-$rIn";
+ma  #calc "-$a";
+mc  #calc "-$c";
+mci #calc "-$ci";
+N   12;                     // cells along a side of the central square
+Nr  6;                      // cells from the square to the radius rIn
+Ng  1;                      // cells from rIn to the wall
+Ny  2;
+
+vertices
+(
+    ($ma 0 $ma) ($a 0 $ma) ($a 0 $a) ($ma 0 $a)
+    ($mci 0 $mci) ($ci 0 $mci) ($ci 0 $ci) ($mci 0 $ci)
+    ($ma $H $ma) ($a $H $ma) ($a $H $a) ($ma $H $a)
+    ($mci $H $mci) ($ci $H $mci) ($ci $H $ci) ($mci $H $ci)
+    ($mc 0 $mc) ($c 0 $mc) ($c 0 $c) ($mc 0 $c)
+    ($mc $H $mc) ($c $H $mc) ($c $H $c) ($mc $H $c)
+);
+
+blocks
+(
+    hex (0 3 2 1 8 11 10 9)   ($N $N $Ny)  simpleGrading (1 1 1)
+    hex (4 0 1 5 12 8 9 13)   ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (5 1 2 6 13 9 10 14)  ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (6 2 3 7 14 10 11 15) ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (7 3 0 4 15 11 8 12)  ($Nr $N $Ny) simpleGrading (1 1 1)
+    hex (16 4 5 17 20 12 13 21) ($Ng $N $Ny) simpleGrading (1 1 1)
+    hex (17 5 6 18 21 13 14 22) ($Ng $N $Ny) simpleGrading (1 1 1)
+    hex (18 6 7 19 22 14 15 23) ($Ng $N $Ny) simpleGrading (1 1 1)
+    hex (19 7 4 16 23 15 12 20) ($Ng $N $Ny) simpleGrading (1 1 1)
+);
+
+edges
+(
+    arc 4 5 (0 0 $mrI)
+    arc 5 6 ($rIn 0 0)
+    arc 6 7 (0 0 $rIn)
+    arc 7 4 ($mrI 0 0)
+    arc 12 13 (0 $H $mrI)
+    arc 13 14 ($rIn $H 0)
+    arc 14 15 (0 $H $rIn)
+    arc 15 12 ($mrI $H 0)
+    arc 16 17 (0 0 $mR)
+    arc 17 18 ($R 0 0)
+    arc 18 19 (0 0 $R)
+    arc 19 16 ($mR 0 0)
+    arc 20 21 (0 $H $mR)
+    arc 21 22 ($R $H 0)
+    arc 22 23 (0 $H $R)
+    arc 23 20 ($mR $H 0)
+);
+
+boundary
+(
+    walls
+    {
+        type    wall;
+        faces
+        (
+            (0 1 2 3)
+            (4 5 1 0)
+            (5 6 2 1)
+            (6 7 3 2)
+            (7 4 0 3)
+            (16 17 5 4)
+            (17 18 6 5)
+            (18 19 7 6)
+            (19 16 4 7)
+            (8 9 10 11)
+            (12 13 9 8)
+            (13 14 10 9)
+            (14 15 11 10)
+            (15 12 8 11)
+            (20 21 13 12)
+            (21 22 14 13)
+            (22 23 15 14)
+            (23 20 12 15)
+            (16 17 21 20)
+            (17 18 22 21)
+            (18 19 23 22)
+            (19 16 20 23)
+        );
+    }
+);
+
+// ************************************************************************* //

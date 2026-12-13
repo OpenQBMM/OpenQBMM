@@ -27,7 +27,7 @@ Class
     Foam::multivariateMomentInversions::TensorProduct
 
 Description
-    Tensor product moment inversion for multidimensional moment sets
+    Tensor product moment inversion for multidimensional moment sets.
 
 SourceFiles
     TensorProductMomentInversion.C
@@ -96,11 +96,8 @@ class TensorProduct
         );
 
         //- Return true if dimension dimi is the velocity dimension the
-        //  running index vi points at. The loops below walk vi along
-        //  velocityIndexes_ as dimi walks the dimensions, so vi runs past
-        //  the end of the list once the last velocity dimension has been
-        //  passed, which happens whenever the velocity dimensions are not
-        //  the trailing ones.
+        //  running index vi points at; vi may run past the end of
+        //  velocityIndexes_ where the velocities are not the last dimensions
         inline bool isVelocityDimension
         (
             const label dimi,

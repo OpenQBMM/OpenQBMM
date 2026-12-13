@@ -86,11 +86,9 @@ sizeCHyQMOMBase
     // Both thresholds are those of the quadrature of the size direction,
     // which is the one the zero-order moment and the zeta_k of the whole
     // distribution belong to, and sizeQuadratureDict has already given it
-    // the value written where the two quadratures meet.
-    //
-    // They used to be the larger of the values of the two sub-inverters,
-    // which meant a value written in either place could only ever raise
-    // the threshold: the default of the other one silently overrode it.
+    // the value written where the two quadratures meet. The larger of the
+    // values of the two sub-inverters would let the default of one
+    // override a value written for the other.
     smallM0_(sizeInverter_().smallM0()),
     // The zeta_k carry the dimensions of the abscissa, so a floor on them
     // is a threshold on a size. It is a threshold on a size written in

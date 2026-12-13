@@ -1,0 +1,56 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      sampleDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Along the height, through the cell centres: at mid-gap the velocity of
+// the water, whose radial component changes sign between the vortices; next
+// to the inner and outer cylinders the volume fraction of the gas, whose
+// 0.5 is the surface there
+
+type            sets;
+libs            (sampling);
+interpolationScheme cell;
+setFormat       raw;
+
+fields          (U.water alpha.gas);
+
+sets
+{
+    midGap
+    {
+        type    midPoint;
+        axis    y;
+        start   (0.0375 0 0);
+        end     (0.0375 0.25 0);
+    }
+
+    innerCylinder
+    {
+        type    midPoint;
+        axis    y;
+        start   (0.0256 0.15 0);
+        end     (0.0256 0.25 0);
+    }
+
+    outerCylinder
+    {
+        type    midPoint;
+        axis    y;
+        start   (0.0493 0.15 0);
+        end     (0.0493 0.25 0);
+    }
+}
+
+// ************************************************************************* //

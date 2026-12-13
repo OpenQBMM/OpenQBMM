@@ -1,0 +1,95 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Bubbles of 1 mm of water vapour, at rest in water superheated by 5 K at
+// 1e5 Pa, grow by the heat the water conducts to their interface, at the
+// saturation temperature of the pressure, through a Nusselt number of 2,
+// held against the equation of the mass of a bubble (vapourBubbleProfile):
+// the growth of the diameter along the way, and the cooling of the water
+// by the latent heat of the vapour the bubbles in the cell took. An rms of
+// 6e-4 of the growth, held to 5e-3, the first-order share of every step
+// against the equation and the density of the vapour taken at the start of
+// the step; 0.6 % of the cooling, held to 2 %, the probe of the water a
+// step behind the equation and the pressure of the first steps working on
+// the water.
+figures
+{
+    diameter
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Diameter of the bubbles, $d$ [mm]";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "diameter.dat";
+                y           "c2*1e3";
+                label       "equation of the mass of a bubble";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/d.gas";
+                y           "c2*1e3";
+                label       "OpenQBMM";
+                style       points;
+                every       10;
+
+                compare
+                {
+                    reference       5e-3;
+                }
+            }
+        }
+    }
+
+    cooling
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Cooling of the water, $T_0 - T_L$ [K]";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "cooling.dat";
+                label       "latent heat of the vapour";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/T.water";
+                y           "378.222 - c2";
+                label       "OpenQBMM";
+                style       points;
+                every       10;
+
+                compare
+                {
+                    reference       2e-2;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

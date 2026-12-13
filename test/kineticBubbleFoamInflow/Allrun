@@ -1,0 +1,113 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# The liquid enters through a boundary at the flux of the velocity its
+# condition gives at the time of the step.
+#
+# The column of the test of the column at rest, 60 cm tall, water to 45 cm
+# under air, is filled through its bottom from rest at a fixed step of 5 ms:
+# the velocity of the water there rises from zero to 1 mm/s over 0.1 s, a
+# table of the condition, and no gas enters. The flux of the water through
+# the bottom at a time is that of the velocity of the condition at that
+# time, and the mass of the water gained over the rise and over the
+# constant velocity is the mass that velocity brings in at every step
+# (checkInflow.py). The condition is given as a fixedValue
+# (uniformFixedValue) and as a mixed condition (uniformMixed), neither of
+# which the pressure assigns, each with ten outer correctors and with one:
+# with one, the flux of the step is the flux of the first corrector, which
+# takes the boundary of the time of the step only where the boundary is
+# evaluated before it, a mixed condition being set only where evaluated.
+#
+# The water cannot leave through an advective condition, or one derived
+# from it, whose flux does not answer the pressure: the solver refuses the
+# condition on the top of the column at its start.
+#
+# The runs are made in a directory of their own, removed at the end.
+#------------------------------------------------------------------------------
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/kineticBubbleFoamInflow.XXXXXX") \
+    || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+failed=0
+
+for condition in fixedValue mixed
+do
+    for correctors in 10 1
+    do
+        column="$condition.$correctors"
+
+        cp -r case "$run/$column"
+
+        if [ "$condition" = mixed ]
+        then
+            sed -i 's/uniformFixedValue;/uniformMixed;/' \
+                "$run/$column/0/U.water"
+        fi
+
+        foamDictionary -entry PIMPLE.nOuterCorrectors -set "$correctors" \
+            "$run/$column/system/fvSolution" > /dev/null 2>&1 || exit 1
+
+        echo "The water entering through a $condition condition," \
+             "nOuterCorrectors $correctors"
+
+        (
+            cd "$run/$column" \
+         && cp 0/alpha.air.orig 0/alpha.air \
+         && blockMesh \
+         && setFields \
+         && generateMoments \
+         && kineticBubbleFoam
+        ) > "$run/log.$column" 2>&1 || {
+            echo "The column failed; the end of its log:"
+            tail -20 "$run/log.$column"
+            exit 1
+        }
+
+        "${QBMM_PYTHON:-python3}" checkInflow.py "$run/$column" || failed=1
+    done
+done
+
+for condition in advective waveTransmissive
+do
+    cp -r case "$run/$condition"
+
+    foamDictionary -entry boundaryField.outlet.type -set "$condition" \
+        "$run/$condition/0/U.water" > /dev/null 2>&1 || exit 1
+
+    if [ "$condition" = waveTransmissive ]
+    then
+        foamDictionary -entry boundaryField.outlet.gamma -add 1.4 \
+            "$run/$condition/0/U.water" > /dev/null 2>&1 || exit 1
+    fi
+
+    echo "The water leaving through the condition $condition"
+
+    message="has the condition $condition on patch outlet"
+
+    if
+    (
+        cd "$run/$condition" \
+     && cp 0/alpha.air.orig 0/alpha.air \
+     && blockMesh \
+     && setFields \
+     && generateMoments \
+     && kineticBubbleFoam
+    ) > "$run/log.$condition" 2>&1
+    then
+        printf '  %-52s %s\n' "the column ran" FAILED
+        failed=1
+    elif grep -q "$message" "$run/log.$condition"
+    then
+        printf '  %-52s %s\n' "refused at the start" passed
+    else
+        printf '  %-52s %s\n' "stopped, but not by the refusal" FAILED
+        tail -20 "$run/log.$condition"
+        failed=1
+    fi
+done
+
+exit $failed
+
+#------------------------------------------------------------------------------

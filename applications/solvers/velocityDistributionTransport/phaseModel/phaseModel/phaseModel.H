@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2019-04-29 Jeff Heylmun:    Simplified model
 -------------------------------------------------------------------------------
@@ -24,11 +27,17 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::phaseModel
+    Foam::vdf::phaseModel
 
 Description
-    Base class for a moving phase model. Functions are made so that the class
-    can be abstracted to a polydisperse phase.
+    Phase model of the velocity-distribution solvers: a phase of one velocity
+    and one diameter, with its thermophysical model, its fluxes and its
+    turbulence model.
+
+    The functions that take the index of a quadrature node return the
+    properties of that node, so that a phase described by a quadrature
+    (vdfPhaseModel) derives from this class; here they return those of the
+    phase.
 
 SourceFiles
     phaseModel.C
@@ -58,6 +67,8 @@ namespace Foam
 template<class Phase>
 class PhaseCompressibleTurbulenceModel;
 
+namespace vdf
+{
 
 /*---------------------------------------------------------------------------*\
                            Class phaseModel Declaration
@@ -77,7 +88,7 @@ protected:
         //- Phase dictionary
         dictionary phaseDict_;
 
-        //- Return the residual phase-fraction for given phase
+        //- Residual phase-fraction
         //  Used to stabilize the phase momentum as the phase-fraction -> 0
         dimensionedScalar residualAlpha_;
 
@@ -128,6 +139,8 @@ public:
         );
 
     // Constructors
+
+        //- Construct from mesh, dictionary and phase name
         phaseModel
         (
             const fvMesh& mesh,
@@ -135,12 +148,13 @@ public:
             const word& phaseName = word::null
         );
 
-         //- Return clone
+        //- Return clone
         autoPtr<phaseModel> clone() const;
 
 
     // Selectors
 
+        //- Select the phase model named by the keyword type of the dictionary
         static autoPtr<phaseModel> New
         (
             const fvMesh& mesh,
@@ -181,13 +195,13 @@ public:
             return residualAlpha_;
         }
 
-        //- Constant access to alpha field for nodei
+        //- Return the volume fraction of node nodei; of the phase here
         virtual tmp<volScalarField> volumeFraction(const label nodei = -1) const
         {
             return *this;
         }
 
-        //- Return diameter of nodei
+        //- Return the diameter of node nodei; of the phase here
         virtual tmp<volScalarField> d(const label nodei = -1) const
         {
             return d_;
@@ -249,14 +263,14 @@ public:
             return thermo_->alpha(patchi);
         }
 
-        //- Thermal diffusivity for temperature of mixture [J/m/s/K]
+        //- Thermal diffusivity for temperature of mixture
+        //  for patch [J/m/s/K]
         tmp<scalarField> kappa(const label patchi) const
         {
             return thermo_->kappa(patchi);
         }
 
-        //- Thermal diffusivity for temperature of mixture
-        //  for patch [J/m/s/K]
+        //- Thermal diffusivity for temperature of mixture [J/m/s/K]
         tmp<volScalarField> kappa() const
         {
             return thermo_->kappa();
@@ -327,13 +341,15 @@ public:
             return thermo_->rho();
         }
 
-        //- Constant access to the mean velocity
+        //- Constant access to the velocity of node nodei; the mean
+        //  velocity here
         virtual const volVectorField& U(const label nodei = -1) const
         {
             return U_;
         }
 
-        //- Non-const access to the mean velocity
+        //- Non-const access to the velocity of node nodei; the mean
+        //  velocity here
         virtual volVectorField& U(const label nodei = -1)
         {
             return U_;
@@ -378,11 +394,11 @@ public:
             return alphaRhoPhi_;
         }
 
-        //- Solve the underlying population balance model
+        //- Solve the transport of the moments of the phase; nothing here
         virtual void solve()
         {}
 
-        //- Correct
+        //- Correct the fields of the phase from its moments; nothing here
         virtual void correct()
         {}
 
@@ -398,19 +414,29 @@ public:
             return;
         }
 
-        //- Solve change in size moments based on breakup and coalesence
+        //- Solve the change of the size moments by breakup and coalescence,
+        //  not used in standard phase model
         virtual void solveSource()
         {
             return;
         }
 
-        //- Return the maximum realizable courant number
+        //- Return the largest Courant number for which the transport of the
+        //  moments is realizable
         virtual scalar realizableCo() const
         {
             return 1.0;
         }
 
-        //- Return the max courant number
+        //- Return the factor on the present time step up to which the
+        //  transport of the moments is realizable; no bound without moments
+        virtual scalar realizableDeltaTFactor() const
+        {
+            return GREAT;
+        }
+
+        //- Return the largest Courant number of the quadrature nodes; zero
+        //  without moments
         virtual scalar CoNum() const
         {
             return 0.0;
@@ -422,7 +448,7 @@ public:
             return true;
         }
 
-        //- Read phase properties dictionary
+        //- Read phase properties dictionary; not supported, returns false
         virtual bool read(const bool readOK)
         {
             return false;
@@ -432,6 +458,7 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace vdf
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

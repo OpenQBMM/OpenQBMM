@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-26 Jeff Heylmun:    Changed alpha to phase so that twoPhaseSystem can
                             be accessed
@@ -34,6 +37,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace viscosityModels
@@ -49,11 +54,13 @@ namespace viscosityModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::viscosityModels::HrenyaSinclair::HrenyaSinclair
+Foam::denseAG::kineticTheoryModels::viscosityModels::HrenyaSinclair::
+HrenyaSinclair
 (
     const dictionary& dict
 )
@@ -66,14 +73,15 @@ Foam::kineticTheoryModels::viscosityModels::HrenyaSinclair::HrenyaSinclair
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::viscosityModels::HrenyaSinclair::~HrenyaSinclair()
+Foam::denseAG::kineticTheoryModels::viscosityModels::HrenyaSinclair::
+~HrenyaSinclair()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::viscosityModels::HrenyaSinclair::nu
+Foam::denseAG::kineticTheoryModels::viscosityModels::HrenyaSinclair::nu
 (
     const phaseModel& alpha1,
     const volScalarField& Theta,
@@ -101,7 +109,7 @@ Foam::kineticTheoryModels::viscosityModels::HrenyaSinclair::nu
 }
 
 
-bool Foam::kineticTheoryModels::viscosityModels::HrenyaSinclair::read()
+bool Foam::denseAG::kineticTheoryModels::viscosityModels::HrenyaSinclair::read()
 {
     coeffDict_ <<= dict_.optionalSubDict(typeName + "Coeffs");
 

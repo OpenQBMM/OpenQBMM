@@ -72,22 +72,19 @@ Description
     almost so, and moves to the end of the interval a node that the moments
     put within about that distance of it.
 
-    Beyond that band the two are no longer the same thing: a p_N below zero
-    or above one is a moment set that no measure has, which transport or a
-    source term produced, and what comes back is the measure of the moments
-    below it, with m_N and the moments above replaced. That the set was
-    unrealizable and not merely on the boundary is kept in boundaryBeyond,
-    and by how much in boundaryExcess, so that a sweep over a mesh can
-    count the cells and report them. The excess is that of the moment:
-    given the moments below it, m_N/m_0 has an interval it can lie in, of
-    width p_1 q_1 ... p_(N-1) q_(N-1) with q_k = 1 - p_k, in which p_N is
-    its position, so a p_N beyond an end by e is a moment beyond its
-    interval by e times that width, and the set is beyond the moment space
-    where that exceeds boundaryTolerance. The canonical moment alone would
-    not do: a cell of one stream with 1e-34 of the other, which transport
-    leaves ahead of any front, has canonical moments that are ratios of
-    numbers of that size and lie anywhere, and moments that are out by
-    nothing.
+    Beyond that band a p_N below zero or above one is a moment set that no
+    measure has, as transport or a source term can produce. The measure
+    returned is that of the moments below m_N, with m_N and the moments
+    above it replaced. boundaryBeyond() records that the set was
+    unrealizable, and boundaryExcess() by how much, so that a sweep over a
+    mesh can count the cells. The excess is that of the moment: given the
+    moments below it, m_N/m_0 lies in an interval of width
+    p_1 q_1 ... p_(N-1) q_(N-1), q_k = 1 - p_k, in which p_N is its
+    position, so a p_N beyond an end by e is a moment beyond its interval by
+    e times that width. The set is beyond the moment space where this
+    exceeds boundaryTolerance. The canonical moment alone does not measure
+    it: in a cell of one stream with a trace of the other, the canonical
+    moments are ratios of numbers of the size of the trace and lie anywhere.
 
 SourceFiles
     univariateMomentSet.C
@@ -187,6 +184,11 @@ private:
         //  moment is taken to be at it
         scalar boundaryTolerance_;
 
+        //- On R+, the smallest zeta_k accepted over zeta_1, the mean: a
+        //  set whose zeta_k falls below it is on the boundary of the
+        //  moment space, the measure of fewer nodes
+        scalar zetaTolerance_;
+
 
      // Private member functions
 
@@ -196,10 +198,9 @@ private:
             bool fatalErrorOnFailedRealizabilityTest = true
         );
 
-        //- Manage the moment vectors whose realizability is established
-        //  without building the recurrence relationship: a null or negative
-        //  zero-order moment, and a moment vector with only two moments.
-        //  Returns true if the realizability of the moment set was settled.
+        //- Settle without the recurrence relationship a null or negative
+        //  zero-order moment and a set of two moments; true if the
+        //  realizability of the set was settled
         bool checkTrivialCases(bool fatalErrorOnFailedRealizabilityTest);
 
         //- Set the first row of the Wheeler table from the normalized
@@ -212,10 +213,9 @@ private:
         //  set was settled.
         bool checkFirstZeta(bool fatalErrorOnFailedRealizabilityTest);
 
-        //- Walk the recurrence relationship and the chain of the zeta_k with
-        //  the Wheeler algorithm, stopping at the first value that violates
-        //  realizability. Returns the position of that value, or the number
-        //  of zeta_k determined by the moments if the walk completed.
+        //- Walk the recurrence relationship and the zeta_k with the Wheeler
+        //  algorithm to the first value that violates realizability; returns
+        //  its position, or the number of zeta_k if the walk completed
         label buildRecurrence();
 
         //- Set the realizability status from the position at which the walk
@@ -233,10 +233,9 @@ private:
         //  the moments
         void resetStatus();
 
-        //- Returns the number of elements of the alpha vector of the
-        //  recurrence relation. This is the number of quadrature nodes
-        //  obtained assuming all the moments are invertible, plus the number
-        //  of additional quadrature nodes.
+        //- The number of elements of the alpha vector of the recurrence
+        //  relation: the nodes of the moments, all assumed invertible, plus
+        //  the additional quadrature nodes
         label nAlphaRecurrence(const label nAdditionalQuadratureNodes) const;
 
         //- Returns the number of elements of the beta vector of the recurrence
@@ -339,9 +338,7 @@ public:
 
         //- On [0, 1], whether the moment of that order lies beyond the
         //  interval the moments below it allow by more than
-        //  boundaryTolerance: the moments of that order and above are those
-        //  of no measure, and the inversion returns the measure of the ones
-        //  below it
+        //  boundaryTolerance, so that no measure has it
         inline bool boundaryBeyond
         (
             bool fatalErrorOnFailedRealizabilityTest = true
@@ -356,9 +353,8 @@ public:
         );
 
         //- How close to an end of [0, 1] a canonical moment is taken to be
-        //  at it: the tolerance of the set, 1e-12 unless the inversion
-        //  that reads the set was given another, which is what the
-        //  round-off of the zeta_k leaves, and no less than smallZeta
+        //  at it: the tolerance of the set, 1e-12 unless the inversion gives
+        //  another, and no less than smallZeta
         inline scalar boundaryTolerance() const
         {
             return max(smallZeta_, boundaryTolerance_);
@@ -368,6 +364,15 @@ public:
         //  the tolerance changed, since where the set meets the boundary of
         //  the moment space depends on it.
         void boundaryTolerance(const scalar tolerance);
+
+        //- On R+, the smallest zeta_k accepted over the mean
+        inline scalar zetaTolerance() const
+        {
+            return zetaTolerance_;
+        }
+
+        //- Set it. The realizability check is made again if it changed.
+        void zetaTolerance(const scalar tolerance);
 
         //- Build the list of moment orders of a univariate moment set
         static labelListList makeUnivariateMomentOrders(const label nMoments);
@@ -397,13 +402,8 @@ public:
         );
 
         //- Set the alpha and beta coefficients of the recurrence relation
-        //  from the first nZeta values of the zeta chain. Valid for measures
-        //  with support over R+ and [0, 1], for which the zeta chain is the
-        //  primary representation of the recurrence relationship.
-        //  The coefficients are written into the lists of the caller, and
-        //  those of the moment set are left untouched, so that a quadrature
-        //  can extend the recurrence relationship without altering the one
-        //  the moment vector determines.
+        //  in the lists of the caller from the first nZeta values of the
+        //  zeta chain, on R+ and [0, 1]; those of the set are left untouched
         void zetasToRecurrence
         (
             const label nZeta,

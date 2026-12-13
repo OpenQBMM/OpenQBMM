@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      alpha.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Gas everywhere, 0.95 of the volume, the water dispersed in it as drops
+// (generateMoments): beyond 0.9 the gas is the phase itself
+dimensions      [0 0 0 0 0 0 0];
+
+internalField   uniform 0.95;
+
+boundaryField
+{
+    "(innerWall|outerWall|ends)"
+    {
+        type            zeroGradient;
+    }
+
+    "(back|front)"
+    {
+        type            wedge;
+    }
+}
+
+// ************************************************************************* //

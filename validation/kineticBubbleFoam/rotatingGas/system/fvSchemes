@@ -1,0 +1,67 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSchemes;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ddtSchemes
+{
+    default         Euler;
+}
+
+gradSchemes
+{
+    default         cellLimited     leastSquares 0.2;
+    grad(p_rgh)     leastSquares;
+}
+
+divSchemes
+{
+    default                         none;
+
+    div(phi,alpha.gas)              Gauss upwind;
+    div(phir,alpha.gas)             Gauss upwind;
+    div(phi,alpha.water)            Gauss upwind;
+    "div\(phir,alpha.*,alpha.*\)"   Gauss upwind;
+
+    "div\(alphaRhoPhi.*,U.*\)"      Gauss upwind;
+    "div\(phi.*,U.*\)"              Gauss upwind;
+
+    "div\(.*dev2\(T\(grad\(U.water\)\)\)\)\)"         Gauss linear;
+    div(devRhoReff.water)           Gauss linear;
+
+    div((((alpha.gas*rho.gas)*nu.gas)*dev2(T(grad(U.gas))))) Gauss linear;
+    div((((alpha.gas*thermo:rho.gas)*nuEff.gas)*dev2(T(grad(U.gas))))) Gauss linear;
+}
+
+laplacianSchemes
+{
+    default                         Gauss linear corrected;
+}
+
+interpolationSchemes
+{
+    default                 linear;
+
+    reconstruct(U)          upwind;
+    reconstruct(weight)     upwind;
+    reconstruct(abscissa)   upwind;
+}
+
+snGradSchemes
+{
+    default         corrected;
+}
+
+
+// ************************************************************************* //

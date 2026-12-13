@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -31,16 +34,19 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     makePatchTypeField
     (
         fvPatchScalarField,
         JohnsonJacksonParticleThetaFvPatchScalarField
     );
 }
+}
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::JohnsonJacksonParticleThetaFvPatchScalarField::
+Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::
 JohnsonJacksonParticleThetaFvPatchScalarField
 (
     const fvPatch& p,
@@ -53,7 +59,7 @@ JohnsonJacksonParticleThetaFvPatchScalarField
 {}
 
 
-Foam::JohnsonJacksonParticleThetaFvPatchScalarField::
+Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::
 JohnsonJacksonParticleThetaFvPatchScalarField
 (
     const this_bctype& ptf,
@@ -69,7 +75,7 @@ JohnsonJacksonParticleThetaFvPatchScalarField
 }
 
 
-Foam::JohnsonJacksonParticleThetaFvPatchScalarField::
+Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::
 JohnsonJacksonParticleThetaFvPatchScalarField
 (
     const fvPatch& p,
@@ -120,7 +126,7 @@ JohnsonJacksonParticleThetaFvPatchScalarField
 }
 
 
-Foam::JohnsonJacksonParticleThetaFvPatchScalarField::
+Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::
 JohnsonJacksonParticleThetaFvPatchScalarField
 (
     const this_bctype& ptf,
@@ -135,7 +141,7 @@ JohnsonJacksonParticleThetaFvPatchScalarField
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::autoMap
+void Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::autoMap
 (
     const fvPatchFieldMapper& m
 )
@@ -144,7 +150,7 @@ void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::autoMap
 }
 
 
-void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::rmap
+void Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::rmap
 (
     const fvPatchScalarField& ptf,
     const labelList& addr
@@ -154,7 +160,8 @@ void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::rmap
 }
 
 
-void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::updateCoeffs()
+void
+Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::updateCoeffs()
 {
     if (updated())
     {
@@ -320,7 +327,7 @@ void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::updateCoeffs()
 }
 
 
-void Foam::JohnsonJacksonParticleThetaFvPatchScalarField::write
+void Foam::denseAG::JohnsonJacksonParticleThetaFvPatchScalarField::write
 (
     Ostream& os
 ) const

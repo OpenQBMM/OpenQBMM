@@ -1,0 +1,10 @@
+continuousPhase/continuousPhase.C
+turbulence/continuousPhaseTurbulenceModels.C
+dispersedPhase/dispersedPhase.C
+faceFields/reconstructFlux.C
+faceFields/boundedDiffusionGradient.C
+interfacialCoefficients/interfacialCoefficients.C
+bubbleSystem/bubbleSystem.C
+derivedFvPatchFields/wallBoiling/wallBoilingFvPatchScalarField.C
+
+LIB = $(FOAM_MODULE_LIBBIN)/libbubblePhases

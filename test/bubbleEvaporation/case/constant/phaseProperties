@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (air water);
+
+air
+{
+    residualAlpha   1e-3;
+    minD            1e-4;
+    maxD            1e-2;
+}
+
+water
+{
+    residualAlpha   1e-4;
+}
+
+// The blend of the regimes of the pair, whose weight of the bubbles in the
+// water the evaporation takes: one below a gas fraction of 0.7, zero above
+// 0.9, linear between
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.air      0.7;
+        maxPartlyDispersedAlpha.air     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// ************************************************************************* //

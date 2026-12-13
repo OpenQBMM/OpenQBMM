@@ -8,7 +8,7 @@
     Code created 2015 by Matteo Icardi and 2017 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-03-28 Alberto Passalacqua: Adapted to single scalar calculation.
 2020-03-12 Alberto Passalacqua: Added access to fvMesh.
@@ -33,10 +33,13 @@ Class
     Foam::populationBalanceSubModels::growthModels::constantGrowth
 
 Description
-    Constant growth model. The value of the constant is read from dictionary
-    or assumed equal to 1. The minimum and maximum value of the abscissa to
-    which the model is applied can be defined by the user or it is assumed to
-    be 1.0e-10 and 1.0e10.
+    Growth at a constant rate of the diameter of a particle,
+
+    \f[
+        \frac{d d}{d t} = C_g,
+    \f]
+
+    with C_g the entry Cg [m/s], 1 by default.
 
 SourceFiles
     constantGrowth.C
@@ -87,11 +90,11 @@ public:
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the diameter of a particle of diameter d,
+        //  dd/dt [m/s]
         virtual scalar Kg
         (
-            const scalar& abscissa,
-            const bool lengthBased,
+            const scalar& d,
             const label environment = 0
         ) const;
 

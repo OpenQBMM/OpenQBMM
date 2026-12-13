@@ -101,6 +101,16 @@ Foam::velocityAdvection::firstOrderFluidVelocity::realizableCo() const
 }
 
 
+Foam::scalar
+Foam::velocityAdvection::firstOrderFluidVelocity::realizableDeltaTFactor()
+const
+{
+    const scalar Co = CoNum();
+
+    return Co > VSMALL ? realizableCo()/Co : GREAT;
+}
+
+
 Foam::scalar Foam::velocityAdvection::firstOrderFluidVelocity::CoNum() const
 {
     const surfaceScalarField& phiFluid = phi();
@@ -154,8 +164,15 @@ void Foam::velocityAdvection::firstOrderFluidVelocity::update
             moments_[momenti].dimensions()*phiFluid.dimensions()/dimVolume
         );
 
+        momentFluxes_[momenti].dimensions().reset
+        (
+            moments_[momenti].dimensions()*phiFluid.dimensions()
+        );
+
+        momentFluxes_[momenti] = faceValues.flux(moments_[momenti]);
+
         divMoments_[momenti] =
-            fvc::surfaceIntegrate(faceValues.flux(moments_[momenti]));
+            fvc::surfaceIntegrate(momentFluxes_[momenti]);
     }
 }
 

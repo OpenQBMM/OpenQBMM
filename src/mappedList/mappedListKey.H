@@ -21,7 +21,7 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
     Foam::mappedListKey
@@ -30,31 +30,11 @@ Description
     The index a mapped list finds its elements by: the orders, or indexes, of
     every element, and a table from them to the position of the element.
 
-    An element is identified by its orders themselves. They are hashed to
-    find where to look, and the orders stored there are compared with the
-    ones asked for before the element is returned, so two different lists of
-    orders are never taken for one another, whatever their values and however
-    many dimensions they have.
-
-    The keys used to pack the orders into one label, a decimal digit to a
-    dimension, which made an order of ten or more land on the key of another
-    list of orders, and limited a list to as many dimensions as a label has
-    digits.
-
+    The key of an element is its orders packed into 64 bits where they fit,
+    and their hash otherwise, the stored orders then being compared with
+    those asked for: two different lists of orders are never confused.
     Orders followed by zeros are the same element as the orders without
-    them: (1) and (1 0 0) are the same element of a list of three
-    dimensions, so an element can be asked for by its leading orders only,
-    as moments(1) for the first moment along the first dimension.
-
-    Where the orders of every dimension fit into 64 bits, as they do for any
-    list of a few dimensions, the key is the orders packed, which is exact
-    and is compared as one number; only a list of many dimensions falls back
-    on the hash and the comparison of the orders.
-
-    The orders and the table are held in flat lists, so an index, and a
-    mapped list with it, is built and copied with a few allocations whatever
-    its size: the inversions build and copy mapped lists in every cell, and
-    the collision kernels look moments up for every pair of nodes.
+    them, so moments(1) is the first moment along the first dimension.
 
 SourceFiles
     mappedListKey.H
@@ -115,19 +95,15 @@ class mappedListKey
             return label((key*11400714819323198485ULL) >> shift_);
         }
 
-        //- Key of size orders from first, and whether they can be the orders
-        //  of an element at all.
-        //
-        //  Where the orders fit, a dimension to bits_ bits, the key is the
-        //  orders packed, which is exact: two different orders are two
-        //  different keys, and an order too large for its bits belongs to
-        //  no element. Otherwise the key is a hash of the orders (FNV-1a),
-        //  which the orders themselves are compared with. Either way the
-        //  orders are read to the number of dimensions of the list, so that
-        //  orders followed by zeros are the orders without them.
+        //- Key of size orders from first, and whether they can be the
+        //  orders of an element: the orders packed, bits_ to a dimension,
+        //  where they fit, else their FNV-1a hash
         template<class Iterator>
         bool key(Iterator first, const label size, uint64_t& k) const
         {
+            // A packed key is exact; a hashed one is checked against the
+            // orders after. The orders are read to the number of dimensions,
+            // so that trailing zeros do not change the key.
             Iterator iter = first;
 
             if (bits_ > 0)
@@ -405,10 +381,8 @@ public:
         }
 
         //- The word a list of orders is named by in the name of a field:
-        //  the orders joined by underscores, so moment.2_1_0 for (2 1 0),
-        //  and the single order alone, so moment.3 for (3). The orders used
-        //  to be written one after another, which two lists could share:
-        //  (1 10) and (11 0) were both 110.
+        //  the orders joined by underscores, moment.2_1_0 for (2 1 0), and
+        //  a single order alone, moment.3 for (3)
         static word ordersToWord(const UList<label>& orders)
         {
             word w;
@@ -426,9 +400,9 @@ public:
             return w;
         }
 
-        //- The word a list of orders was named by before, the orders written
-        //  one after another. Kept to read the fields of a case written with
-        //  it, which bin/qbmmConvertMomentNames renames.
+        //- The legacy word of a list of orders, the orders written one after
+        //  another, with which old cases are read; ambiguous, (1 10) and
+        //  (11 0) both give 110 (bin/qbmmConvertMomentNames renames them)
         static word legacyOrdersToWord(const UList<label>& orders)
         {
             word w;

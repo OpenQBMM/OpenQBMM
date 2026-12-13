@@ -28,7 +28,9 @@
 #     reads, and what history keeps from one commit to the next.
 #
 #     Nothing is run here: a case is reported in the state its last run left
-#     it in, and a case that was not run is reported as such.
+#     it in, and a case that was not run is reported as such. A case run
+#     later or on another machine is merged into a report on its own, with
+#     the commit it ran at (merge).
 #
 #------------------------------------------------------------------------------
 
@@ -74,6 +76,7 @@ def findCases(roots):
 
 
 def _isTime(name):
+    """Whether a directory name is a time, or ends in .orig"""
     try:
         float(name)
         return True
@@ -193,7 +196,7 @@ def regression(case, bin):
 
     if out.returncode == 0:
         status = 'pass'
-    elif 'produced nothing to check' in out.stderr:
+    elif out.returncode == 3:
         status = 'notRun'
     elif out.returncode == 1:
         status = 'fail'
@@ -314,13 +317,18 @@ def unitTests(log):
 
 # * * * * * * * * * * * * * * * * *  Build  * * * * * * * * * * * * * * * * * #
 
+def _git(top, *args):
+    """The output of a git command in the sources, None where it fails"""
+    out = subprocess.run(
+        ['git', '-C', top] + list(args), capture_output=True, text=True
+    )
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
 def build(top, tier=None):
     """The commit the sources are at, and whether they differ from it"""
     def git(*args):
-        out = subprocess.run(
-            ['git', '-C', top] + list(args), capture_output=True, text=True
-        )
-        return out.stdout.strip() if out.returncode == 0 else None
+        return _git(top, *args)
 
     commit = git('rev-parse', 'HEAD')
     dirty = git('status', '--porcelain', '--untracked-files=no')
@@ -339,6 +347,8 @@ def build(top, tier=None):
 
 
 def summary(cases, tests):
+    """The counts of the cases, comparisons, baselines and unit tests by
+    outcome"""
     counts = {'passed': 0, 'failed': 0, 'notRun': 0}
 
     for c in cases:
@@ -423,6 +433,7 @@ currentStyle = (
 
 
 def _element(html, tag):
+    """The first element of a tag in an html text, or None"""
     m = re.search(r'[ \t]*<%s\b.*?</%s>' % (tag, tag), html, re.S)
     return m.group(0) if m else None
 
@@ -463,15 +474,20 @@ def siteChrome(site):
     header = re.sub(r'\b(href|src)="([^"]*)"', _moveDown, header)
     footer = re.sub(r'\b(href|src)="([^"]*)"', _moveDown, footer)
 
-    # The Validation link is the page itself, and marked as the current one
+    # The Validation link is the page itself, and marked as the current one;
+    # it names the file, as the site's links do, since a page opened from
+    # the disk, not served, shows a directory and not its index.html
     def current(m):
         attrs = re.sub(r'\s*style="[^"]*"', '', m.group(1))
-        return '<a%s style="%s">' % (
-            attrs.replace('href="../validation/"', 'href="./"'), currentStyle
+        attrs = re.sub(
+            r'href="\.\./validation/(?:index\.html)?"', 'href="index.html"',
+            attrs
         )
+        return '<a%s style="%s">' % (attrs, currentStyle)
 
     header, n = re.subn(
-        r'<a((?:(?!>)[^>])*href="\.\./validation/?"[^>]*)>', current, header
+        r'<a((?:(?!>)[^>])*href="\.\./validation/?(?:index\.html)?"[^>]*)>',
+        current, header
     )
 
     if n == 0:
@@ -531,6 +547,43 @@ def destination(site=None, output=None, style=None):
     return output, None, 'industry.css'
 
 
+def drawFigures(record, spec, output, log=print):
+    """Draw the figures of a case that ran into output/figures, as SVG, and
+    list them in its record"""
+    from . import plotting
+
+    if spec is None or record['status'] == 'notRun':
+        return
+
+    outDir = os.path.join(output, 'figures', record['path'])
+
+    for figure in spec.figures:
+        computed = {c.name for c in figure.curves if c.computed}
+
+        try:
+            written, missing = plotting.draw(
+                figure, spec.base, outDir, ['svg']
+            )
+        except validation.ValidationError as e:
+            log('%s: %s' % (record['path'], e))
+            continue
+
+        # A figure without the curves the case computed shows nothing of
+        # the case
+        if computed & {name for name, _ in missing}:
+            for path in written:
+                os.remove(path)
+            continue
+
+        # A figure drawn here carries the colours of the theme as CSS
+        # variables
+        record['figures'].append({
+            'name': figure.name,
+            'file': os.path.relpath(written[0], output),
+            'themed': True,
+        })
+
+
 def write(cases, output, bin, tests=None, chrome=None, styleHref=None,
           style=None, allrun=None, tier=None, log=print):
     """Collect the cases, given as (directory, top) pairs, and write the
@@ -544,33 +597,7 @@ def write(cases, output, bin, tests=None, chrome=None, styleHref=None,
 
     for case, top in cases:
         record, spec = collectCase(case, top, bin, allrun.get(case))
-
-        if spec is not None and record['status'] != 'notRun':
-            outDir = os.path.join(output, 'figures', record['path'])
-
-            for figure in spec.figures:
-                computed = {c.name for c in figure.curves if c.computed}
-
-                try:
-                    written, missing = plotting.draw(
-                        figure, spec.base, outDir, ['svg']
-                    )
-                except validation.ValidationError as e:
-                    log('%s: %s' % (record['path'], e))
-                    continue
-
-                # A figure without the curves the case computed shows
-                # nothing of the case
-                if computed & {name for name, _ in missing}:
-                    for path in written:
-                        os.remove(path)
-                    continue
-
-                record['figures'].append({
-                    'name': figure.name,
-                    'file': os.path.relpath(written[0], output),
-                })
-
+        drawFigures(record, spec, output, log)
         records.append(record)
 
     unitTestList = unitTests(tests) if tests else []
@@ -639,3 +666,69 @@ def refresh(output, bin, chrome=None, styleHref=None):
         ))
 
     return result
+
+
+def merge(cases, output, bin, commit=None, chrome=None, styleHref=None,
+          log=print):
+    """Add the cases, given as (directory, top) pairs, to the report output
+    holds, each in place of its earlier record. Every case merged carries
+    the commit it ran at (ranAt), the one given or else the one of the
+    sources. The summary is counted again; the history, which keeps whole
+    reports, is left unchanged. Returns the record written and the records
+    merged."""
+    with open(os.path.join(output, 'results.json')) as f:
+        result = json.load(f)
+
+    top = os.path.dirname(bin)
+    ranAt = build(top)
+
+    if commit:
+        full = _git(top, 'rev-parse', '--verify', '-q', commit + '^{commit}')
+
+        if not full:
+            raise ReportError('%s is not a commit of %s' % (commit, top))
+
+        ranAt = {
+            'commit': full,
+            'shortCommit': full[:8],
+            'modified': False,
+            'subject': _git(top, 'log', '-1', '--format=%s', full),
+        }
+
+    records = {c['path']: c for c in result['cases']}
+    merged = []
+
+    for case, caseTop in cases:
+        # A case of the sources is named from their top, as the report
+        # names its cases, wherever the root it was found under
+        if os.path.abspath(case).startswith(top + os.sep):
+            caseTop = top
+
+        record, spec = collectCase(case, caseTop, bin)
+        record['ranAt'] = {
+            k: ranAt.get(k)
+            for k in ('commit', 'shortCommit', 'modified', 'subject')
+        }
+
+        old = records.get(record['path'])
+
+        # The figures of the earlier record go with it
+        for f in (old or {}).get('figures', []):
+            path = os.path.join(output, f['file'])
+
+            if os.path.isfile(path):
+                os.remove(path)
+
+        drawFigures(record, spec, output, log)
+        records[record['path']] = record
+        merged.append(record)
+
+    result['cases'] = sorted(records.values(), key=lambda c: c['path'])
+    result['summary'] = summary(result['cases'], result.get('tests', []))
+
+    with open(os.path.join(output, 'results.json'), 'w') as f:
+        json.dump(result, f, indent=1)
+
+    refresh(output, bin, chrome, styleHref)
+
+    return result, merged

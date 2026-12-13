@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -22,12 +25,11 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::kineticTheory
-
+    Foam::denseAG::RASModels::kineticTheory
 Description
     Kinetic theory particle phase RAS model
 
-    Reference:
+    Reference
     \verbatim
         "Derivation, implementation, and validation of computer simulation
          models for gas-solid fluidized beds",
@@ -57,6 +59,8 @@ SourceFiles
 
 namespace Foam
 {
+namespace denseAG
+{
 
 namespace RASModels
 {
@@ -74,7 +78,7 @@ class kineticTheory
 {
     // Private data
 
-        // Refrence to phase model
+        //- Reference to the phase model
         const phaseModel& phase_;
 
         //- Kinetic theory model
@@ -177,6 +181,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace RASModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

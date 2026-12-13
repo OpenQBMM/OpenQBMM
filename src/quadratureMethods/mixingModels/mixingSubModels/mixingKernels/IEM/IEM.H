@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,15 +30,26 @@ Class
     Foam::mixingSubModels::mixingKernels::IEM
 
 Description
-    Interaction by exchange with the mean mixing model. Turbulence modeling is 
-    generic, with support for both incompressible and compressible turbulence 
-    models, as long as a k and epsilon field are provided by the model.
+    Interaction by exchange with the mean mixing model. Every coordinate
+    relaxes to its mean at the rate \f$C_\phi \varepsilon/(2 k)\f$, so that
+    the moment of orders \f$\mathbf{k}\f$ of a distribution of any number of
+    coordinates has the source
+    \f[
+        S_{\mathbf{k}} = - \frac{C_\phi}{2} \frac{\varepsilon}{k}
+            \sum_i k_i
+            \left(
+                m_{\mathbf{k}}
+              - \langle \phi_i \rangle m_{\mathbf{k} - \mathbf{e}_i}
+            \right),
+    \f]
+    closed in the moments, and the variance of every coordinate decays at
+    \f$C_\phi \varepsilon/k\f$.
 
-    References
+    Reference
     \verbatim
         "Computational Models for Turbulent Reacting Flows"
         R O Fox
-        Cambridge University Press
+        Cambridge University Press, 2003
     \endverbatim
 
 SourceFiles

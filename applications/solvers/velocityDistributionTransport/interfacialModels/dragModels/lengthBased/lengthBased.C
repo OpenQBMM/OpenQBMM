@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -36,17 +39,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(lengthBased, 0);
     addToRunTimeSelectionTable(dragModel, lengthBased, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::lengthBased::lengthBased
+Foam::vdf::dragModels::lengthBased::lengthBased
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -60,13 +66,13 @@ Foam::dragModels::lengthBased::lengthBased
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::lengthBased::~lengthBased()
+Foam::vdf::dragModels::lengthBased::~lengthBased()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::lengthBased::CdRe
+Foam::tmp<Foam::volScalarField> Foam::vdf::dragModels::lengthBased::CdRe
 (
     const label nodei,
     const label nodej
@@ -81,7 +87,7 @@ Foam::tmp<Foam::volScalarField> Foam::dragModels::lengthBased::CdRe
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::lengthBased::Ki
+Foam::tmp<Foam::volScalarField> Foam::vdf::dragModels::lengthBased::Ki
 (
     const label nodei,
     const label nodej

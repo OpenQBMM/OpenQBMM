@@ -21,35 +21,41 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
     Test-MixtureFractionStreams
 
 Description
-    Test the moments generated for a mixture fraction and the compositions
-    conditioned on it, where two streams have only mixed.
+    Checks the moments generated for a mixture fraction and the
+    compositions conditioned on it, where two streams have only mixed.
 
     Three species, A and B in the stream at xi = 0 and C alone in the one
     at xi = 1, and the moment set of two nodes: <xi^k> for k < 4 and
     <xi^k Y_j> for k < 2. For each distribution of the mixture fraction:
-    - beta: its moments are those of the beta function, written with the
-      gamma function and not with the recurrence the model uses, its mean
-      and its variance are the ones asked for, <xi^k Y_C> is <xi^(k+1)>
-      since C comes only with the stream at one, <xi^k Y_A> is a quarter
-      of <xi^k> - <xi^(k+1)>, and the compositions sum to <xi^k>;
-    - delta: at zero the cell holds the first stream and at one the second;
+
+    - beta: its moments are those of the beta distribution, computed with
+      the gamma function rather than with the recurrence the model uses,
+      to 1e-13; its mean and its variance are the ones asked for, to
+      1e-14; <xi^k Y_C> is <xi^(k+1)>, since C comes only with the stream
+      at one, <xi^k Y_A> is a quarter of <xi^k> - <xi^(k+1)>, and the
+      compositions sum to <xi^k>, to 1e-15;
+    - delta: at zero the cell holds the first stream and at one the
+      second, exactly;
     - nodes: every moment is the sum over the nodes of the weight, the
-      power of the abscissa and the composition at that abscissa, which
-      does not go through the moments of the mixture fraction.
+      power of the abscissa and the composition at that abscissa, to 1e-15,
+      a value that does not go through the moments of the mixture fraction.
+
     With one coordinate more the distribution carries the enthalpy, and
     its moments are those of an enthalpy linear in the mixture fraction
-    between the streams, whose enthalpies the model takes from the thermo
-    of the case: they are checked against the heats of formation and the
-    constant heat capacities of the species, written out here.
-    The moments of a patch and of a set of cells have the size of what
-    they are for. A moment of second order in a composition, and a variance
-    a beta distribution cannot have, are refused.
+    between the streams, to 1e-14. The model takes the enthalpies of the
+    streams from the thermo of the case; the test computes them from the
+    heats of formation and the constant heat capacities of the species,
+    and the moments of the enthalpy have the dimensions of an energy per
+    unit mass. The moments of a patch and of a set of cells have the size
+    of the patch and of the set. A moment of second order in a
+    composition, and a variance a beta distribution cannot have, are
+    refused with a fatal error. The tolerances are round-off.
 
 \*---------------------------------------------------------------------------*/
 
@@ -82,6 +88,7 @@ void check(const word& name, const scalar error, const scalar tolerance)
 }
 
 
+//- The orders of <xi^k>, or of <xi^k Y_j> for the composition j
 labelList order(const label k, const label composition = -1)
 {
     labelList o(4, 0);

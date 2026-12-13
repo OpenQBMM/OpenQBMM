@@ -1,0 +1,106 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     kineticBubbleFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         250;
+
+deltaT          1e-4;
+
+writeControl    adjustableRunTime;
+
+writeInterval   5;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  6;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   6;
+
+runTimeModifiable yes;
+
+adjustTimeStep  yes;
+
+maxCo           0.2;
+
+maxDeltaT       1;
+
+// The vertical velocity of the liquid Pfleger et al. measured is a time
+// average over the oscillations of the plume, whose period is some ten
+// seconds: the fields are averaged once the plume meanders, from 150 s to
+// the end, and the lines of validation/validationDict are sampled from
+// the averages of the last time. The case is symmetric, so the plume
+// stands straight until a numerical asymmetry sets it swinging, which
+// took 85 s with the second-order scheme (with first order, a few
+// seconds); the average of a straight plume peaks at four times the
+// measured velocity. The real column has front and back walls, which the
+// 3D case has.
+functions
+{
+    fieldAverage1
+    {
+        type            fieldAverage;
+        libs            (fieldFunctionObjects);
+        writeControl    writeTime;
+        timeStart       150;
+        fields
+        (
+            U.water
+            {
+                mean        on;
+                prime2Mean  off;
+                base        time;
+            }
+
+            U.air
+            {
+                mean        on;
+                prime2Mean  off;
+                base        time;
+            }
+
+            alpha.air
+            {
+                mean        on;
+                prime2Mean  off;
+                base        time;
+            }
+
+            d.air
+            {
+                mean        on;
+                prime2Mean  off;
+                base        time;
+            }
+        );
+    }
+}
+
+
+// ************************************************************************* //

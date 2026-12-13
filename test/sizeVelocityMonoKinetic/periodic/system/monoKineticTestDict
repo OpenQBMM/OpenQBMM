@@ -1,0 +1,74 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      monoKineticTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// One group of the bubbles of a column: 1, 2 and 3 mm of air, each size
+// rising at its own velocity, with velocities along y and z of their own
+groups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.15 0.01 -0.02) (0.25 -0.01 0) (0.3 0.02 0.01));
+    }
+);
+
+// The same group with one velocity for every size
+shiftGroups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.2 0.01 -0.02) (0.2 0.01 -0.02) (0.2 0.01 -0.02));
+    }
+);
+
+// Two groups that overlap for the single flux: the first from the cyclic
+// faces to 0.4, the second from 0.3 to 0.6, of other sizes and with almost
+// none of its largest, so that where the first ends the phase goes on and
+// the largest node is absent
+presenceGroups
+(
+    {
+        centre      0.2;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((0.15 0.01 -0.02) (0.25 -0.01 0) (0.3 0.02 0.01));
+    }
+    {
+        centre      0.45;
+        width       0.3;
+        weights     (2e7 3e7 0.1);
+        masses      (1.2e-9 4e-9 2.5e-8);
+        velocities  ((0.1 0 0) (0.2 0 0.01) (0.35 -0.01 0));
+    }
+);
+
+Co              0.5;
+
+checks
+(
+    momentSet roundTrip rebuild negligibleNode heavyNode emptyCell restart
+    conservation realizability shift mirror
+    nodeFluxes presence fluxLimit
+);
+
+// ************************************************************************* //

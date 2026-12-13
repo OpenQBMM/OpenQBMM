@@ -5,9 +5,9 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2016-2018 Alberto Passalacqua
+    Copyright (C) 2016-2026 Alberto Passalacqua
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -29,12 +29,26 @@ Class
     Foam::momentGenerationModel
 
 Description
-    Base class for runtime selection for moment generation. One object is used
-    for all node. Moments are constructed outside of class.
+    Abstract base class of the run-time selectable models that generate the
+    moments of a distribution from the parameters given in a dictionary.
+
+    A model computes the moments on the cells of the mesh, on a patch or on a
+    set of cells, either directly or from the weights \f$ w_\alpha \f$ and
+    the abscissae \f$ \xi_{\alpha,j} \f$ of the nodes of a quadrature it
+    sets, as
+
+    \f[
+        M_{k_1 \ldots k_d} = \sum_\alpha w_\alpha \prod_{j=1}^{d}
+        \xi_{\alpha,j}^{k_j}
+    \f]
+
+    The dimensions of the moments are built from the entries
+    weightDimension and abscissaDimension (or abscissaDimension<j> for the
+    component j) of the dictionary.
 
 SourceFiles
-    momentGenetationModel.C
-    momentGenerationModelnew.C
+    momentGenerationModel.C
+    newMomentGenerationModel.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -65,21 +79,18 @@ class momentGenerationModel
         //- Disallow default bitwise assignment
         void operator=(const momentGenerationModel&);
 
-        //- Create map for velocity nodes
-        labelListList createNodeIndexes() const;
-
 
 protected:
 
     // Protected data
 
-        //- Constant reference to mesh
+        //- Reference to the mesh
         const fvMesh& mesh_;
 
-        //- Constant refrence to dictionary
+        //- Reference to the dictionary of the phase
         const dictionary& dict_;
 
-        //- Number of dimensions in distribution
+        //- Number of internal coordinates of the distribution
         const label nDimensions_;
 
         //- Number of nodes
@@ -88,34 +99,33 @@ protected:
         //- Number of moments
         const label nMoments_;
 
-        //- Node indexes
-        labelListList nodeIndexes_;
-
         //- Moment orders
         labelListList momentOrders_;
 
-        //- List of weights
+        //- Weights of the nodes
         mutable List<scalarField> weights_;
 
-        //- List of abscissae
+        //- Abscissae of the nodes, by node and component
         mutable List<List<scalarField>> abscissae_;
 
-        //- List of moment dimensions
+        //- Dimensions of the moments
         mappedPtrList<dimensionSet> momentDimensions_;
 
-        //- List of moments
+        //- Moments computed from the weights and abscissae
         mutable mappedList<scalarField> moments_;
 
 
     // Protected member functions
 
-        //- Update moments
+        //- Compute the moments from the weights and abscissae
         void updateMoments();
 
-        //- Zero weights, abscissae and moments
+        //- Zero the weights, abscissae and moments, sized on the cells
+        //  (patchi = -1) or on a patch; return the size
         label reset(const label patchi = -1);
 
-        //- Zero weights, abscissae and moments for a set of cells
+        //- Zero the weights, abscissae and moments, sized on a set of cells;
+        //  return the size
         label reset(const labelList& cells);
 
 
@@ -156,6 +166,7 @@ public:
 
     // Selector
 
+        //- Select the model named by the keyword type of the dictionary
         static autoPtr<momentGenerationModel> New
         (
             const fvMesh& mesh,
@@ -170,41 +181,42 @@ public:
     virtual ~momentGenerationModel();
 
 
-    // Public Functions
+    // Member Functions
 
         // Access
 
-            //- Return constant access to moment dimensions
+            //- Return the dimensions of the moments
             const mappedPtrList<dimensionSet>& momentDims() const
             {
                 return momentDimensions_;
             }
 
-            //- Return constant access to moments
+            //- Return the moments
             const mappedList<scalarField>& moments() const
             {
                 return moments_;
             }
 
-        // Member Functions
+        // Edit
 
-        //- Update weights and abscissae given a dictionary
+        //- Update the weights, abscissae and moments from a dictionary, on
+        //  the cells (patchi = -1) or on a patch
         virtual void updateMoments
         (
             const dictionary& dict,
             const label patchi = -1
         ) = 0;
 
-        //- Update weights and abscissae given a dictionary and cell set
+        //- Update the weights, abscissae and moments from a dictionary, on a
+        //  set of cells
         virtual void updateMoments
         (
             const dictionary& dict,
             const labelList& cells
         ) = 0;
 
-        //- Write the fields a model derives from the moments it generated,
-        //  once they are set over the internal field, the patches and the
-        //  regions; none by default
+        //- Write the fields derived from the moments once they are set on
+        //  the internal field, the patches and the regions; none by default
         virtual void writeDerivedFields
         (
             const mappedPtrList<volScalarField>& moments

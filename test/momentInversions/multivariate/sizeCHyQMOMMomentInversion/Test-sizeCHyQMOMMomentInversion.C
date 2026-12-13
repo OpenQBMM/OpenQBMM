@@ -27,32 +27,27 @@ Application
     Test-sizeCHyQMOMMomentInversion
 
 Description
-    Test the size conditioned velocity moment inversion classes.
+    Checks the size-conditioned velocity moment inversions sizeCHyQMOM and
+    sizeCHyQMOM+.
 
-    The distribution is built so that the method can represent it exactly:
-    a size quadrature of as many nodes as the inversion builds, and, for
-    each size node, a velocity quadrature of three nodes per direction,
-    which is what CHyQMOM builds. Every moment the method controls then has
-    to come back to round-off.
+    The distribution is one the method represents exactly: a size
+    quadrature of as many nodes as the inversion builds and, for each size
+    node, a velocity quadrature of three nodes per direction, as CHyQMOM
+    builds. Every moment the method controls must come back, to 1e-10 of
+    the largest moment. A distribution drawn at random has conditional
+    velocity moments that need not be realizable, which CHyQMOM moves onto
+    the boundary of the realizable region rather than reproducing them.
 
-    A distribution drawn at random does not have that property. Its
-    conditional velocity moments need not be realizable, and CHyQMOM
-    corrects an unrealizable moment vector onto the boundary of the
-    realizable region rather than reproducing it, so a third order moment
-    comes back with a few percent of error and the method is behaving as
-    designed. Such a test can only check that nothing crashed.
+    The same distribution is then written at another scale. Scaling the
+    size coordinate by s multiplies the moment of size order k by s^k, and
+    must leave the weights and the velocities unchanged and multiply the
+    size abscissae by s; scaling the measure by c multiplies every moment by
+    c, and must multiply the weights by c and leave everything else. Both
+    are compared to 1e-10 of the largest entry of each list. Either fails
+    where a threshold inside the inversion is a fixed number compared with
+    a quantity that carries the units of the abscissa or of the weight.
 
-    The same distribution is then written at another scale, and the
-    quadrature has to follow it. Scaling the size coordinate by s
-    multiplies the moment of size order k by s^k, and has to leave the
-    weights and the velocities where they are and multiply the size
-    abscissae by s; scaling the measure by c multiplies every moment by c,
-    and has to multiply the weights by c and leave everything else. Neither
-    holds when a threshold inside the inversion is a fixed number compared
-    with a quantity that carries the units of the abscissa or of the
-    weight, which is what these two checks are for: the same population of
-    droplets is the same population whether its size is written in metres,
-    in cubic metres or in kilograms.
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -178,14 +173,13 @@ public:
 
 //- The moments a sizeCHyQMOM inversion controls.
 //
-//  It builds nSizeNodes size nodes from the pure size moments, and then
+//  It builds nSizeNodes size nodes from the pure size moments, then
 //  recovers, for every moment order of the velocity method, one conditional
 //  velocity moment per size node by inverting the Vandermonde matrix of the
-//  size abscissae. So it consumes, and has to conserve, the pure size
-//  moments and the mixed moments whose size order is below the number of
-//  size nodes. Everything else in the moment set is closed rather than
-//  conserved: a moment such as (2 0 1 2) has a velocity order that belongs
-//  to CHyQMOM+ rather than to CHyQMOM, and is not asserted here.
+//  size abscissae. It therefore conserves the pure size moments and the
+//  mixed moments whose size order is below the number of size nodes and
+//  whose velocity order is one of the velocity method; the others, as
+//  (2 0 1 2) for CHyQMOM, are closed and not asserted.
 template<class velocityInversion>
 Foam::labelListList controlledMomentOrders
 (
@@ -230,8 +224,8 @@ Foam::labelListList controlledMomentOrders
                 }
             }
 
-            // Only assert the moments the set actually carries, and leave
-            // the pure size moments to the list above
+            // Only the moments the set carries; the pure size moments are
+            // in the list above
             bool present = false;
 
             forAll(momentOrders, mi)
@@ -254,7 +248,8 @@ Foam::labelListList controlledMomentOrders
 }
 
 
-//- Invert the moments and assert that the method conserves its own
+//- Invert the moments and assert that the method conserves its own, to
+//  tolerance times the largest moment (checkMomentConservation)
 template<class inversionType, class velocityInversion>
 void testInversion
 (
@@ -385,14 +380,12 @@ quadratureOf invertOnce
 }
 
 
-//- Compare two quadratures, each list against the largest of its own
-//  entries, so that a component that is zero is not asked to be reproduced
-//  to no error at all.
+//- Compare two quadratures, each list to tolerance times its largest
+//  entry, so that a component that is zero is not held to no error at all.
 //
-//  knownFailure reports the outcome without asserting it, for an invariance
-//  that is known not to hold yet. One that starts holding is reported too,
-//  because the pin has to be removed once it is fixed: left in place it
-//  would hide the defect coming back.
+//  With knownFailure the outcome is reported and not asserted, with a
+//  warning when the invariance holds, so that the flag is removed and the
+//  defect caught if it returns.
 bool compareQuadratures
 (
     const quadratureOf& computed,
@@ -603,10 +596,9 @@ int main()
 
     // * * * * * * * * * * * * * * The two scales * * * * * * * * * * * * //
 
-    // The measure written small. A weight is then a small number in its own
-    // units, as a volume fraction of particles of a few nanometres is, and
-    // the threshold the moment of order zero is cut at has to be lowered
-    // with it: that entry is written here, where the inversion reads it.
+    // The measure scaled by c = 1e-20, as a volume fraction of particles of
+    // a few nanometres is small in its own units. smallM0, the threshold on
+    // the moment of order zero, is lowered with it in the dictionary.
     {
         const scalar c = 1.0e-20;
         const scalar smallM0 = 1.0e-40;
@@ -653,12 +645,12 @@ int main()
         );
     }
 
-    // The size coordinate written in smaller units, as a volume in cubic
-    // metres is against a diameter in metres. What makes this hold is that
-    // the size moments are normalised by their own mean before they are
-    // inverted: the zeta_k the realizability check compares with smallZeta
-    // carry the units of the abscissa, so without that a size small enough
-    // in them is declared degenerate however well spread it is.
+    // The size coordinate scaled by 1e-18, as a volume in cubic metres
+    // against a diameter in metres. This holds because the size moments are
+    // normalised by their mean before they are inverted: the zeta_k the
+    // realizability check compares with smallZeta carry the units of the
+    // abscissa, and a size small in them would otherwise be declared
+    // degenerate however spread it is.
     {
         const scalar sizeScale = 1.0e-18;
 

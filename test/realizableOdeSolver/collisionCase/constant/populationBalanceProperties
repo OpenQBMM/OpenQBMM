@@ -1,0 +1,48 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel sizeVelocity;
+
+sizeVelocityCoeffs
+{
+    //  The tolerances and the controller of the riser of
+    //  diluteVdfTransportFoam
+    odeCoeffs
+    {
+        solveOde   on;
+        ATol       1.0e-4;
+        RTol       1.0e-3;
+        fac        0.9;
+        facMin     0.1;
+        facMax     5.0;
+        minLocalDt 1.0e-4;
+    }
+
+    //  Inelastic collisions between particles of one density, which
+    //  conserve their number, their volume and their momentum
+    collision on;
+
+    collisionKernel
+    {
+        collisionKernel Boltzmann;
+        e               0.97;
+        minD            1e-6;
+        rhos            (2500 2500);
+    }
+}
+
+// ************************************************************************* //

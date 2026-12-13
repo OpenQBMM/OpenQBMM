@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,16 +36,19 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     defineTypeNameAndDebug(virtualMassModel, 0);
     defineRunTimeSelectionTable(virtualMassModel, dictionary);
 }
+}
 
-const Foam::dimensionSet Foam::virtualMassModel::dimK(dimDensity);
+const Foam::dimensionSet Foam::denseAG::virtualMassModel::dimK(dimDensity);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::virtualMassModel::virtualMassModel
+Foam::denseAG::virtualMassModel::virtualMassModel
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -67,13 +73,13 @@ Foam::virtualMassModel::virtualMassModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::virtualMassModel::~virtualMassModel()
+Foam::denseAG::virtualMassModel::~virtualMassModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::virtualMassModel::Ki
+Foam::tmp<Foam::volScalarField> Foam::denseAG::virtualMassModel::Ki
 (
     const label nodei,
     const label nodej
@@ -82,13 +88,13 @@ Foam::tmp<Foam::volScalarField> Foam::virtualMassModel::Ki
     return Cvm(nodei, nodej)*pair_.continuous().rho();
 }
 
-Foam::tmp<Foam::volScalarField> Foam::virtualMassModel::Ki() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::virtualMassModel::Ki() const
 {
     return Cvm()*pair_.continuous().rho();
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::virtualMassModel::K
+Foam::tmp<Foam::volScalarField> Foam::denseAG::virtualMassModel::K
 (
     const label nodei,
     const label nodej
@@ -98,13 +104,13 @@ Foam::tmp<Foam::volScalarField> Foam::virtualMassModel::K
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::virtualMassModel::K() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::virtualMassModel::K() const
 {
     return pair_.dispersed()*Ki();
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::virtualMassModel::Kf
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::virtualMassModel::Kf
 (
     const label nodei,
     const label nodej
@@ -116,13 +122,13 @@ Foam::tmp<Foam::surfaceScalarField> Foam::virtualMassModel::Kf
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::virtualMassModel::Kf() const
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::virtualMassModel::Kf() const
 {
     return fvc::interpolate(pair_.dispersed())*fvc::interpolate(Ki());
 }
 
 
-bool Foam::virtualMassModel::writeData(Ostream& os) const
+bool Foam::denseAG::virtualMassModel::writeData(Ostream& os) const
 {
     return os.good();
 }

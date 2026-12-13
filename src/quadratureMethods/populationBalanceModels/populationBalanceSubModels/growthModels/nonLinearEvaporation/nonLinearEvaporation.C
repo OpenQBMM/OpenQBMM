@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -59,7 +59,7 @@ nonLinearEvaporation
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh)
+    growthModel(dict, mesh, dimensionedScalar("Cg", dimArea/dimTime, 1.0))
 {}
 
 
@@ -76,11 +76,12 @@ Foam::scalar
 Foam::populationBalanceSubModels::growthModels::nonLinearEvaporation::Kg
 (
     const scalar& d,
-    const bool lengthBased,
     const label environment
 ) const
 {
-    return -Cg_.value()/4.0*d*(lengthBased ? dDdV(d) : 1.0);
+    return
+       -Cg_.value()
+       /(2.0*Foam::constant::mathematical::pi*max(d, SMALL));
 }
 
 // ************************************************************************* //

@@ -1,0 +1,50 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  dev                                   |
+|   \\  /    A nd           | Web:      www.OpenFOAM.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+
+FoamFile
+{
+    version         2.0;
+    format          ascii;
+    class           dictionary;
+    location        system;
+    object          sampleDict;
+}
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+type sets;
+libs ("libsampling.so");
+
+setFormat raw;
+
+interpolationScheme cell;
+
+// Fields to sample, written by the raw set into the one file
+// centreLine_Theta.particles_moment.0_0_0.particles_U.particles.xy: the
+// columns x, Theta, the volume fraction (the moment of order zero) and the
+// three components of U
+fields
+(
+    Theta.particles
+    moment.0_0_0.particles
+    U.particles
+);
+
+sets
+(
+    centreLine
+    {
+        type        midPoint;
+        axis        x;
+
+        start       (0 0.05 0.05);
+        end         (1 0.05 0.05);
+    }
+);
+
+// *********************************************************************** //

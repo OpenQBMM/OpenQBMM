@@ -30,15 +30,21 @@ Application
     Test-ExtendedMomentInversion
 
 Description
-    Test the extendedMomentInversion class and its kernel density functions.
+    Checks the extended quadrature method of moments (EQMOM) with the
+    lognormal, gamma and beta kernel density functions.
 
-    The check that carries the weight is the reconstruction of the moments:
-    the extended quadrature method of moments determines n weights, n
-    abscissae and sigma from 2 n + 1 moments, so the quadrature it builds has
-    to reproduce every one of them. That is a property of the method, not a
-    value recorded from a previous run, and it fails for any corruption of
-    the primary quadrature, of the parameter of the kernel, or of the
-    secondary quadrature.
+    EQMOM determines n weights, n abscissae and the parameter sigma of the
+    kernel from 2 n + 1 moments, so the quadrature it builds, the primary
+    nodes with the secondary quadrature of their kernels, reproduces every
+    one of them. Each check compares sigma with its expected value and the
+    moments of the reconstruction with the given ones; a failure points at
+    the primary quadrature, the search for sigma or the secondary
+    quadrature. For the beta case, whose primary quadrature is known in
+    closed form, the weights and abscissae of the primary nodes are checked
+    as well. A Dirac delta must give sigma = 0 and the primary quadrature
+    alone.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -126,9 +132,10 @@ void showInputMoments(const scalarList& moments, const string& name)
 }
 
 
-//- Invert a moment vector and check that the quadrature reproduces it.
-//  nPreservedMoments is the number of moments the method conserves, which is
-//  all of them when a valid sigma is found.
+//- Invert a moment vector and compare sigma with expectedSigma and the
+//  first nPreservedMoments moments of the reconstruction with the given
+//  ones, all to a tolerance relative to the expected value. A valid sigma
+//  preserves them all.
 void testEQMOM
 (
     const dictionary& dict,
@@ -180,9 +187,70 @@ void testEQMOM
 }
 
 
-//- A moment vector of a Dirac delta has no spread for the kernel density
-//  function to represent, so sigma has to be null and the reconstruction has
-//  to fall back on the primary quadrature alone
+//- Invert a moment vector and compare the primary quadrature with the
+//  expected weights and abscissae, to a tolerance relative to each: the
+//  moments and sigma do not tell apart two primary quadratures, the split
+//  of the nodes does
+void testPrimaryNodes
+(
+    const dictionary& dict,
+    const word& kernel,
+    const scalarList& inputMoments,
+    const supportType& support,
+    const scalarList& expectedWeights,
+    const scalarList& expectedAbscissae,
+    const scalar tolerance
+)
+{
+    dictionary quadratureDict(dict);
+    quadratureDict.set("extendedMomentInversion", kernel);
+
+    univariateMomentSet moments(inputMoments, support, SMALL, SMALL);
+
+    autoPtr<extendedMomentInversion> EQMOM
+    (
+        extendedMomentInversion::New
+        (
+            quadratureDict,
+            inputMoments.size(),
+            readLabel(quadratureDict.lookup("nSecondaryNodes"))
+        )
+    );
+
+    EQMOM->invert(moments);
+
+    Info<< "\nVerifying the primary nodes of the " << kernel << " kernel\n"
+        << endl;
+
+    const scalarList& weights = EQMOM->primaryWeights();
+    const scalarList& abscissae = EQMOM->primaryAbscissae();
+
+    forAll(expectedWeights, nodei)
+    {
+        compareScalar
+        (
+            weights[nodei],
+            expectedWeights[nodei],
+            tolerance,
+            "weight of node " + Foam::name(nodei)
+        );
+
+        compareScalar
+        (
+            abscissae[nodei],
+            expectedAbscissae[nodei],
+            tolerance,
+            "abscissa of node " + Foam::name(nodei)
+        );
+    }
+
+    Info<< endl;
+}
+
+
+//- A Dirac delta has no spread for the kernel density function to
+//  represent: sigma must be exactly zero, and the primary quadrature alone
+//  must reproduce m0 and m1, to 1e-10
 void testDiracDelta
 (
     const dictionary& dict,
@@ -229,8 +297,7 @@ void testDiracDelta
 
     Info<< "\nVerifying moment conservation\n" << endl;
 
-    // The zero and first order moments are the ones a single node of the
-    // primary quadrature determines
+    // A single primary node determines the moments of order zero and one
     for (label momenti = 0; momenti < 2; momenti++)
     {
         compareScalar
@@ -257,10 +324,10 @@ int main(int argc, char *argv[])
 
     Info<< setprecision(16);
 
-    // Moments of a lognormal distribution of parameter sigma = 0.4, the
-    // moment vector this test has always used. The kernel density function
-    // of the same family has to recover that parameter, to the accuracy of
-    // the ten significant digits the moments are given with.
+    // Moments of lognormal kernels of parameter sigma = 0.4 on two primary
+    // nodes of weight 0.5 at 2 and 3. The lognormal kernel recovers that
+    // parameter, and the five moments, to 1e-8, the accuracy of the ten
+    // significant digits the moments are given with.
     const scalarList lognormalMoments
     ({
         1.0, 2.708217669, 8.951330468, 35.95258119, 174.4370267
@@ -277,9 +344,9 @@ int main(int argc, char *argv[])
         1.0e-8
     );
 
-    // A gamma kernel density function on the same moment vector has no
-    // closed form to recover, so the value is the one the method converges
-    // to. It is here to catch a change of the search for sigma.
+    // The gamma kernel on the same moments has no closed form to recover:
+    // sigma is the value the method converges to, compared to 1e-8 to catch
+    // a change of the search for sigma, and the five moments are preserved.
     testEQMOM
     (
         quadratureProperties,
@@ -291,10 +358,9 @@ int main(int argc, char *argv[])
         1.0e-8
     );
 
-    // Exact moments of a beta distribution of shape a = 2 and b = 3, which
-    // has support over [0, 1]. The kernel density function of the same
-    // family has to recover it exactly, with a parameter
-    // sigma = 1/(a + b + 1) = 1/6, and a single primary node carrying it.
+    // Exact moments of a beta distribution of shape a = 2 and b = 3 on
+    // [0, 1]. Two beta kernels reproduce its five moments exactly, with
+    // sigma = 1/(a + b + 1) = 1/6: sigma and the moments to 1e-12.
     const scalarList betaMoments
     ({
         1.0,
@@ -315,8 +381,22 @@ int main(int argc, char *argv[])
         1.0e-12
     );
 
-    // Moments of a Dirac delta at exp(1/2), which the commented moment
-    // vectors of this test used to cover
+    // With sigma = 1/6 a kernel at xi is the beta distribution of shape
+    // xi/sigma and (1 - xi)/sigma, so the five moments are those of two
+    // kernels, of weights 3/5 and 2/5 at 1/3 and 1/2, exactly
+    testPrimaryNodes
+    (
+        quadratureProperties,
+        "beta",
+        betaMoments,
+        supportType::ZeroOne,
+        scalarList({0.6, 0.4}),
+        scalarList({1.0/3.0, 0.5}),
+        1.0e-10
+    );
+
+    // Moments of a Dirac delta at exp(1/2), m_k = exp(k/2), to eleven
+    // significant digits
     const scalarList diracMoments
     ({
         1.0, 1.6487212707, 2.7182818285, 4.4816890703, 7.3890560989

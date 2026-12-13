@@ -8,7 +8,7 @@
     Code created 2017-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,8 +30,44 @@ Class
     Foam::populationBalanceSubModels::aggregationKernels::coalescence
 
 Description
-    Class to calculate the coalescence rate for bubbles based on coalescence
-    frequency and efficiency.
+    Coalescence kernel of bubbles, the product of a collision frequency and
+    an efficiency of coalescence, selected by frequency and efficiency:
+    \f[
+        K_a = C_a \, \omega(d_i, d_j, U_r) \, P_c(d_i, d_j, U_r)
+    \f]
+    with \f$C_a\f$ the coefficient of the aggregation kernel and
+    \f$U_r\f$ the relative velocity of the two nodes. The frequency and the
+    efficiency read the thermo and the turbulence model of continuousPhase.
+
+    Each of the two reads its coefficients from the dictionary of the
+    kernel with its own sub-dictionary, frequencyCoeffs or efficiencyCoeffs,
+    laid over it. C1, a coefficient of different meaning in several
+    frequencies and efficiencies, is given in the sub-dictionary of its
+    model; a C1 of the dictionary of the kernel is read, with a warning, by
+    each model whose sub-dictionary has none.
+
+Usage
+    \verbatim
+    aggregationKernel
+    {
+        aggregationKernel   coalescence;
+        continuousPhase     water;
+        dispersedPhase      air;
+        frequency           PrinceBlanch;
+        efficiency          LuoFilmDrainage;
+        sigma               0.07;
+
+        frequencyCoeffs
+        {
+            C1              0.356;
+        }
+
+        efficiencyCoeffs
+        {
+            C1              1;
+        }
+    }
+    \endverbatim
 
 SourceFiles
     coalescenceKernel.C
@@ -68,14 +104,33 @@ class coalescence
 {
     // Private data
 
-        //- continuous phase name
+        //- Name of the continuous phase
         const word continuousPhase_;
+
+        //- Dictionary of the frequency, frequencyCoeffs over that of the
+        //  kernel
+        const dictionary frequencyDict_;
+
+        //- Dictionary of the efficiency, efficiencyCoeffs over that of the
+        //  kernel
+        const dictionary efficiencyDict_;
 
         //- Coalescence frequency model
         autoPtr<coalescenceFrequencyKernel> frequency_;
 
-        //- Coalescence effeciency model
+        //- Coalescence efficiency model
         autoPtr<coalescenceEfficiencyKernel> efficiency_;
+
+
+    // Private Member Functions
+
+        //- The dictionary of the kernel with its sub-dictionary coeffsName,
+        //  where present, laid over it
+        static dictionary modelDict
+        (
+            const dictionary& dict,
+            const word& coeffsName
+        );
 
 
 public:
@@ -83,7 +138,9 @@ public:
         //- Runtime type information
         TypeName("coalescence");
 
-    // Constructor
+    // Constructors
+
+    //- Construct from components
     coalescence
     (
         const dictionary& dict,
@@ -96,13 +153,15 @@ public:
 
     // Member Functions
 
-        //- Return true if source is only depenent on size
+        //- False: the kernel depends on the relative velocity
         virtual bool pureSize() const
         {
             return false;
         }
 
-        //- Update fields
+        //- Update the frequency and the efficiency from the continuous
+        //  phase once per time step; its thermo and turbulence model are
+        //  looked up only where one of the two requires the update
         virtual void preUpdate();
 
         //- Coalescence kernel for a cell

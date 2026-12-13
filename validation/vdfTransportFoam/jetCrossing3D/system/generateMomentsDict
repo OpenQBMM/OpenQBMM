@@ -54,7 +54,7 @@ particles
     {
         node0
         {
-            weight  uniform 0.1;
+            weight  uniform 0.01;
             abscissae (1 1 1);
         }
     }
@@ -62,7 +62,7 @@ particles
     {
         node0
         {
-            weight  uniform 0.1;
+            weight  uniform 0.01;
             abscissae (-1 1 -1);
         }
     }

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace swarmCorrections
 {
     defineTypeNameAndDebug(noSwarm, 0);
     addToRunTimeSelectionTable(swarmCorrection, noSwarm, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::swarmCorrections::noSwarm::noSwarm
+Foam::denseAG::swarmCorrections::noSwarm::noSwarm
 (
     const dictionary& dict,
     const phasePair& pair
@@ -55,13 +61,13 @@ Foam::swarmCorrections::noSwarm::noSwarm
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::swarmCorrections::noSwarm::~noSwarm()
+Foam::denseAG::swarmCorrections::noSwarm::~noSwarm()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::swarmCorrections::noSwarm::Cs
+Foam::tmp<Foam::volScalarField> Foam::denseAG::swarmCorrections::noSwarm::Cs
 (
     const label nodei,
     const label nodej
@@ -71,7 +77,8 @@ Foam::tmp<Foam::volScalarField> Foam::swarmCorrections::noSwarm::Cs
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::swarmCorrections::noSwarm::Cs() const
+Foam::tmp<Foam::volScalarField>
+Foam::denseAG::swarmCorrections::noSwarm::Cs() const
 {
     const fvMesh& mesh(this->pair_.phase1().mesh());
 

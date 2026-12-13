@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      reactions.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+species
+(
+    H2O
+    CO2
+    OH
+    CO3
+);
+
+// Carbon dioxide with hydroxide ions to carbonate, of the first order in
+// each, at the rate constant of Pohorecki and Moniuk, log10(k2) = 11.895 -
+// 2382/T in m^3/kmol/s
+reactions
+{
+    carbonate
+    {
+        type            irreversibleArrheniusReaction;
+        reaction        "CO2 + 2OH^1 = CO3 + H2O";
+        A               7.8524e11;
+        beta            0;
+        Ta              5484.76;
+    }
+}
+
+// ************************************************************************* //

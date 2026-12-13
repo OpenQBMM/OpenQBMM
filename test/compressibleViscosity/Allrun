@@ -1,0 +1,43 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# The viscous step of explicitRhoFoam diffuses the momentum with the
+# effective viscosity, laminar and turbulent.
+#
+# A shear wave across a periodic line of 20 cells, in a k-epsilon model of
+# uniform eddy viscosity 1e-3 m^2/s, decays at the rate of mu/rho + nu_t
+# (checkViscousDecay.py): with the viscosity of air (laminarAndTurbulent),
+# where nu_t is 65 times mu/rho, and with mu = 0 (turbulentOnly), where the
+# step is taken on the eddy viscosity alone.
+#
+# The runs are made in a directory of their own, removed at the end.
+#------------------------------------------------------------------------------
+
+here=$PWD
+run=$(mktemp -d "${TMPDIR:-/tmp}/compressibleViscosity.XXXXXX") || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+cp -r case "$run/laminarAndTurbulent"
+cp -r case "$run/turbulentOnly"
+
+sed -i 's/^\( *mu  *\)1\.8e-5;/\10;/' \
+    "$run/turbulentOnly/constant/thermophysicalProperties"
+
+for case in laminarAndTurbulent turbulentOnly
+do
+    (
+        cd "$run/$case" \
+     && blockMesh \
+     && explicitRhoFoam
+    ) > "$run/log.$case" 2>&1 || {
+        echo "explicitRhoFoam failed on $case; the end of its log:"
+        tail -20 "$run/log.$case"
+        exit 1
+    }
+done
+
+"${QBMM_PYTHON:-python3}" "$here/checkViscousDecay.py" "$run" \
+    laminarAndTurbulent turbulentOnly
+
+#------------------------------------------------------------------------------

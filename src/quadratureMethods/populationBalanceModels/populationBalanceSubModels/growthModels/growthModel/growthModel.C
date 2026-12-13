@@ -8,7 +8,7 @@
     Code created 2015 by Matteo Icardi
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2020-2025 Alberto Passalacqua
+    Copyright (C) 2020-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -48,7 +48,8 @@ namespace populationBalanceSubModels
 Foam::populationBalanceSubModels::growthModel::growthModel
 (
     const dictionary& dict,
-    const fvMesh& mesh
+    const fvMesh& mesh,
+    const dimensionedScalar& CgDefault
 )
 :
     dict_(dict),
@@ -57,7 +58,7 @@ Foam::populationBalanceSubModels::growthModel::growthModel
     (
         dict.found("Cg")
       ? dimensionedScalar("Cg", dict)
-      : dimensionedScalar("Cg", inv(dimTime), 1.0)
+      : CgDefault
     ),
     minAbscissa_
     (
@@ -72,10 +73,8 @@ Foam::populationBalanceSubModels::growthModel::growthModel
       : GREAT
     )
 {
-    // The coefficient and the bounds are read whether a dictionary gives
-    // them as a plain number or, as older ones do, with a name and
-    // dimensions: the bounds used to be read only as plain numbers, so a
-    // case written the older way stopped the moment growth was switched on.
+    // The coefficient and the bounds are read either as a plain number or
+    // as a dimensioned entry with a name and dimensions
 }
 
 
@@ -103,21 +102,8 @@ Foam::populationBalanceSubModels::growthModel::phaseSpaceConvection
         return gSource;
     }
 
-    label sizeOrder = momentOrder[sizeIndex];
-    bool lengthBased = nodes[0].lengthBased();
-    bool volumeFraction = nodes[0].useVolumeFraction();
-
-    if (volumeFraction)
-    {
-        if (lengthBased)
-        {
-            sizeOrder += 3;
-        }
-        else
-        {
-            sizeOrder += 1;
-        }
-    }
+    // The share of a particle in the moment, c x^(k + q) (quadratureNode)
+    const label sizeOrder = momentOrder[sizeIndex] + nodes[0].shareOrder();
 
     if (sizeOrder < 1)
     {
@@ -135,13 +121,15 @@ Foam::populationBalanceSubModels::growthModel::phaseSpaceConvection
 
         scalar d = node.d(celli, bAbscissa);
 
-        scalar numberDensity =
-            node.numberDensity(celli, node.weight()[celli], bAbscissa);
+        // The rate of the abscissa, from that of the diameter
+        const scalar dxdt = node.dAbscissaDd(celli, d)*Kg(d);
 
-        // The bounds apply to every model, on the diameter the rate is
+        // n c (k + q) x^(k + q - 1) dx/dt, n c the weight over x^q. The
+        // bounds apply to every model, on the diameter the rate is
         // evaluated at
         scalar gSourcei =
-            numberDensity*Kg(d, lengthBased)*sizeOrder
+            node.weight()[celli]/node.shareSize(bAbscissa)
+           *dxdt*sizeOrder
            *pow(bAbscissa, sizeOrder - 1)
            *pos0(d - minAbscissa_)*neg0(d - maxAbscissa_);
 
@@ -179,21 +167,8 @@ Foam::populationBalanceSubModels::growthModel::phaseSpaceConvection
         return gSource;
     }
 
-    label sizeOrder = momentOrder[sizeIndex];
-    bool lengthBased = nodes[0].lengthBased();
-    bool volumeFraction = nodes[0].useVolumeFraction();
-
-    if (volumeFraction)
-    {
-        if (lengthBased)
-        {
-            sizeOrder += 3;
-        }
-        else
-        {
-            sizeOrder += 1;
-        }
-    }
+    // The share of a particle in the moment, c x^(k + q) (quadratureNode)
+    const label sizeOrder = momentOrder[sizeIndex] + nodes[0].shareOrder();
 
     if (sizeOrder < 1)
     {
@@ -212,13 +187,15 @@ Foam::populationBalanceSubModels::growthModel::phaseSpaceConvection
 
         scalar d = node.d(celli, bAbscissa);
 
-        scalar numberDensity =
-            node.numberDensity(celli, node.weight()[celli], bAbscissa);
+        // The rate of the abscissa, from that of the diameter
+        const scalar dxdt = node.dAbscissaDd(celli, d)*Kg(d);
 
-        // The bounds apply to every model, on the diameter the rate is
+        // n c (k + q) x^(k + q - 1) dx/dt, n c the weight over x^q. The
+        // bounds apply to every model, on the diameter the rate is
         // evaluated at
         scalar gSourcei =
-            numberDensity*Kg(d, lengthBased)*sizeOrder
+            node.weight()[celli]/node.shareSize(bAbscissa)
+           *dxdt*sizeOrder
            *pow(bAbscissa, sizeOrder - 1)
            *pos0(d - minAbscissa_)*neg0(d - maxAbscissa_);
 

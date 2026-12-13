@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2017-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -30,6 +30,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
 namespace granularPressureModels
@@ -45,11 +47,12 @@ namespace granularPressureModels
 }
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModels::KongFox::KongFox
+Foam::denseAG::kineticTheoryModels::granularPressureModels::KongFox::KongFox
 (
     const dictionary& dict
 )
@@ -60,14 +63,14 @@ Foam::kineticTheoryModels::granularPressureModels::KongFox::KongFox
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::granularPressureModels::KongFox::~KongFox()
+Foam::denseAG::kineticTheoryModels::granularPressureModels::KongFox::~KongFox()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::granularPressureModels::KongFox::
+Foam::denseAG::kineticTheoryModels::granularPressureModels::KongFox::
 granularPressureCoeff
 (
     const volScalarField& alpha1,
@@ -103,7 +106,7 @@ granularPressureCoeff
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::granularPressureModels::KongFox::
+Foam::denseAG::kineticTheoryModels::granularPressureModels::KongFox::
 granularPressureCoeffPrime
 (
     const volScalarField& alpha1,

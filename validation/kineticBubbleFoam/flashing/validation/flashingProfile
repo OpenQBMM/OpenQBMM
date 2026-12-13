@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+# Script
+#     flashingProfile
+#
+# Description
+#     The superheat of the water along the run, T_L - T_sat(p), and what it
+#     is held against. The water starts 0.03 K above the saturation
+#     temperature of its pressure with no bubbles in it; it forms nuclei at
+#     the rate of its nucleation model, C (S - 1) per unit volume of water
+#     and time with S = p_sat(T_L)/p, and they grow by the heat the water
+#     conducts to their interface, until the water is saturated:
+#
+#     - the nuclei of the first step, C (S_0 - 1) alpha_L dt, exactly;
+#     - the superheat, which goes to zero;
+#     - the vapour the water holds at the end, whose latent heat is the heat
+#       the water had above saturation, alpha = C_L (T_0 - T_sat)/(rho_v L),
+#       within what the water that leaves the cell as the vapour forms takes
+#       with it.
+#
+#     Writes superheat.dat, equilibrium.dat, firstStep.dat and vapour.dat,
+#     read by validationDict.
+#
+#------------------------------------------------------------------------------
+
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# The vapour (constant/thermophysicalProperties.gas), the water
+# (constant/thermophysicalProperties.water: perfectFluid), the nucleation
+# (constant/phaseProperties); the gas constant of OpenFOAM, N_A k of its
+# etc/controlDict
+W_v = 18.015
+Cp_v = 1864.0
+dHc = 2.442e6
+Tstd = 298.15
+rho0 = 1027.0
+RL = 3000.0
+Cp_L = 4180.0
+A, B, C = 9.6543, 1435.264, -64.848
+Cn = 3e13
+R = 8314.47006650545
+tSaturated = 3.0
+
+
+def pSat(T):
+    return 10.0**(A - B/(C + T))
+
+
+def TSat(p):
+    return B/(A - math.log10(p)) - C
+
+
+def latentHeat(T):
+    return dHc + (Cp_v - Cp_L)*(T - Tstd)
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+alpha = series('alpha.gas')
+
+with open(os.path.join(here, 'superheat.dat'), 'w') as f:
+    for (t, Tl), (_, P) in zip(TL, p):
+        f.write('%.10g %.12g\n' % (t, Tl - TSat(P)))
+
+with open(os.path.join(here, 'equilibrium.dat'), 'w') as f:
+    for t, _ in TL:
+        if t >= tSaturated:
+            f.write('%.10g 0\n' % t)
+
+# The water of the first step, whole and at its initial superheat, 0.03 K
+# above the saturation temperature of its pressure (0/T.water)
+dt = TL[0][0]
+P0 = p[0][1]
+T0 = TSat(P0) + 0.03
+S0 = pSat(T0)/P0
+
+with open(os.path.join(here, 'firstStep.dat'), 'w') as f:
+    f.write('%.10g %.12g\n' % (dt, Cn*(S0 - 1)*dt))
+
+# The vapour the heat above saturation makes, at the end
+tEnd, alphaEnd = alpha[-1]
+PEnd = p[-1][1]
+TgEnd = TG[-1][1]
+rhoV = PEnd*W_v/(R*TgEnd)
+rhoL = rho0 + P0/(RL*T0)
+TsEnd = TSat(PEnd)
+alphaExpected = rhoL*Cp_L*(T0 - TsEnd)/(rhoV*latentHeat(TsEnd))
+
+# Of the volume of the water, which the vapour shares with it
+alphaExpected = alphaExpected/(1 + alphaExpected)
+
+with open(os.path.join(here, 'vapour.dat'), 'w') as f:
+    f.write('%.10g %.12g\n' % (tEnd, alphaExpected))
+
+print('flashingProfile: the superheat at %d times; %.4g of vapour expected '
+      'at the end, %.4g in the run' % (len(TL), alphaExpected, alphaEnd))

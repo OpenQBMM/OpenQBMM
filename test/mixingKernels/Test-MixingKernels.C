@@ -21,47 +21,54 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
     Test-MixingKernels
 
 Description
-    Checks the mixing kernels on the moments of a mixture fraction in a
-    single cell of homogeneous turbulence, where their effect is known in
-    closed form.
+    Checks the mixing kernels on the moments of a mixture fraction on
+    [0, 1] in one cell of homogeneous turbulence, where their effect is
+    known in closed form.
 
-    The moments are those of a mixture fraction on [0, 1], so the zero-order
-    moment is one and stays one. Both kernels conserve the mean, and both
-    take the variance down exponentially at the rate the interaction by
-    exchange with the mean gives it,
+    The zero-order moment is one and stays one. Both kernels conserve the
+    mean, and both take the variance down at the rate of the interaction by
+    exchange with the mean (IEM),
 
-        d<xi'^2>/dt = -Cphi epsilon/k <xi'^2>,
+    \f[
+        \frac{d \langle \xi'^2 \rangle}{dt}
+      = - C_\phi \frac{\varepsilon}{k} \langle \xi'^2 \rangle,
+    \f]
 
-    with Cphi = 2 the usual value. The Fokker-Planck kernel is built so that
-    this holds whatever its coefficient Cmixing is, which only reshapes the
-    distribution the variance belongs to: two of the cases run it with two
-    values of Cmixing and have to decay at the same rate as the third, which
-    runs the interaction by exchange with the mean.
+    with Cphi = 2. The Fokker-Planck kernel satisfies this whatever its
+    coefficient Cmixing, which only changes the shape of the distribution:
+    the cases FokkerPlanck and FokkerPlanckC3 run it with Cmixing = 1 and 3
+    and must decay at the same rate as IEM.
 
-    The interaction by exchange with the mean does more than that: it
-    draws every fluid element to the mean at Cphi/2 epsilon/k, so that the
-    central moment of order j decays at j times that rate, and every moment
-    of the mixture fraction is known in closed form from the initial ones.
-    This is asked of the moments of order three and four, which is what
-    holds the integration of the source to its order: the source of a
-    moment is closed in the moment below it, and the moments of order zero
-    to two, of which the first has no source, do not see whether the stages
-    of the integration evaluate the sources of all the moments at one
-    state. The Fokker-Planck kernel gives the higher moments another
-    evolution, and is not asked for it.
+    The IEM kernel moves every fluid element towards the mean at the rate
+    Cphi epsilon/(2 k), so that the central moment of order j decays at j
+    times that rate and every moment is known in closed form from the
+    initial ones. The moments of order three and four are checked against
+    it: the source of a moment is closed in the moment below it, and only
+    the higher moments reveal whether the stages of the integration
+    evaluate the sources of all the moments at the same state. The
+    Fokker-Planck kernel gives the higher moments another evolution, which
+    is not checked.
 
-    The population starts as almost all of it in the two pure streams, with
-    one of its nodes at a mixture fraction of zero. That node used to be
-    given no weight, as a size that has been driven to nothing is, which
-    took the zero-order moment of the case from one to 0.2 in a step and
-    left the kernels, written for a zero-order moment of one, destroying the
-    mean.
+    The zero-order moment and the relative change of the mean must stay
+    below 1e-10 over the twenty steps, round-off; the relative error of the
+    variance, and of the third and fourth moments with IEM, below 1e-9, the
+    accuracy to which the ODE solver integrates the source at the
+    tolerances of the case. A kernel mixing at twice the rate misses the
+    variance by 0.9.
+
+    The initial population lies almost entirely in the two pure streams,
+    with one node at a mixture fraction of zero. That node carries its
+    weight: a mixture fraction of zero is a pure stream, not an empty size
+    class, and the kernels assume a zero-order moment of one.
+
+    The case IEMkOmega runs IEM with the k-omega model, which does not
+    solve for epsilon and builds it as a temporary field when asked for it.
 
     Run from the case directory.
 
@@ -173,7 +180,8 @@ int main(int argc, char *argv[])
     const scalar mean0 = m1[celli]/m0[celli];
     const scalar variance0 = m2[celli]/m0[celli] - sqr(mean0);
 
-    // The higher moments, for the kernel they are known in closed form for
+    // The moments up to order four: those of order three and four are
+    // checked with IEM, for which they are known in closed form
     const bool isIEM = (kernelDict.get<word>("mixingKernel") == "IEM");
     const label nHigher = 5;
 
@@ -224,10 +232,10 @@ int main(int argc, char *argv[])
 
     const label nSteps = 20;
 
-    // The zero-order moment and the mean only move by round-off, and the
-    // variance is integrated by the solver to the tolerances of the case,
-    // which take it to 1e-11 over the twenty steps. A kernel mixing at
-    // twice the rate misses it by 0.9.
+    // The zero-order moment and the mean move by round-off only; the
+    // variance is integrated to the accuracy of the ODE solver at the
+    // tolerances of the case. A kernel mixing at twice the rate misses the
+    // variance by 0.9.
     const scalar conservationTolerance = 1.0e-10;
     const scalar decayTolerance = 1.0e-9;
 

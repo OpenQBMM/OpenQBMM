@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -230,11 +230,9 @@ void Foam::fixedTemperatureFvQuadraturePatch::update()
 
     // Rescale the weights of the reflected nodes so that the flux leaving
     // the wall balances the one reaching it. Where nothing leaves, there is
-    // nothing to balance and the weights are left alone: dividing by the
-    // floor instead turned a face with no outgoing flux into one carrying a
-    // scale factor of order 1/SMALL. Leaving is any outgoing flux at all,
-    // not one above SMALL: a face below that floor was skipped and its
-    // flux lost.
+    // nothing to balance and the weights are left alone. Leaving is any
+    // outgoing flux at all, not one above SMALL, so that no flux below the
+    // floor is lost.
     scalarField weightScale(Gin.size(), scalar(1));
 
     forAll(weightScale, facei)

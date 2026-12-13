@@ -87,6 +87,24 @@ Description
     from there, zeta_(2n) included. Where only some of the moments are
     realizable, the chains end where the realizable ones do.
 
+    The recurrence relationship is continued from three realizable moments
+    or more. Three determine the mean and the variance, a_0 and b_1, or
+    zeta_1 and zeta_2, or p_1 and p_2, and the quadrature is then the Gauss
+    rule of the model distribution with that mean and variance, on R for
+    nu = 1. A set with fewer, or without a spread the model distribution
+    can represent (a null variance, or a mean at one on [0, 1] within
+    boundaryTolerance, whatever the number of its realizable moments),
+    keeps the Gauss rule of its realizable moments, one node at the mean
+    for two or three of them. The mean at one is judged with
+    boundaryTolerance, so that a larger tolerance leaves more sets without
+    the additional nodes; a mean at zero is continued. A set on the
+    boundary of the moment space of
+    [0, 1], two pure streams among them, is inverted by
+    univariateMomentInversion before this class is asked.
+
+    The lists of weights and abscissae are of the size of the nodes
+    returned.
+
     Reference
     \verbatim
         "The generalized quadrature method of moments"
@@ -122,19 +140,19 @@ class generalizedMomentInversion
 {
     // Private data
 
-        // Exponent
+        //- Exponent
         scalar nu_;
 
-        // NDF type for R+ support
+        //- NDF type for R+ support
         word ndfTypeRPlus_;
 
-        // Maximum number of nodes for generalized quadrature
+        //- Maximum number of nodes for generalized quadrature
         label nMaxNodes_;
 
-        // Number of nodes from regular quadrature (internally calculated)
+        //- Number of nodes from regular quadrature (internally calculated)
         label nRegularQuadratureNodes_;
 
-        // Number of additional quadrature nodes for generalized quadrature
+        //- Number of additional quadrature nodes for generalized quadrature
         label nAdditionalQuadratureNodes_;
 
         //- Number of realizable moments of the set being inverted, which
@@ -149,14 +167,14 @@ class generalizedMomentInversion
         //  recurrence relationship to the additional quadrature nodes
         bool canExtendRecurrence(const univariateMomentSet& moments) const;
 
-        // Correct recurrence relation for R support
+        //- Correct recurrence relation for R support
         void correctRecurrenceR
         (
             scalarList& alpha,
             scalarList& beta
         );
 
-        // Correct recurrence relation for R+ support
+        //- Correct recurrence relation for R+ support
         void correctRecurrenceRPlus
         (
             univariateMomentSet& moments,
@@ -164,7 +182,7 @@ class generalizedMomentInversion
             scalarList& beta
         );
 
-        // Correct recurrence relation for [0, 1] support
+        //- Correct recurrence relation for [0, 1] support
         void correctRecurrence01
         (
             univariateMomentSet& moments,

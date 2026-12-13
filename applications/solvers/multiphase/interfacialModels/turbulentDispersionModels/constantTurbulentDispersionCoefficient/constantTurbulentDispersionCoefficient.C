@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -34,6 +37,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace turbulentDispersionModels
 {
     defineTypeNameAndDebug(constantTurbulentDispersionCoefficient, 0);
@@ -45,12 +50,13 @@ namespace turbulentDispersionModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
-constantTurbulentDispersionCoefficient
+Foam::denseAG::turbulentDispersionModels::
+constantTurbulentDispersionCoefficient::constantTurbulentDispersionCoefficient
 (
     const dictionary& dict,
     const phasePair& pair
@@ -63,7 +69,8 @@ constantTurbulentDispersionCoefficient
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
+Foam::denseAG::turbulentDispersionModels::
+constantTurbulentDispersionCoefficient::
 ~constantTurbulentDispersionCoefficient()
 {}
 
@@ -71,7 +78,8 @@ Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::D
+Foam::denseAG::turbulentDispersionModels::
+constantTurbulentDispersionCoefficient::D
 (
     const label nodei,
     const label nodej
@@ -86,7 +94,7 @@ Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::D
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::
+Foam::denseAG::turbulentDispersionModels::
 constantTurbulentDispersionCoefficient::D() const
 {
     return

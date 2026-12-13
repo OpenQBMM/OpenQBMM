@@ -91,10 +91,8 @@ functions
             OFstream outputFile
             (
                 "postProcessing/averageD10Theta",
-                mesh().time().writeFormat(),
-                IOstream::currentVersion,
-                mesh().time().writeCompression(),
-                append
+                IOstreamOption(),
+                append ? IOstreamOption::APPEND : IOstreamOption::NO_APPEND
             );
             outputFile.precision(8);
             outputFile  << mesh().time().value()

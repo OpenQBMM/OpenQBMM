@@ -1,0 +1,94 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Subcooled water boiling on the heated wall of a channel that stands for
+// the pipe of Bartolomei and Chanturiya (1967): the void fraction averaged
+// over the width along the channel, against the measurements along the
+// pipe, and the subcooling of the bulk of the water (voidProfile). Both
+// reported, not judged: the closures of the wall boiling are those of the
+// literature, the pipe a plane channel of a quarter of its diameter, and
+// the steam a perfect gas. At 6 s the subcooling follows the data to
+// 3.5 % of its scale, and the void fraction is below the data by a factor
+// of two to three over the middle of the channel, 0.27 at the last station
+// for 0.41 measured (rms 0.32 of the scale): the bubbles the wall makes
+// condense in the subcooled bulk faster than the measurements allow, a
+// shortfall Fu and Anglart (2017) report with the same closures, larger
+// here.
+figures
+{
+    void
+    {
+        xLabel      "Height along the channel, $z$ [m]";
+        yLabel      "Void fraction over the cross-section";
+        legend      "upper left";
+
+        curves
+        {
+            Bartolomei1967
+            {
+                file        "Bartolomei1967_void.dat";
+                label       "Bartolomei and Chanturiya (1967)";
+                style       points;
+            }
+
+            OpenQBMM
+            {
+                file        "void.dat";
+                computed    yes;
+                label       "OpenQBMM";
+
+                compare
+                {
+                    Bartolomei1967  report;
+                }
+            }
+        }
+    }
+
+    subcooling
+    {
+        xLabel      "Height along the channel, $z$ [m]";
+        yLabel      "Subcooling of the water, $T_L - T_{sat}$ [K]";
+        legend      "lower right";
+
+        curves
+        {
+            Bartolomei1967
+            {
+                file        "Bartolomei1967_subcooling.dat";
+                label       "Bartolomei and Chanturiya (1967)";
+                style       points;
+            }
+
+            OpenQBMM
+            {
+                file        "subcooling.dat";
+                computed    yes;
+                label       "OpenQBMM";
+
+                compare
+                {
+                    Bartolomei1967  report;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

@@ -30,7 +30,20 @@ Application
     Test-Vandermonde.C
 
 Description
-    Test the Vandermonde class.
+    Tests the Vandermonde class on the matrix of the abscissae 0, 1, 2, 3, 4.
+
+    - invert(): every entry of the inverse equals the exact inverse, written
+      to 16 digits, within SMALL.
+    - The inverse inverted again by SVDinv returns the matrix, within 1e-9 in
+      the Frobenius norm.
+    - solve(): the residual of the system is printed, not checked.
+    - isVandermonde() accepts a matrix of abscissae up to 12.4 built with
+      std::pow, and a matrix of size one; the system of size one returns its
+      source.
+    - conditionalInverse() leaves out the nodes of null weight and recovers
+      the values at the others from their moments, within 1e-12 relative;
+      keeps in the system a node of weight below solvedWeight and gives it a
+      null row; refuses two nodes of weight at the same abscissa.
 
 \*---------------------------------------------------------------------------*/
 
@@ -132,13 +145,15 @@ int main(int argc, char *argv[])
         Info<< endl;
     }
 
-    for(int i = 0; i < matrixSize; i++)
+    // The expected inverse is written to 16 digits: each element is held to
+    // its round-off, relative to its magnitude
+    for (label i = 0; i < matrixSize; i++)
     {
-        for(int j = 0; j < matrixSize; j++)
+        for (label j = 0; j < matrixSize; j++)
         {
             scalar magDiff = mag(invVm(i, j) - expectedInverse(i,j));
 
-            if (magDiff > SMALL)
+            if (magDiff > 1.0e-12*(1.0 + mag(expectedInverse(i, j))))
             {
                 FatalErrorInFunction
                 << "Element (" << i << ", " << j << ") in inverse matrix "
@@ -169,10 +184,9 @@ int main(int argc, char *argv[])
 
     error = Foam::sqrt(error);
 
-    // The exact value of this round-trip error depends on the platform's
-    // BLAS/LAPACK implementation, so check that it stays comfortably
-    // small rather than pinning it to one machine's result to the last
-    // digit.
+    // The inverse inverted again returns the matrix. The round-off of the
+    // singular value decomposition depends on the platform, so the error is
+    // bounded by 1e-9, not compared with a value to the last digit.
     const scalar maxExpectedError = 1.0e-9;
 
     if (error > maxExpectedError)
@@ -225,8 +239,8 @@ int main(int argc, char *argv[])
 
     Info<< "\nCalculated source vector: " << verification << endl;
 
-    // Calculate the difference between the components of the source vector 
-    /// and of the recomputed source vector (absolute value)
+    // Absolute difference between the source and the product of the
+    // matrix by the solution
     scalarDiagonalMatrix difference(matrixSize);
 
     for (label i = 0; i < matrixSize; i++)
@@ -238,12 +252,30 @@ int main(int argc, char *argv[])
     Info<< "\nDifference between source vector components: "
         << difference << endl;
 
-    // Test that a structurally valid Vandermonde matrix with large,
-    // independently computed entries is accepted by isVandermonde(). An
-    // absolute tolerance previously rejected this: matrix entries grow
-    // like base^i, so round-off between std::pow() and the repeated
-    // multiplication isVandermonde() checks against is not comparable to
-    // a fixed tolerance once the abscissae move away from unit scale.
+    // The product of the matrix by the solution returns the source to the
+    // round-off of the solve, relative to the largest component
+    scalar maxSource = 0;
+    scalar maxDifference = 0;
+
+    for (label i = 0; i < matrixSize; i++)
+    {
+        maxSource = max(maxSource, mag(source[i]));
+        maxDifference = max(maxDifference, difference[i]);
+    }
+
+    if (maxDifference > 1.0e-10*max(maxSource, 1.0))
+    {
+        FatalErrorInFunction
+            << "The solution of the Vandermonde system does not return "
+            << "the source: largest difference " << maxDifference
+            << " for a largest source component " << maxSource << nl
+            << exit(FatalError);
+    }
+
+    // A Vandermonde matrix with entries up to 12.4^5, computed with
+    // std::pow, is accepted by isVandermonde(). The entries grow like x^i,
+    // so their round-off against the repeated products isVandermonde()
+    // forms exceeds any fixed absolute tolerance away from unit abscissae.
     Info<< "\nTesting isVandermonde() with large-magnitude entries: "
         << endl;
 
@@ -273,9 +305,8 @@ int main(int argc, char *argv[])
 
     Info<< "OK" << endl;
 
-    // Test the degenerate 1x1 case: the constructor and isVandermonde()
-    // previously read a non-existent second matrix row (A[1][...]) for a
-    // 1x1 matrix, which is undefined behaviour.
+    // A matrix of size one, which has no second row: it is accepted by
+    // isVandermonde(), and its system returns the source within SMALL.
     Info<< "\nTesting the degenerate 1x1 case: " << endl;
 
     scalarSquareMatrix A1(1);
@@ -306,9 +337,10 @@ int main(int argc, char *argv[])
 
     // The conditional solve the quadratures share: from the moments of a
     // quantity weighted by the nodes of a quadrature, its value at each
-    // node. Two of the four nodes carry no weight, and sit at the same
-    // abscissa, which made the full system singular: they are left out,
-    // and the other two are recovered from two moments.
+    // node. Two of the four nodes carry no weight and sit at the same
+    // abscissa, which makes the full system singular: they are left out,
+    // and the values at the other two are recovered from two moments within
+    // 1e-12 relative.
     Info<< "\nTesting the conditional solve: " << endl;
 
     {
@@ -361,10 +393,11 @@ int main(int argc, char *argv[])
             }
         }
 
-        // A node that carries a little, below the weight its value is read
-        // back at, still contributes to the moments. It stays in the system,
-        // so the others are recovered exactly; left out, it would give them
-        // its share, which its large abscissa makes a large one.
+        // A node of weight above systemWeight (zero) and below solvedWeight
+        // (1e-6) contributes to the moments. It stays in the system, so the
+        // values at the others are recovered within 1e-10, and its row of the
+        // inverse is zero. Left out, it would give them its share, which its
+        // large abscissa makes a large one.
         {
             const scalarList xSmall({0.5, 2.0, 40.0});
             const scalarList wSmall({3.0, 1.5, 1.0e-10});

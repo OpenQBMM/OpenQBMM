@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      nut.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+
+// Spalding's wall function, valid across the viscous and buffer layers: at
+// 300 rpm the first cell centre of the outer cylinder sits at y+ ~ 11,
+// where the standard one (nutkWallFunction) takes the cell as laminar,
+// understates the drag of the outer cylinder, and lets the core turn too
+// fast: the torque settled 16 % below Wendt's correlation, against 1 %
+dimensions      [0 2 -1 0 0 0 0];
+
+internalField   uniform 0;
+
+boundaryField
+{
+    "(inner.*|outer.*|bottom)"
+    {
+        type            nutUSpaldingWallFunction;
+        value           $internalField;
+    }
+
+    top
+    {
+        type            calculated;
+        value           $internalField;
+    }
+
+    "(back|front)"
+    {
+        type            wedge;
+    }
+}
+
+// ************************************************************************* //

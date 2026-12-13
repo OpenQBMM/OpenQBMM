@@ -27,15 +27,19 @@ Application
     Test-CHyQMOMMomentInversion
 
 Description
-    Test the conditional hyperbolic moment inversion classes.
+    Checks the conditional hyperbolic moment inversions CHyQMOM and
+    CHyQMOM+ in three dimensions.
 
-    A quadrature of twenty-seven nodes is drawn, its moments are computed,
-    and both CHyQMOM and CHyQMOM+ are asked to invert them. Each has to
-    reproduce the moments of its own moment set.
+    The moments of a random quadrature of twenty-seven nodes are inverted by
+    both methods. Each must reproduce every moment of its own moment set to
+    1e-10 of the largest moment (checkMomentConservation). The other moments
+    of the quadrature are closed by the method, so they are reported and not
+    asserted.
 
-    The quadrature carries more moments than either method controls, and
-    the value an inversion returns for one of the others is the closure it
-    applies rather than an error, so those are reported and not asserted.
+    A moment set of moments up to 1e206 must be inverted by CHyQMOM without
+    raising a floating point exception.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -58,17 +62,15 @@ using namespace Foam;
 //- Invert a moment set of very large moments and check that it raises no
 //  floating point exception.
 //
-//  The set is the one the size conditioned inversion of the bidisperse
-//  granular cooling case hands over, of zero-order moment one and second
-//  and fourth order moments of 1e102 and 1e206. Testing realizability as
-//  c2 c4 < c2^3 + c3^2 forms a product that is not a finite double, and the
-//  run of that case ended on the exception. The condition is the same one
-//  written on the standardised moments, eta < 1 + q^2, and nothing there
-//  leaves the range of a double.
+//  The set has zero-order moment one and second and fourth order moments
+//  of 1e102 and 1e206, as a size-conditioned inversion can hand over.
+//  Written as c2 c4 < c2^3 + c3^2, the realizability condition forms a
+//  product beyond the range of a double; written on the standardised
+//  moments, eta < 1 + q^2, it stays within it.
 //
-//  The check is on the exception flags rather than on the moments that come
-//  back: an inversion that overflows still returns numbers, and it is the
-//  overflow itself that stops a solver, since OpenFOAM traps it.
+//  The check is on the exception flags rather than on the moments returned:
+//  an inversion that overflows still returns numbers, and the overflow is
+//  what stops a solver, since OpenFOAM traps it.
 void testExtremeMomentSet(const dictionary& dict)
 {
     Info<< "\n\nInverting a moment set of very large moments" << endl;

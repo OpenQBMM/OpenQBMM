@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,9 +30,10 @@ Class
     Foam::mixingSubModels::mixingKernel
 
 Description
-    Abstract class for mixing model kernels. Turbulence modeling is generic, 
-    with support for both incompressible and compressible turbulence models, 
-    as long as a k and epsilon field are provided by the model.
+    Abstract class of the mixing kernels. The kernels read k and epsilon of
+    any incompressible or compressible turbulence model, and the moments of
+    a distribution of any number of dimensions, a distribution of one
+    dimension writing the orders of its moments as lists of one.
 
 SourceFiles
     mixingKernel.C
@@ -71,11 +72,13 @@ protected:
 
     // Protected data
 
+        //- Dictionary of the kernel
         const dictionary& dict_;
 
+        //- Mesh
         const fvMesh& mesh_;
 
-        //- Coefficient of aggregation kernel
+        //- Coefficient of the mixing kernel
         const dimensionedScalar Cphi_;
 
         //- Coefficient of relaxation control
@@ -84,21 +87,21 @@ protected:
         //- Turbulence model
         const turbulenceModel& flTurb_;
 
-        //- Turbulent kinetic energy and its dissipation rate, as the
-        //  turbulence model returned them at the time step they were last
-        //  asked for. A model that does not solve for one of them builds it
-        //  anew each time, so they are held, not referred to.
+        //- Turbulent kinetic energy of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
         mutable tmp<volScalarField> k_;
+
+        //- Turbulent dissipation rate of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
         mutable tmp<volScalarField> epsilon_;
 
         //- Time step k_ and epsilon_ were taken at
         mutable label turbulenceTimeIndex_;
 
-        //- The moment fields the kernel reads, of a distribution of any
-        //  number of dimensions, and the index from the orders of a moment
-        //  to its field. A model of one dimension writes the orders of its
-        //  moments as lists of one.
+        //- The moment fields the kernel reads
         const UPtrList<const volScalarField>& moments_;
+
+        //- Index from the orders of a moment to its field in moments_
         const mappedListKey momentIndex_;
 
 
@@ -162,6 +165,7 @@ public:
 
     // Selectors
 
+        //- Select the mixing kernel of the dictionary
         static autoPtr<mixingKernel> New
         (
             const dictionary& dict,
@@ -177,7 +181,7 @@ public:
 
     // Member Functions
 
-        //- Cell-based mixing kernel
+        //- Mixing source of the moment of the given orders in a cell
         virtual scalar mixingSource
         (
             const labelList& momentOrder,

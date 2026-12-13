@@ -1,0 +1,91 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// The temperature of the two nodes of the bubbles, 2 and 4 mm when they
+// enter at 350 K, along the column of water at 300 K, once the flow is
+// steady, held against the one of the equation of the energy of each node
+// along its path, integrated from the sparger on the velocity of the node,
+// the temperature of the water and the pressure of the run
+// (relaxationProfile): the heat from the water and the work of the pressure
+// as the bubbles rise and expand. The temperatures are drawn and compared as
+// their excess over that of the water at the start, so that a difference is
+// measured on the 50 K the bubbles lose and not on the 350 K they have. The
+// difference is that of the first-order transport of the moments on the
+// cells, which the reference does not have, largest in the first cells,
+// where the 2 mm bubbles lose most of their excess over two or three cells:
+// an rms of 0.6 % of the excess for them and 0.25 % for the 4 mm ones, held
+// to 2 % and 1 %.
+figures
+{
+    temperature
+    {
+        xLabel      "Height, $y$ [m]";
+        yLabel      "Excess temperature of the bubbles, $T - 300$ K";
+        xRange      (0 0.4);
+        legend      "upper right";
+
+        curves
+        {
+            reference0
+            {
+                file        "relaxation_node0.dat";
+                y           "c2 - 300";
+                label       "energy along the path, 2 mm";
+                color       "#1d1f20";
+                style       dashed;
+            }
+
+            reference1
+            {
+                file        "relaxation_node1.dat";
+                y           "c2 - 300";
+                label       "energy along the path, 4 mm";
+                color       "#5b5c60";
+                style       dashed;
+            }
+
+            OpenQBMM0
+            {
+                file        "../postProcessing/sampleDict/*/column_T.air.0_T.air.1_T.water_alpha.air_d.air.0_d.air.1_p_U.air.0_U.air.1.xy";
+                y           "c2 - 300";
+                label       "OpenQBMM, 2 mm";
+
+                compare
+                {
+                    reference0      0.02;
+                }
+            }
+
+            OpenQBMM1
+            {
+                file        "../postProcessing/sampleDict/*/column_T.air.0_T.air.1_T.water_alpha.air_d.air.0_d.air.1_p_U.air.0_U.air.1.xy";
+                y           "c3 - 300";
+                label       "OpenQBMM, 4 mm";
+
+                compare
+                {
+                    reference1      0.01;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

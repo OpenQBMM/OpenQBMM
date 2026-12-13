@@ -22,8 +22,9 @@
 #     qbmmConvertQuadratureProperties
 #
 # Description
-#     Convert a case to a quadrature that builds its own moment set, and to
-#     the names the inversion of several dimensions has.
+#     Convert the quadratureProperties of a case that list their moments
+#     and nodes to the counts their inversion builds them from, and rename
+#     the inversion of several dimensions to its multivariate name.
 #
 #         qbmmConvertQuadratureProperties [-n] <case> [<case> ...]
 #
@@ -49,20 +50,20 @@
 #                                              // moments the closure inverts
 #         }
 #
-#     This script reads the moments and nodes a case lists, works out the
-#     counts that build them, checks that they do, and then writes the counts
-#     and removes the lists. A case whose lists are not the ones its inversion
-#     builds is left alone and reported, so that it can be looked at.
+#     The script reads the moments and nodes a dictionary lists, finds the
+#     counts that build them, checks that they do, then writes the counts
+#     and removes the lists. A dictionary whose lists are not the ones its
+#     inversion builds is left unchanged and reported.
 #
-#     The inversion of several dimensions was named after velocities, which
-#     its dimensions no longer need to be: basicVelocityFieldMomentInversion
-#     is now basicMultivariateFieldMomentInversion, and its dictionary
-#     basicVelocityMomentInversion is basicMultivariateMomentInversion. Every
-#     quadratureProperties of the case is renamed, whether it lists its
-#     moments or not.
+#     The inversion of several dimensions takes its multivariate name, since
+#     its dimensions need not be velocities: in every quadratureProperties
+#     of the case, whether it lists its moments or not,
+#     basicVelocityFieldMomentInversion is renamed
+#     basicMultivariateFieldMomentInversion, and its dictionary
+#     basicVelocityMomentInversion basicMultivariateMomentInversion.
 #
-#     The solvers still read a case that lists its moments, or uses the old
-#     names, with a warning, for one release. The script is temporary.
+#     The solvers read a dictionary that lists its moments, or uses the old
+#     names, with a warning.
 #
 #------------------------------------------------------------------------------
 
@@ -72,8 +73,18 @@ import sys
 
 
 def stripComments(text):
+    """The text without its C and C++ comments"""
     text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     return re.sub(r'//[^\n]*', '', text)
+
+
+def maskComments(text):
+    """The text with its C and C++ comments blanked, every character of a
+    comment but its line breaks replaced by a space, so that a position in
+    it is the same position in the text"""
+    blank = lambda m: re.sub(r'[^\n]', ' ', m.group(0))
+    text = re.sub(r'/\*.*?\*/', blank, text, flags=re.S)
+    return re.sub(r'//[^\n]*', blank, text)
 
 
 def blockSpan(text, key):
@@ -123,6 +134,7 @@ def listSpan(text, key):
 
 
 def orders(text, key):
+    """The tuples of orders of a list entry, or None"""
     span = listSpan(text, key)
 
     if not span:
@@ -136,9 +148,10 @@ def orders(text, key):
     ]
 
 
-# The moment orders and node indexes of the velocity closures, as the
-# inversions hold them
 def chyqmomSet(nDims, plus):
+    """The moment orders and node indexes of the CHyQMOM closure in nDims
+    velocity dimensions, of CHyQMOMPlus with plus, as the inversions hold
+    them; (None, None) for an unsupported number of dimensions"""
     if nDims not in (1, 2, 3):
         return (None, None)
 
@@ -186,6 +199,7 @@ def chyqmomSet(nDims, plus):
 
 
 def quadratureFiles(case):
+    """The quadratureProperties dictionaries of a case"""
     constant = os.path.join(case, 'constant')
 
     if not os.path.isdir(constant):
@@ -225,6 +239,9 @@ def renameFile(path, dryRun):
 
 
 def convertFile(path, dryRun):
+    """Replace the moments and nodes lists of a dictionary by the counts
+    that build them; return the number converted, 0 or 1, and the reason a
+    dictionary that lists its moments is left unchanged, or None"""
     raw = open(path, errors='surrogateescape').read()
     text = stripComments(raw)
 
@@ -392,10 +409,9 @@ def convertFile(path, dryRun):
         return (1, None)
 
     # Write the counts into the inversion sub-dictionary of the raw text,
-    # and take out the lists
+    # and take out the lists, found where they are not commented out
     rawText = raw
-    span = blockSpan(stripComments(rawText), key)
-    spanRaw = blockSpan(rawText, key)
+    spanRaw = blockSpan(maskComments(rawText), key)
 
     lines = ''.join(
         '    ' + k + ' '*max(1, 28 - len(k)) + str(v) + ';\n'
@@ -404,7 +420,7 @@ def convertFile(path, dryRun):
 
     # After the entry that names the inversion, where one is given, so that
     # the counts sit with it rather than after a sub-dictionary of its own
-    body = rawText[spanRaw[1]:spanRaw[2]]
+    body = maskComments(rawText)[spanRaw[1]:spanRaw[2]]
 
     m = re.search(
         r'[^\n]*(?:type|univariateMomentInversion|extendedMomentInversion)'
@@ -417,7 +433,7 @@ def convertFile(path, dryRun):
     rawText = rawText[:at] + lines + rawText[at:]
 
     for listKey in ('moments', 'nodes'):
-        span = listSpan(rawText, listKey)
+        span = listSpan(maskComments(rawText), listKey)
 
         if span:
             head = rawText[:span[0]].rstrip(' \t')

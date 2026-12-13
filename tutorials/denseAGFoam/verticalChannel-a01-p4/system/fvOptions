@@ -23,7 +23,7 @@ momentumSource
     phaseIncompressibleMeanVelocityForceCoeffs
     {
         selectionMode   all;
-        fieldNames      (U.gas);
+        fields          (U.gas);
         alphaName       alpha.gas;
         Ubar		    (0 0.5 0);
         relaxation      0.5;                    // Optional relaxation factor

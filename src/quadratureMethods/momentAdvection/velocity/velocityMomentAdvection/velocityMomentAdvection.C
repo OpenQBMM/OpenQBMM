@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -82,6 +82,7 @@ Foam::velocityMomentAdvection::velocityMomentAdvection
     momentOrders_(quadrature.momentOrders()),
     nodeIndexes_(quadrature.nodeIndexes()),
     divMoments_(nMoments_),
+    momentFluxes_(nMoments_),
     boundaries_(moments_[0].boundaryField().size())
 {
     forAll(divMoments_, momenti)
@@ -113,23 +114,44 @@ Foam::velocityMomentAdvection::velocityMomentAdvection
                 )
             )
         );
+
+        momentFluxes_.set
+        (
+            momenti,
+            new surfaceScalarField
+            (
+                IOobject
+                (
+                    IOobject::groupName
+                    (
+                        "momentFlux"
+                       + mappedList<vector>::listToWord(momentOrder),
+                        name_
+                    ),
+                    moments_(0).mesh().time().timeName(),
+                    moments_(0).mesh(),
+                    IOobject::NO_READ,
+                    IOobject::NO_WRITE
+                ),
+                moments_(0).mesh(),
+                dimensionedScalar
+                (
+                    "zero",
+                    moments_[momenti].dimensions()*dimVolume/dimTime,
+                    0
+                )
+            )
+        );
     }
 
     PtrList<dimensionSet> abscissaeDimensions(momentOrders_[0].size());
-    labelList zeroOrder(momentOrders_[0].size(), 0);
 
     forAll(abscissaeDimensions, dimi)
     {
-        labelList firstOrder(zeroOrder);
-        firstOrder[dimi] = 1;
-
         abscissaeDimensions.set
         (
             dimi,
-            new dimensionSet
-            (
-                moments_(firstOrder).dimensions()/moments_(0).dimensions()
-            )
+            new dimensionSet(moments_.abscissaDimensions(dimi))
         );
     }
 
@@ -197,10 +219,8 @@ Foam::velocityMomentAdvection::velocityMomentAdvection
     }
 
     // A sub-dictionary is matched to a patch by name, and a patch without
-    // one is given a calculated condition, which does nothing. A name that
-    // belongs to no patch is therefore silently ignored, and a boundary
-    // condition asked for under a misspelled name leaves every patch of
-    // the mesh with no treatment at all. Say so.
+    // one is given a calculated condition, which does nothing: a name that
+    // belongs to no patch, as a misspelled one, is reported
     wordList patchNames(bMesh.size());
 
     forAll(bMesh, patchi)
@@ -252,5 +272,175 @@ void Foam::velocityMomentAdvection::updateBoundaryConditions()
         boundaries_[patchi].update();
     }
 }
+
+void Foam::velocityMomentAdvection::prepareNodeFluxes()
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+Foam::tmp<Foam::surfaceScalarField>
+Foam::velocityMomentAdvection::presenceShare(const label) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+
+    return nullptr;
+}
+
+
+Foam::tmp<Foam::surfaceScalarField>
+Foam::velocityMomentAdvection::faceValue
+(
+    const label,
+    const PtrList<volScalarField>&,
+    const surfaceScalarField&
+) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+
+    return nullptr;
+}
+
+
+void Foam::velocityMomentAdvection::setNodeFaceFluxes
+(
+    const PtrList<surfaceScalarField>&
+)
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+void Foam::velocityMomentAdvection::setNodeFaceFluxes
+(
+    const PtrList<surfaceScalarField>&,
+    const PtrList<surfaceScalarField>&
+)
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+void Foam::velocityMomentAdvection::sideFluxes
+(
+    const label,
+    const volVectorField&,
+    surfaceScalarField&,
+    surfaceScalarField&
+) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+void Foam::velocityMomentAdvection::countedFractions
+(
+    const label,
+    const PtrList<volScalarField>&,
+    surfaceScalarField&,
+    surfaceScalarField&
+) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+void Foam::velocityMomentAdvection::limitNodeFluxes
+(
+    const PtrList<volScalarField>&,
+    const volScalarField&
+)
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+const Foam::surfaceScalarField&
+Foam::velocityMomentAdvection::relinquishedFlux() const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+
+    return nodes_[0].weight().mesh().magSf();
+}
+
+
+void Foam::velocityMomentAdvection::updateWithNodeFluxes()
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+}
+
+
+const Foam::surfaceScalarField& Foam::velocityMomentAdvection::phiOwn
+(
+    const label
+) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+
+    return nodes_[0].weight().mesh().magSf();
+}
+
+
+const Foam::surfaceScalarField& Foam::velocityMomentAdvection::phiNei
+(
+    const label
+) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+
+    return nodes_[0].weight().mesh().magSf();
+}
+
+
+Foam::tmp<Foam::surfaceScalarField> Foam::velocityMomentAdvection::flux
+(
+    const label,
+    const volScalarField&
+) const
+{
+    FatalErrorInFunction
+        << "The advection scheme " << type() << " of " << name_
+        << " does not keep the flux of every node: only a kinetic scheme "
+        << "does." << nl << exit(FatalError);
+
+    return nullptr;
+}
+
 
 // ************************************************************************* //

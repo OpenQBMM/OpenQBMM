@@ -27,7 +27,17 @@ Application
     Test-TensorProductMomentInversion
 
 Description
-    Test the tensor product moment inversion.
+    Checks the tensor product moment inversion:
+
+    - the moments of a random quadrature are reproduced, every one of the
+      set, to 1e-10 of the largest moment;
+    - a moment set whose zero-order moment is below SMALL is reported as a
+      failure, with null weights;
+    - with the abscissae of one direction scaled by 1e-18, the weights and
+      the abscissae of the other directions are unchanged and those of the
+      scaled direction scaled, to 1e-10 of the largest entry of each list.
+
+    Run from this directory, which holds quadratureProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -49,10 +59,10 @@ using namespace Foam;
 //- Invert a moment set whose zero-order moment is below the smallest one
 //  the inversion accepts.
 //
-//  Such a set carries no information, and the realizability check settles
-//  it before any quadrature is built, so the inversion reports the failure
-//  and leaves the quadrature at the zero it starts from. The caller is what
-//  decides what to do with a cell like that, so it has to be told.
+//  Such a set carries no information: the realizability check settles it
+//  before any quadrature is built, and the inversion must return false and
+//  leave every weight at zero, within SMALL. The caller decides what to do
+//  with such a cell.
 void testNegligibleMass
 (
     const dictionary& dict,
@@ -114,16 +124,16 @@ void testNegligibleMass
 //  require the quadrature to follow: the weights and the abscissae of the
 //  other directions unchanged, and those of the scaled direction scaled.
 //
-//  Each direction is inverted on its own, by its own quadrature, and its
-//  zeta_k carry the units of its own abscissa. The inversion used to impose
-//  on every direction the largest of their thresholds, floored at SMALL, so
-//  a direction small enough in its own units, as a volume in cubic metres
-//  is, was called degenerate however well spread it was.
+//  Each direction is inverted by its own quadrature, and its zeta_k carry
+//  the units of its own abscissa: a threshold common to all directions
+//  would call degenerate a direction small in its own units, as a volume in
+//  cubic metres, however spread it is. The tolerance is 1e-10 of the
+//  largest entry of each list.
 //
-//  knownFailure reports the outcome without asserting it, and warns when the
-//  invariance starts holding, so that the pin is removed once it is fixed.
-//  A failure may be a fatal error inside the inversion rather than a wrong
-//  quadrature, so the inversion is run with exceptions on.
+//  With knownFailure the outcome is reported and not asserted, with a
+//  warning when the invariance holds. A failure may be a fatal error inside
+//  the inversion rather than a wrong quadrature, so the inversion is run
+//  with exceptions on.
 void testScaleInvariance
 (
     const dictionary& dict,
@@ -184,9 +194,8 @@ void testScaleInvariance
         }
         else
         {
-            // Each list is measured against the largest of its own entries,
-            // so that a component that is zero is not asked to be reproduced
-            // to no error
+            // Each list is measured against its largest entry, so that a
+            // component that is zero is not held to no error at all
             scalar weightScale = 0;
             vector abscissaScale(Zero);
 
@@ -446,11 +455,11 @@ int main(int argc, char *argv[])
         velocityIndexes
     );
 
-    // What makes this hold is that each direction is inverted with its own
-    // thresholds, and that the tensor-product Vandermonde matrix the weights
-    // are solved for from is built in the units of each direction: in the
-    // units of the case its entries span 1 to scale^2 for the scaled
-    // direction, which the elimination finds singular.
+    // This holds because each direction is inverted with its own
+    // thresholds and the tensor-product Vandermonde matrix of the weights is
+    // built in the units of each direction: in common units its entries
+    // span 1 to scale^2 for the scaled direction, which the elimination
+    // finds singular.
     testScaleInvariance
     (
         quadratureProperties,

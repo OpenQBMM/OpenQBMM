@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -35,16 +38,19 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
     defineTypeNameAndDebug(liftModel, 0);
     defineRunTimeSelectionTable(liftModel, dictionary);
 }
+}
 
-const Foam::dimensionSet Foam::liftModel::dimF(1, -2, -2, 0, 0);
+const Foam::dimensionSet Foam::vdf::liftModel::dimF(1, -2, -2, 0, 0);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::liftModel::liftModel
+Foam::vdf::liftModel::liftModel
 (
     const dictionary& dict,
     const phasePair& pair
@@ -56,13 +62,13 @@ Foam::liftModel::liftModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::liftModel::~liftModel()
+Foam::vdf::liftModel::~liftModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volVectorField> Foam::liftModel::Fi
+Foam::tmp<Foam::volVectorField> Foam::vdf::liftModel::Fi
 (
     const label nodei,
     const label nodej
@@ -77,7 +83,7 @@ Foam::tmp<Foam::volVectorField> Foam::liftModel::Fi
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::liftModel::F
+Foam::tmp<Foam::volVectorField> Foam::vdf::liftModel::F
 (
     const label nodei,
     const label nodej
@@ -87,7 +93,7 @@ Foam::tmp<Foam::volVectorField> Foam::liftModel::F
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::liftModel::Ff
+Foam::tmp<Foam::surfaceScalarField> Foam::vdf::liftModel::Ff
 (
     const label nodei,
     const label nodej

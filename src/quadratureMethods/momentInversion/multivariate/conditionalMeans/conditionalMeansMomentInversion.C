@@ -26,6 +26,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "conditionalMeansMomentInversion.H"
+#include <functional>
 #include "mappedLists.H"
 #include "supportType.H"
 #include "addToRunTimeSelectionTable.H"
@@ -45,7 +46,7 @@ namespace multivariateMomentInversions
         dictionary
     );
 
-    // The name the velocity closure has always been selected by
+    // The name of the inversion as the monokinetic velocity closure
     addNamedToRunTimeSelectionTable
     (
         multivariateMomentInversion,
@@ -79,6 +80,7 @@ Foam::multivariateMomentInversions::conditionalMeans::conditionalMeans
     ),
     scalarIndexes_(),
     scalarComponents_(),
+    scalarLowestOrders_(),
     nPrimaryMoments_(calcNPrimaryMoments(momentOrders, primaryIndex_)),
     primaryInverter_
     (
@@ -95,33 +97,12 @@ Foam::multivariateMomentInversions::conditionalMeans::conditionalMeans
     nClipped_(0),
     primaryBeyondMomentSpace_(false),
     primaryMomentSpaceExcess_(0),
-    clipToSupports_(true)
+    clipToSupports_(true),
+    smallVelocityWeight_
+    (
+        dict.lookupOrDefault<scalar>("smallVelocityWeight", 1e-6)
+    )
 {
-    // Every node carries a conditional mean, found from as many moments
-    // <x^k phi> as there are nodes. The moments of a scalar that is linear
-    // in the primary coordinate, which is what an inert scalar and the
-    // mixing of two streams give, involve the moments of the primary
-    // coordinate up to the order of the number of nodes. Beyond the ones
-    // that are transported they are what the closure of the primary
-    // inversion says, not what the distribution has, and the conditional
-    // solve amplifies the difference.
-    if (nodeIndexes.size() > max(nPrimaryMoments_ - 1, label(1)))
-    {
-        WarningInFunction
-            << "The primary coordinate has " << nodeIndexes.size()
-            << " nodes and " << nPrimaryMoments_ << " moments." << nl
-            << "    The conditional means of a scalar linear in the primary "
-            << "coordinate are exact" << nl
-            << "    with up to " << max(nPrimaryMoments_ - 1, label(1))
-            << " nodes: with N regular nodes, up to N - 1 additional ones."
-            << nl
-            << "    Beyond that they depend on moments of the primary "
-            << "coordinate that are" << nl
-            << "    not transported, which the closure of the quadrature "
-            << "supplies." << nl
-            << endl;
-    }
-
     // The abscissae hold the dimensions that are not velocities, in their
     // order: the primary one first, since it is the first of them, and the
     // conditioned scalars after it
@@ -141,6 +122,85 @@ Foam::multivariateMomentInversions::conditionalMeans::conditionalMeans
         }
 
         component++;
+    }
+
+    // Where the moments of each scalar begin, read from the set: at <phi>
+    // for a scalar of a mixing model, at <x phi> for one conditioned on
+    // the mass of particles, which is then shared out by mass
+    label highestLowestOrder = 0;
+
+    forAll(scalarIndexes_, si)
+    {
+        const label dimi = scalarIndexes_[si];
+        label lowest = labelMax;
+
+        forAll(momentOrders, mi)
+        {
+            const labelList& order = momentOrders[mi];
+
+            if (order[dimi] != 1)
+            {
+                continue;
+            }
+
+            bool firstOrder = true;
+
+            forAll(order, dimj)
+            {
+                if (dimj != dimi && dimj != primaryIndex_ && order[dimj] != 0)
+                {
+                    firstOrder = false;
+                }
+            }
+
+            if (firstOrder)
+            {
+                lowest = min(lowest, order[primaryIndex_]);
+            }
+        }
+
+        if (lowest == labelMax)
+        {
+            FatalErrorInFunction
+                << "The moment set carries no first-order moment of the "
+                << "scalar of dimension " << dimi << nl
+                << "    times a power of the primary coordinate alone."
+                << abort(FatalError);
+        }
+
+        scalarLowestOrders_.append(lowest);
+        highestLowestOrder = max(highestLowestOrder, lowest);
+    }
+
+    // Every node carries a conditional mean, found from as many moments
+    // <x^k phi> as there are nodes. The moments of a scalar that is linear
+    // in the primary coordinate, which is what an inert scalar and the
+    // mixing of two streams give, involve the moments of the primary
+    // coordinate up to the order of the number of nodes plus the lowest
+    // order the scalar is carried from. Beyond the ones that are
+    // transported they are what the closure of the primary inversion
+    // says, not what the distribution has, and the conditional solve
+    // amplifies the difference.
+    const label nExact =
+        max(nPrimaryMoments_ - 1 - highestLowestOrder, label(1));
+
+    if (nodeIndexes.size() > nExact)
+    {
+        WarningInFunction
+            << "The primary coordinate has " << nodeIndexes.size()
+            << " nodes and " << nPrimaryMoments_ << " moments." << nl
+            << "    The conditional means of a scalar linear in the primary "
+            << "coordinate are exact" << nl
+            << "    with up to " << nExact << " nodes: with N regular "
+            << "nodes, up to N - 1 additional ones," << nl
+            << "    one fewer for every order of the primary coordinate "
+            << "the moments of" << nl
+            << "    a scalar begin after the zeroth." << nl
+            << "    Beyond that they depend on moments of the primary "
+            << "coordinate that are" << nl
+            << "    not transported, which the closure of the quadrature "
+            << "supplies." << nl
+            << endl;
     }
 }
 
@@ -242,6 +302,7 @@ Foam::multivariateMomentInversions::conditionalMeans::momentOrdersAndNodes
     const label nNodes,
     const label nScalars,
     const label nVelocityDimensions,
+    const label lowestScalarOrder,
     labelListList& momentOrders,
     labelListList& nodeIndexes
 )
@@ -258,9 +319,12 @@ Foam::multivariateMomentInversions::conditionalMeans::momentOrdersAndNodes
         momentOrders.append(order);
     }
 
+    // The scalars from the lowest order given, the velocities from zero
     for (label dimi = 1; dimi < nDims; dimi++)
     {
-        for (label k = 0; k < nNodes; k++)
+        const label k0 = dimi <= nScalars ? lowestScalarOrder : 0;
+
+        for (label k = k0; k < k0 + nNodes; k++)
         {
             labelList order(nDims, Zero);
             order[0] = k;
@@ -308,6 +372,14 @@ bool Foam::multivariateMomentInversions::conditionalMeans::invert
         primaryMoments[mi] = moments(primaryOrder);
     }
 
+    const scalar m0 = primaryMoments[0];
+
+    // An empty cell has no nodes, which reset has left it with
+    if (mag(m0) < primaryInverter_().smallM0())
+    {
+        return true;
+    }
+
     if (!primaryMoments.isRealizable(false))
     {
         return false;
@@ -322,6 +394,17 @@ bool Foam::multivariateMomentInversions::conditionalMeans::invert
 
     const scalarList& primaryWeights(primaryInverter_->weights());
     const scalarList& primaryAbscissae(primaryInverter_->abscissae());
+
+    // A node the lists do not hold would be written past them
+    if (primaryWeights.size() > weights_.size())
+    {
+        FatalErrorInFunction
+            << "The inversion of the primary coordinate returned "
+            << primaryWeights.size() << " nodes, more than the "
+            << weights_.size() << " the quadrature holds" << nl
+            << "    Moment set: " << primaryMoments
+            << abort(FatalError);
+    }
 
     forAll(primaryWeights, nodei)
     {
@@ -370,9 +453,26 @@ bool Foam::multivariateMomentInversions::conditionalMeans::invert
         }
     }
 
+    // x^k at a node, for the small k of the lowest orders
+    auto powerOf = [](const scalar x, const label k)
+    {
+        scalar xk = 1;
+
+        for (label i = 0; i < k; i++)
+        {
+            xk *= x;
+        }
+
+        return xk;
+    };
+
     // The conditional means of the coordinate of dimension dimi at every
-    // node, from the moments <x^k phi>, k < nNodes
-    auto conditionalMeansOf = [&](const label dimi)
+    // node, from the moments <x^k phi>, k0 <= k < k0 + nNodes: the rows of
+    // those moments are the Vandermonde system on the weights w x^k0, so
+    // the solve on the weights alone gives x^k0 phi at every node, and is
+    // divided by x^k0 there. A node at x = 0 carries none of a moment
+    // that begins above order zero, and is given nothing
+    auto conditionalMeansOf = [&](const label dimi, const label k0)
     {
         labelList order(nDistributionDims_, 0);
         order[dimi] = 1;
@@ -381,45 +481,243 @@ bool Foam::multivariateMomentInversions::conditionalMeans::invert
 
         for (label nodei = 0; nodei < nNodes; nodei++)
         {
-            order[primaryIndex_] = nodei;
+            order[primaryIndex_] = k0 + nodei;
             M(nodei, 0) = moments(order);
         }
 
-        return scalarRectangularMatrix(invVR*M);
+        scalarRectangularMatrix phi(invVR*M);
+
+        if (k0 > 0)
+        {
+            for (label nodei = 0; nodei < nNodes; nodei++)
+            {
+                const scalar xk = powerOf(primaryAbscissae[nodei], k0);
+
+                phi(nodei, 0) = xk > 0 ? phi(nodei, 0)/xk : 0;
+            }
+        }
+
+        return phi;
+    };
+
+    // The share of the cell every node carries a conditioned coordinate
+    // with: its weight for a velocity, w x^k0 for a scalar whose moments
+    // begin at order k0
+    auto sharesOf = [&](const label k0)
+    {
+        scalarList shares(nNodes, Zero);
+
+        forAll(primaryWeights, nodei)
+        {
+            shares[nodei] =
+                primaryWeights[nodei]*powerOf(primaryAbscissae[nodei], k0);
+        }
+
+        return shares;
+    };
+
+    // The lowest moment of a conditioned scalar, <x^k0 phi>, the one the
+    // transport conserves, kept by the nodes: what the nodes not read from
+    // the solve (negligible, or clipped to the support) leave of it goes to
+    // the others in proportion to their shares, within their supports,
+    // where it exceeds smallVelocityWeight of the moment; below, it is the
+    // round-off of the solve over the weight of a node, and is left. A
+    // negligible node can carry the whole of a moment the others have none
+    // of, as the first bubbles of a gas entering a cell of another.
+    auto conserveLowestMoment = [&]
+    (
+        const scalarList& shares,
+        const scalar target,
+        boolList& fixed,
+        const supportType support,
+        std::function<scalar&(const label)> valueOf
+    )
+    {
+        for (label iter = 0; iter < nNodes; iter++)
+        {
+            scalar rebuilt = 0;
+            scalar freeShare = 0;
+
+            forAll(shares, nodei)
+            {
+                rebuilt += shares[nodei]*valueOf(nodei);
+
+                if (!fixed[nodei])
+                {
+                    freeShare += shares[nodei];
+                }
+            }
+
+            const scalar deficit = target - rebuilt;
+
+            if (mag(deficit) <= smallVelocityWeight_*mag(target))
+            {
+                return;
+            }
+
+            // No node left to take the deficit, every one set by a rule (the
+            // solve put nodes outside the support on opposite sides): the
+            // moment is still one of a distribution within the support, and
+            // every node takes the mean of the cell, which reproduces it
+            if (freeShare <= 0)
+            {
+                scalar totalShare = 0;
+
+                forAll(shares, nodei)
+                {
+                    totalShare += shares[nodei];
+                }
+
+                if (totalShare > 0)
+                {
+                    forAll(shares, nodei)
+                    {
+                        valueOf(nodei) = target/totalShare;
+                    }
+                }
+
+                return;
+            }
+
+            const scalar dphi = deficit/freeShare;
+
+            bool clipped = false;
+
+            forAll(shares, nodei)
+            {
+                if (fixed[nodei])
+                {
+                    continue;
+                }
+
+                scalar& value = valueOf(nodei);
+                value += dphi;
+
+                if (support != supportType::R && value < 0)
+                {
+                    value = 0;
+                    fixed[nodei] = true;
+                    clipped = true;
+                }
+                else if (support == supportType::ZeroOne && value > 1)
+                {
+                    value = 1;
+                    fixed[nodei] = true;
+                    clipped = true;
+                }
+            }
+
+            if (!clipped)
+            {
+                return;
+            }
+        }
     };
 
     // The velocities. vi counts the velocity components, which is how they
     // are stored in velocityAbscissae_, while velocityIndexes_[vi] is the
     // dimension of the distribution that component belongs to, which is
     // how the moment orders are written.
-    for (label vi = 0; vi < nVelocityDimensions_; vi++)
+    // The velocity of a node is solved from the moments <x^k u>,
+    // 0 <= k < nNodes, each of which it carries a share w x^k/m_k of. A
+    // node that carries nothing, or whose share is negligible in every one
+    // of them, would take the inconsistency of the moments over its shares
+    // and is given the mean velocity of the cell. What it leaves of each of
+    // those moments, bounded by its share of it, is not given to the
+    // others: it is the inconsistency of the moments, which would force the
+    // resolved nodes at every inversion
+    boolList negligible(nNodes, true);
+
+    for (label k = 0; k < nNodes; k++)
     {
-        const scalarRectangularMatrix nu
-        (
-            conditionalMeansOf(velocityIndexes_[vi])
-        );
+        // m_k of the nodes, which is the moment where it is transported
+        const scalarList shares(sharesOf(k));
+        const scalar mk = sum(shares);
 
         forAll(primaryWeights, nodei)
         {
-            if (primaryWeights[nodei] > smallM0())
+            if
+            (
+                primaryWeights[nodei] > smallM0()
+             && shares[nodei] > smallVelocityWeight_*mk
+            )
             {
-                velocityAbscissae_[nodei][vi] = nu(nodei, 0);
+                negligible[nodei] = false;
             }
         }
     }
 
-    // The scalars, each kept within its support
-    forAll(scalarIndexes_, si)
+    for (label vi = 0; vi < nVelocityDimensions_; vi++)
     {
-        const label dimi = scalarIndexes_[si];
-        const supportType support = supports[dimi];
+        const scalarRectangularMatrix nu
+        (
+            conditionalMeansOf(velocityIndexes_[vi], 0)
+        );
 
-        const scalarRectangularMatrix phi(conditionalMeansOf(dimi));
+        labelList meanOrder(nDistributionDims_, 0);
+        meanOrder[velocityIndexes_[vi]] = 1;
+
+        const scalar meanVelocity = moments(meanOrder)/m0;
 
         forAll(primaryWeights, nodei)
         {
-            if (primaryWeights[nodei] <= smallM0())
+            velocityAbscissae_[nodei][vi] =
+                negligible[nodei] ? meanVelocity : nu(nodei, 0);
+        }
+
+    }
+
+    // The scalars, each kept within its support. A scalar on the reals has
+    // no bound to keep the round-off the solve gives a negligible node
+    // within, as a velocity has none, and is treated as one: such a node,
+    // and one that carries nothing, has the mean of the cell, taken on the
+    // weight of the lowest moment of the scalar, <x^k0 phi>/m_k0, the
+    // share of the node measured on the same weight. A scalar on a bounded
+    // support keeps what it is given, within its bounds, and a node that
+    // carries nothing has the mean. What the nodes so set leave of the
+    // lowest moment goes to the others.
+    forAll(scalarIndexes_, si)
+    {
+        const label dimi = scalarIndexes_[si];
+        const label k0 = scalarLowestOrders_[si];
+        const supportType support = supports[dimi];
+
+        const scalarRectangularMatrix phi(conditionalMeansOf(dimi, k0));
+
+        labelList meanOrder(nDistributionDims_, 0);
+        meanOrder[primaryIndex_] = k0;
+
+        const scalar mk0 = moments(meanOrder);
+
+        meanOrder[dimi] = 1;
+
+        const scalar meanValue = mk0 > 0 ? moments(meanOrder)/mk0 : 0;
+
+        const scalarList shares(sharesOf(k0));
+
+        boolList fixed(nNodes, false);
+
+        forAll(primaryWeights, nodei)
+        {
+            if (support == supportType::R)
             {
+                if
+                (
+                    primaryWeights[nodei] <= smallM0()
+                 || shares[nodei] <= smallVelocityWeight_*mk0
+                )
+                {
+                    abscissae_[nodei][scalarComponents_[si]] = meanValue;
+                    fixed[nodei] = true;
+                    continue;
+                }
+            }
+            else if (primaryWeights[nodei] <= smallM0())
+            {
+                // A node that carries nothing is not read back, and has
+                // the mean of the cell, within the support
+                abscissae_[nodei][scalarComponents_[si]] = meanValue;
+                fixed[nodei] = true;
                 continue;
             }
 
@@ -432,15 +730,32 @@ bool Foam::multivariateMomentInversions::conditionalMeans::invert
             else if (support != supportType::R && value < 0)
             {
                 value = 0;
+                fixed[nodei] = true;
                 nClipped_++;
             }
             else if (support == supportType::ZeroOne && value > 1)
             {
                 value = 1;
+                fixed[nodei] = true;
                 nClipped_++;
             }
 
             abscissae_[nodei][scalarComponents_[si]] = value;
+        }
+
+        if (clipToSupports_ || support == supportType::R)
+        {
+            conserveLowestMoment
+            (
+                shares,
+                moments(meanOrder),
+                fixed,
+                support,
+                [&](const label nodei) -> scalar&
+                {
+                    return abscissae_[nodei][scalarComponents_[si]];
+                }
+            );
         }
     }
 

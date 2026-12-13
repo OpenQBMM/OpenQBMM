@@ -1,0 +1,33 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      moment.0.volumeFractionLength;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Moment of order 0 of three sizes, 1, 2 and 4 mm, of number densities 2e5,
+// 5e5 and 3e5 1/m^3; volume fractions n pi d^3/6, sizes as diameters
+
+dimensions      [0 0 0 0 0 0 0];
+
+internalField   uniform 0.012252211349000192;
+
+boundaryField
+{
+    walls
+    {
+        type            zeroGradient;
+    }
+}
+
+// ************************************************************************* //

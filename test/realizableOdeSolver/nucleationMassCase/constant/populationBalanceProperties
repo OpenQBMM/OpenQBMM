@@ -1,0 +1,54 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel univariate;
+
+univariateCoeffs
+{
+    aggregation off;
+    breakup     off;
+    growth      off;
+
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    //  Particles of 15 um formed at a constant rate, their size the mass
+    //  of a sphere of 15 um at the density of the particles, 800 kg/m^3:
+    //  the volume fraction of a nucleus is its mass over the density
+    nucleation on;
+    nucleationModel
+    {
+        nucleationModel constant;
+        nucleationRate  nucleationRate [0 -3 -1 0 0 0 0] 2.0e6;
+        nucleationSize  nucleationSize [1 0 0 0 0 0 0]   1.4137166941154071e-12;
+    }
+
+    odeCoeffs
+    {
+        solveOde   on;
+        ATol       1.0e-8;
+        RTol       1.0e-4;
+        fac        0.9;
+        facMin     0.5;
+        facMax     2.0;
+        minLocalDt 1.0e-6;
+    }
+}
+
+// ************************************************************************* //

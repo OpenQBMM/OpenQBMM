@@ -29,39 +29,32 @@ Application
 
 Description
     Transient solver for the turbulent flow of a fluid whose composition and
-    temperature are those of a mixing model: a mixture fraction, the
+    temperature are given by a mixing model: a mixture fraction, and the
     compositions and the enthalpy conditioned on it, mixed and reacted in
-    the environments of a quadrature, in the place of the transport
-    equations of the species and of the energy.
+    the environments of a quadrature, in place of the transport equations of
+    the species and of the energy.
 
-    The solution follows rhoReactingBuoyantFoam: the continuity equation,
-    the momentum equation and a pressure equation for p_rgh in a PIMPLE
-    loop, on a thermo that holds its density. The thermo is selected at run
-    time among those of that kind: a perfect gas for combustion, a liquid
-    of constant density or a perfect fluid for the mixing of liquids, one
-    fluid where nothing reacts and a reacting mixture where something does.
+    The flow is solved as in rhoReactingBuoyantFoam: the continuity
+    equation, the momentum equation and a pressure equation for p_rgh in a
+    PIMPLE loop. The thermophysical model is a rhoThermo selected at run
+    time: a perfect gas, a liquid of constant density or a perfect fluid, of
+    one species or a reacting mixture. No energy equation is solved. The
+    mixing model sets the composition and the temperature of the
+    thermophysical model to the means over its environments, and its density
+    to their mean density, which the pressure equation reads; with a mixing
+    model that sets no temperature, the temperature keeps its initial value.
 
-    The mixing model is solved once in a time step, right after the
-    continuity equation and before the momentum equation of the first
-    outer iteration. There the density obeys continuity with the mass flux
-    that carries the moments, which is what keeps the moments of a
-    mass-weighted distribution realizable and a distribution that
-    integrates to one doing so. The model gives the thermo the mean
-    composition and temperature of its environments, corrects it and sets
-    its density to their mean density, which the pressure equation then
-    reads: the flow responds to the heat the environments release. No
-    energy equation is solved: with a model that gives the thermo no
-    temperature, the temperature stays the one the case starts from.
-
-    A mixing model of one coordinate, a mixture fraction alone, is
-    transported by the volume flux, phi over the density of the faces, and
-    is for a fluid of constant density.
+    The mixing model is solved once per time step, after the continuity
+    equation, with the density that satisfies continuity with the mass flux
+    transporting the moments: the moments of a mass-weighted distribution
+    then stay realizable. A mixing model of a mixture fraction alone is
+    transported by the volume flux, phi divided by the face density, and
+    holds for a fluid of constant density.
 
     With frozenFlow on in the PIMPLE dictionary the flow is not solved: the
-    velocity, the fluxes, the density and the turbulence stay what the case
-    starts from, and only the mixing model advances over them, which is what
-    a mixing model on a velocity field solved beforehand, or given, asks
-    for: the twoStreams tutorials are of that kind.
+    velocity, the fluxes, the density and the turbulence keep their initial
+    values and the mixing model alone advances, on a velocity field computed
+    beforehand or given.
 
 \*---------------------------------------------------------------------------*/
 
@@ -126,8 +119,8 @@ int main(int argc, char *argv[])
         // --- Pressure-velocity PIMPLE corrector loop
         while (pimple.loop())
         {
-            // The mixing model advances once in a time step, with the
-            // density the continuity equation has just given
+            // The mixing model advances once per time step, with the density
+            // the continuity equation has just given
             if (pimple.firstIter())
             {
                 phiByRho = phi/fvc::interpolate(rho);

@@ -1,0 +1,70 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Water between a rotating inner cylinder of 25 mm and a fixed outer one of
+// 50 mm, 200 mm deep under air, at 300 rpm (Re = 2e4): turbulent Taylor
+// vortex flow on a Reynolds stress model with wall functions, on a wedge.
+// The torque per unit height on the inner cylinder, between 30 and 150 mm,
+// against the correlation of Wendt (1933) for a fixed outer cylinder, from
+// 20 s (validation/flowSummary): the mean of a slow transient, the torque
+// still falling by a tenth of a per cent a second at 30 s, a per cent
+// from the correlation. The tolerance of 10 % is a judgement on the
+// correlation, the ends of the band and the wall functions.
+figures
+{
+    torque
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Torque per unit height, $T/L$ [N m/m]";
+        legend      "upper right";
+
+        curves
+        {
+            Wendt1933
+            {
+                file        "torqueWendt.dat";
+                label       "Wendt (1933)";
+                color       "#1d1f20";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "torque.dat";
+                label       "OpenQBMM, LRR";
+            }
+
+            OpenQBMMAveraged
+            {
+                file        "torque.dat";
+                y           "c2 if c1 >= 20 else None";
+                label       "OpenQBMM, from 20 s";
+                style       points;
+                every       50;
+
+                compare
+                {
+                    Wendt1933   0.1;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

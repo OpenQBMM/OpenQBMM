@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-05  Jeff Heylmun:   Modified to allow for use of anisotropic Gaussian
                             model.
@@ -34,6 +37,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
     defineTypeNameAndDebug(equilibrium, 0);
@@ -45,11 +50,12 @@ namespace kineticTheoryModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::equilibrium::equilibrium
+Foam::denseAG::kineticTheoryModels::equilibrium::equilibrium
 (
     const dictionary& dict,
     const phaseModel& phase
@@ -61,13 +67,13 @@ Foam::kineticTheoryModels::equilibrium::equilibrium
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::equilibrium::~equilibrium()
+Foam::denseAG::kineticTheoryModels::equilibrium::~equilibrium()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::kineticTheoryModels::equilibrium::solve
+void Foam::denseAG::kineticTheoryModels::equilibrium::solve
 (
     const volScalarField& beta,
     const volScalarField& alpha,
@@ -124,13 +130,14 @@ void Foam::kineticTheoryModels::equilibrium::solve
         *(2.0*K3*trD2 + K2*tr2D)
     );
 
-    Theta_ +=
+    // The equilibrium granular temperature, the root of the balance of
+    // production and dissipation in the cell
+    Theta_ =
         sqr
         (
             (l1 + sqrt(l2 + l3))
-            /(2.0*max(alpha, residualAlpha_)*K4)
+           /(2.0*max(alpha, residualAlpha_)*K4)
         );
-
 
     Theta_.max(0);
     Theta_.min(100);

@@ -22,26 +22,27 @@
 #     qbmmConvertMomentNames
 #
 # Description
-#     Convert a case to the names moments and nodes of several dimensions
-#     have since their orders are joined by underscores.
+#     Rename the moments and nodes of several dimensions of a case from the
+#     form that writes their orders one after another to the form that joins
+#     them with underscores.
 #
 #         qbmmConvertMomentNames [-n] <case> [<case> ...]
 #
 #         -n    only print what would be changed
 #
-#     A moment of orders (2 1 0) was named moment.210.<distribution>, and is
-#     named moment.2_1_0.<distribution>; a node of indexes (0 1 2) was
-#     node012 and is node0_1_2. The orders used to be written one after
-#     another, which two lists of orders could share. A univariate moment
-#     keeps its name, moment.3.<distribution>.
+#     The moment of orders (2 1 0), moment.210.<distribution>, becomes
+#     moment.2_1_0.<distribution>; the node of indexes (0 1 2), node012,
+#     becomes node0_1_2. Orders written one after another are ambiguous:
+#     two lists of orders can give the same name. A univariate moment keeps
+#     its name, moment.3.<distribution>.
 #
 #     The orders of every moment and node are read from the moments and
 #     nodes lists of constant/quadratureProperties.<distribution>, so each
-#     old name is converted to the one of the orders it stood for. Then:
+#     old name is converted to the one of the orders it stands for. Then:
 #
 #     - the fields of every time directory of the case, 0.orig and the
 #       processor directories included, are renamed, and the object entry
-#       of their header changed with them;
+#       of the header of each field, compressed or not, with them;
 #     - the names are changed wherever the case refers to them in text:
 #       system, constant, validation, regression, and the scripts at the
 #       top of the case. A name followed by its distribution is always
@@ -49,18 +50,18 @@
 #       write moment.100, only when the case has a single quadrature of
 #       several dimensions.
 #
-#     The solvers still read a field under its old name, with a warning,
-#     for one release. Converting the case removes the warning and writes
-#     the case the way the solvers now write it. The script is temporary.
+#     The solvers read a field under its old name with a warning.
 #
 #------------------------------------------------------------------------------
 
+import gzip
 import os
 import re
 import sys
 
 
 def stripComments(text):
+    """The text without its C and C++ comments"""
     text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     return re.sub(r'//[^\n]*', '', text)
 
@@ -253,6 +254,7 @@ def timeDirectories(case):
 
 
 def isText(path):
+    """Whether a file holds text: no null byte in its first 4 kB"""
     try:
         with open(path, 'rb') as f:
             chunk = f.read(4096)
@@ -263,6 +265,8 @@ def isText(path):
 
 
 def convertCase(case, dryRun):
+    """Rename the fields of a case and convert its text files; return the
+    number of changes"""
     quads = quadratures(case)
 
     if not quads:
@@ -294,16 +298,25 @@ def convertCase(case, dryRun):
 
             os.rename(old, target)
 
-            if isText(target) and not new.endswith('.gz'):
-                text = open(target, errors='surrogateescape').read()
-                objectName = new[:-3] if new.endswith('.gz') else new
-                text = re.sub(
-                    r'(\bobject\s+)' + re.escape(name) + r'(\s*;)',
-                    r'\g<1>' + objectName + r'\g<2>',
-                    text,
-                    count=1
-                )
-                open(target, 'w', errors='surrogateescape').write(text)
+            # The header is text in an ascii, a binary and a compressed
+            # field alike, so the object entry is renamed on the bytes
+            opener = gzip.open if new.endswith('.gz') else open
+            oldObject = name[:-3] if name.endswith('.gz') else name
+            newObject = new[:-3] if new.endswith('.gz') else new
+
+            with opener(target, 'rb') as f:
+                data = f.read()
+
+            data = re.sub(
+                rb'(\bobject\s+)' + re.escape(oldObject.encode())
+              + rb'(\s*;)',
+                rb'\g<1>' + newObject.encode() + rb'\g<2>',
+                data,
+                count=1
+            )
+
+            with opener(target, 'wb') as f:
+                f.write(data)
 
     for path in textFiles(case):
         if not isText(path) or os.path.basename(path).startswith(

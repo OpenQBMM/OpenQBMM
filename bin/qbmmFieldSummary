@@ -22,19 +22,26 @@
 #     qbmmFieldSummary
 #
 # Description
-#     Summarise the internal field of OpenFOAM field files, in ascii or in
-#     binary, as a few numbers per field: how many values it holds, the
-#     smallest and largest of them, their mean, and their root mean square.
+#     Summarise the internal field of every OpenFOAM field file of a time
+#     directory, ascii or binary, as a few numbers per field: the number of
+#     scalar values it writes (one value for a uniform scalar field), their
+#     minimum, maximum, mean and root mean square.
 #
-#     A summary of a few numbers is what a regression check compares. The
-#     fields themselves are too large to keep under version control, and
-#     comparing them value by value asks for a reproducibility the cases do
-#     not have; the numbers here move when a field moves and sit still when
-#     it does not.
+#         qbmmFieldSummary <timeDirectory>
 #
-#     Reads binary as well as ascii because most of the cases write binary,
-#     and a text parser handed a binary field returns nonsense rather than
-#     an error.
+#     One line per field is written to the standard output, after a header
+#     line naming the columns. A vector or tensor field is summarised over
+#     all its components together.
+#
+#     The summary is what a regression check compares: the fields themselves
+#     are too large to keep under version control, and a comparison value by
+#     value asks for a reproducibility the cases do not have.
+#
+#     Binary is read from the format the header of the file declares: a text
+#     parser handed a binary field returns wrong numbers, not an error.
+#
+#     The step of the realizable ODE solver (realizableOdeLocalDt.*), which a
+#     solver writes only to restart from, is not a result and is left out.
 #
 #------------------------------------------------------------------------------
 
@@ -77,8 +84,11 @@ def readInternalField(path):
         numbers = re.findall(rb'-?\d+\.?\d*(?:[eE][-+]?\d+)?', tail)
         return ('uniform', [float(x) for x in numbers])
 
-    # nonuniform: List<scalar> or List<vector>, then a count, then the data
-    m2 = re.compile(rb'List<(\w+)>\s*\n?\s*(\d+)\s*\n?\s*\(').search(raw, m.end())
+    # nonuniform: List<scalar> or List<vector>, then a count, then the
+    # data in brackets, or one value in braces that every entry takes. The
+    # list is the one that follows the keyword, not a later one of the
+    # boundary conditions
+    m2 = re.compile(rb'\s*List<(\w+)>\s*(\d+)\s*([({])').match(raw, m.end())
 
     if not m2:
         return (None, None)
@@ -92,10 +102,21 @@ def readInternalField(path):
     if width is None or count == 0:
         return (kind, [])
 
+    if m2.group(3) == b'{':
+        end = raw.find(b'}', start)
+        text = raw[start:end].replace(b'(', b' ').replace(b')', b' ')
+        value = [float(x) for x in text.split()]
+
+        if end < 0 or len(value) != width:
+            raise ValueError(
+                "%s: the value of its list is not one %s" % (path, kind))
+
+        return (kind, value*count)
+
     # Binary is the raw doubles straight after the bracket; ascii is text
-    # up to the matching bracket. Which one it is, is what the header of
-    # the file says: guessing from the bytes themselves reads a double
-    # whose first byte happens to be a digit as though it were text.
+    # up to the semicolon that ends the list. Which one it is, is what the
+    # header of the file says: guessing from the bytes themselves reads a
+    # double whose first byte happens to be a digit as though it were text.
     nBytes = count*width*8
     chunk = raw[start:start + nBytes]
 
@@ -105,16 +126,27 @@ def readInternalField(path):
     if isBinary and len(chunk) == nBytes:
         return (kind, list(struct.unpack('<%dd' % (count*width), chunk)))
 
-    end = raw.find(b')\n;', start)
+    # An ascii list ends at the first semicolon after its bracket, whether
+    # it is written on one line, as a list of ten entries or fewer is, or
+    # on one line per entry
+    end = raw.find(b';', start)
 
     if end < 0:
-        end = start + nBytes*4
+        end = len(raw)
 
     text = raw[start:end].replace(b'(', b' ').replace(b')', b' ')
-    return (kind, [float(x) for x in text.split()])
+    values = [float(x) for x in text.split()]
+
+    if len(values) != count*width:
+        raise ValueError(
+            "%s: %d values read of the %d its list declares"
+            % (path, len(values), count*width))
+
+    return (kind, values)
 
 
 def summarise(values):
+    """(n, min, max, mean, rms) of a list of values, None if it is empty"""
     n = len(values)
 
     if n == 0:
@@ -128,12 +160,18 @@ def summarise(values):
 
 
 def fieldFiles(timeDir):
+    """The (name, path) of the OpenFOAM field files of a time directory"""
     out = []
 
     for name in sorted(os.listdir(timeDir)):
         path = os.path.join(timeDir, name)
 
         if not os.path.isfile(path):
+            continue
+
+        # The state a solver writes to restart from, not a result: the step
+        # the realizable ODE solver integrated each cell's sources with last
+        if name.startswith('realizableOdeLocalDt'):
             continue
 
         # The banner comment alone is some six hundred bytes, so the

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-25 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace wallDampingModels
 {
     defineTypeNameAndDebug(linear, 0);
@@ -44,12 +49,13 @@ namespace wallDampingModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::wallDampingModels::linear::limiter(const label nodei) const
+Foam::denseAG::wallDampingModels::linear::limiter(const label nodei) const
 {
     return min(yWall()/(Cd_*pair_.dispersed().ds(nodei)), scalar(1));
 }
@@ -57,7 +63,7 @@ Foam::wallDampingModels::linear::limiter(const label nodei) const
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallDampingModels::linear::linear
+Foam::denseAG::wallDampingModels::linear::linear
 (
     const dictionary& dict,
     const phasePair& pair
@@ -70,7 +76,7 @@ Foam::wallDampingModels::linear::linear
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallDampingModels::linear::~linear()
+Foam::denseAG::wallDampingModels::linear::~linear()
 {}
 
 

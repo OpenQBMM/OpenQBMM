@@ -27,14 +27,25 @@ Application
     Test-UnivariateMomentSet
 
 Description
-    Test univariateMomentSet class and methods.
+    Tests the realizability check of univariateMomentSet on supports R, R+
+    and [0, 1].
 
-    Each test verifies the complete state produced by the realizability check:
-    the zeta_k values, the canonical moments (support [0, 1] only), the alpha
-    and beta coefficients of the recurrence relationship, and every
-    realizability flag. The sizes of the alpha and beta lists are part of the
-    expected values, because they are what guarantees that the recurrence
-    relationship is built without writing past the end of the lists.
+    Each test compares the complete state the check produces: the zeta_k,
+    the canonical moments (support [0, 1] only), the alpha and beta
+    coefficients of the recurrence relationship, and every realizability
+    flag. The sizes of the alpha and beta lists are part of the expected
+    values: a list of the wrong size means the recurrence is written past
+    the coefficients the moments determine.
+
+    The expected values are exact where the distribution gives them in
+    closed form (the Gaussian on R, the Dirac delta, the subset of three
+    realizable moments), or the output of the algorithm written to 17
+    digits, and are compared within SMALL. The 20 moments of the uniform
+    distribution, whose high coefficients carry the round-off of the
+    recursion, are held to their exact values within twice the round-off
+    recorded on the reference platform. The test also
+    checks zetasToRecurrence() against the coefficients of the check, and
+    isDegenerate() against the definition |m_k| <= smallZeta m_0 for k > 0.
 
 \*---------------------------------------------------------------------------*/
 
@@ -51,12 +62,10 @@ using namespace Foam;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-//- Tolerance used to compare computed and expected values.
-//  The expected values are the ones the algorithms produce, written with the
-//  17 significant digits a double needs to be recovered exactly, so every
-//  comparison of this test is satisfied with a null difference. The tolerance
-//  is only there to absorb the round-off a different compiler, or a different
-//  optimization level, may introduce.
+//- Absolute tolerance of every comparison. The expected values are exact or
+//  written with the 17 significant digits that recover a double, so the
+//  difference is null but for the round-off of another compiler or
+//  optimisation level.
 static const scalar testTol = SMALL;
 
 //- Compare two lists of scalars, aborting if sizes or values differ
@@ -268,18 +277,119 @@ scalarList uniformMoments(const label nMoments)
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+// isDegenerate() with smallZeta = 1e-15. A set is degenerate when every
+// moment of order k > 0 satisfies |m_k| <= smallZeta m_0, so that its
+// measure sits at the origin within smallZeta:
+// - 1e8 bubbles of 1e-16 kg on R+: degenerate;
+// - 1e8 bubbles of 1e-14 kg on R+: not degenerate;
+// - one bubble of 1e-7 kg among 1e8 of no mass on R+, m_1/m_0 just below
+//   1e-15: degenerate, so the bubble counts as none, and a case sets
+//   smallZeta below the mass of its smallest bubbles;
+// - a mixture fraction at zero on [0, 1], every moment at the round-off of
+//   m_0: degenerate.
+void testDegenerateMeanMass()
+{
+    const label nMoments = 6;
+    const scalar smallZeta = 1e-15;
+
+    auto monodisperse = [&](const scalar N, const scalar m)
+    {
+        scalarList moments(nMoments);
+
+        forAll(moments, k)
+        {
+            moments[k] = N*pow(m, k);
+        }
+
+        return moments;
+    };
+
+    // Below the tolerance: degenerate
+    {
+        scalarList inputMoments(monodisperse(1e8, 1e-16));
+        showInputMoments("bubbles of 1e-16 kg, smallZeta 1e-15", inputMoments);
+
+        univariateMomentSet moments
+        (
+            inputMoments, supportType::RPlus, SMALL, smallZeta
+        );
+
+        compareFlag("isDegenerate", moments.isDegenerate(), true);
+    }
+
+    // Above it: not
+    {
+        scalarList inputMoments(monodisperse(1e8, 1e-14));
+        showInputMoments("bubbles of 1e-14 kg, smallZeta 1e-15", inputMoments);
+
+        univariateMomentSet moments
+        (
+            inputMoments, supportType::RPlus, SMALL, smallZeta
+        );
+
+        compareFlag("isDegenerate", moments.isDegenerate(), false);
+    }
+
+    // A bubble of 1e-7 kg among 1e8 of no mass: the mean 1e-15, every
+    // moment within the tolerance of zero relative to the zeroth
+    {
+        scalarList inputMoments(monodisperse(1e8, 0));
+        const scalarList few(monodisperse(1, 1e-7));
+
+        forAll(inputMoments, k)
+        {
+            inputMoments[k] += few[k];
+        }
+
+        showInputMoments
+        (
+            "a bubble of 1e-7 kg among 1e8 of no mass, smallZeta 1e-15",
+            inputMoments
+        );
+
+        univariateMomentSet moments
+        (
+            inputMoments, supportType::RPlus, SMALL, smallZeta
+        );
+
+        compareFlag("isDegenerate", moments.isDegenerate(), true);
+    }
+
+    // A mixture fraction at zero on [0, 1], its moments round-off
+    {
+        scalarList inputMoments(4, Zero);
+        inputMoments[0] = 0.999999999915;
+        inputMoments[1] = 3.66585836664e-16;
+        inputMoments[2] = 1.98039427373e-16;
+        inputMoments[3] = 1.38452724529e-16;
+
+        showInputMoments
+        (
+            "a mixture fraction at zero, moments of round-off, smallZeta "
+            "1e-15",
+            inputMoments
+        );
+
+        univariateMomentSet moments
+        (
+            inputMoments, supportType::ZeroOne, SMALL, smallZeta
+        );
+
+        compareFlag("isDegenerate", moments.isDegenerate(), true);
+    }
+}
+
+
 // Moments of a Gaussian with mu = -2 and sigma = 1, over R.
 //
 // The recurrence relationship of the monic orthogonal polynomials of a
-// Gaussian measure is known analytically - alpha_k = mu and beta_k = k sigma^2,
-// with beta_0 = m0 - so the expected values are exact rather than recorded
-// from a previous run.
+// Gaussian measure is alpha_k = mu, beta_k = k sigma^2, beta_0 = m0, so the
+// expected values are exact.
 //
-// The odd number of moments is what this test is for: the walk of the
-// recurrence has to stop at the last coefficient the moments determine.
-// Continuing it by one would write alpha_[nD], with nD = (nMoments - 1)/2,
-// which is both past the end of the alpha list and not determined by the
-// moments.
+// With an odd number of moments the recurrence stops at the last coefficient
+// the moments determine. One step more would write alpha_[nD], with
+// nD = (nMoments - 1)/2, past the end of the alpha list and not determined
+// by the moments.
 void testGaussianMomentsR()
 {
     const label nMoments = 9;
@@ -345,11 +455,67 @@ void testGaussianMomentsREvenCount()
 }
 
 
+//- Compare a list of scalars with its exact values, where the computation
+//  amplifies the round-off of its input: each value is held within twice
+//  the departure from the exact value recorded on the reference platform,
+//  plus 1e-14 of the value. A recorded zero is a value the moments do not
+//  determine, and stays zero.
+void compareWithExact
+(
+    const string& name,
+    const scalarList& computed,
+    const scalarList& recorded,
+    const scalarList& exact
+)
+{
+    Info<< "\nVerifying " << name << " against the exact values" << nl
+        << endl;
+
+    if (computed.size() != recorded.size())
+    {
+        FatalErrorInFunction
+            << "Lists of " << name << " have different size:" << nl
+            << "    Size of computed list: " << computed.size() << nl
+            << "    Size of recorded list: " << recorded.size() << nl
+            << exit(FatalError);
+    }
+
+    forAll(computed, i)
+    {
+        const scalar exacti = recorded[i] == 0 ? 0 : exact[i];
+        const scalar tol =
+            2*mag(recorded[i] - exacti) + 1.0e-14*max(mag(exacti), 1.0);
+        const scalar magDiff = mag(computed[i] - exacti);
+
+        Info<< "  exact[" << i << "] = " << setprecision(17) << exacti
+            << ", computed[" << i << "] = " << computed[i]
+            << ", tolerance " << tol << endl;
+
+        if (magDiff > tol)
+        {
+            FatalErrorInFunction
+                << "Values of " << name << " depart from the exact ones "
+                << "beyond the round-off:" << nl
+                << "    Position: " << i << nl
+                << "    Exact value: " << exacti << nl
+                << "    Computed value: " << computed[i] << nl
+                << "    Tolerance: " << tol << nl
+                << exit(FatalError);
+        }
+    }
+
+    Info<< "\n  OK" << endl;
+}
+
+
 // A fully realizable moment vector over R+, built as m_k = 1/(k + 1). These
-// are the moments of a uniform distribution over [0, 1], whose recurrence
-// relationship is alpha_k = 1/2, beta_k = k^2/(4(4k^2 - 1)). With 20 moments
-// the higher coefficients lose accuracy, so the expected values are the ones
-// the algorithm produces rather than the analytical ones.
+// are the moments of a uniform distribution over [0, 1], whose zetas are
+// zeta_1 = 1/2, zeta_2k = k/(2(2k + 1)), zeta_2k+1 = (k + 1)/(2(2k + 1)),
+// and whose recurrence relationship is alpha_k = 1/2,
+// beta_k = k^2/(4(4k^2 - 1)). With 20 moments the higher coefficients carry
+// the round-off of the recursion, 5e-4 of the value at the last zeta: the
+// computed values are held to the exact ones within twice the departure the
+// lists below record.
 void testFullyRealizableMomentVectorRPlus()
 {
     const label nMoments = 20;
@@ -417,9 +583,37 @@ void testFullyRealizableMomentVectorRPlus()
         0.0
     });
 
-    compareScalarLists("zetas", moments.zetas(), expectedZetas);
-    compareScalarLists("alpha", moments.alphaRecurrence(), expectedAlpha);
-    compareScalarLists("beta", moments.betaRecurrence(), expectedBeta);
+    scalarList exactZetas(expectedZetas.size());
+
+    forAll(exactZetas, i)
+    {
+        const label n = i + 1;
+        const scalar k = n/2;
+
+        exactZetas[i] =
+            n == 1 ? 0.5
+          : n % 2 == 0 ? k/(2*(2*k + 1))
+          : (k + 1)/(2*(2*k + 1));
+    }
+
+    scalarList exactAlpha(expectedAlpha.size(), 0.5);
+    scalarList exactBeta(expectedBeta.size());
+
+    forAll(exactBeta, k)
+    {
+        const scalar kk = k;
+        exactBeta[k] = k == 0 ? 1.0 : sqr(kk)/(4.0*(4.0*sqr(kk) - 1.0));
+    }
+
+    compareWithExact("zetas", moments.zetas(), expectedZetas, exactZetas);
+    compareWithExact
+    (
+        "alpha", moments.alphaRecurrence(), expectedAlpha, exactAlpha
+    );
+    compareWithExact
+    (
+        "beta", moments.betaRecurrence(), expectedBeta, exactBeta
+    );
 }
 
 
@@ -914,6 +1108,7 @@ int main(int argc, char *argv[])
     testAdditionalQuadraturePoints();
     testTwoMomentVectors();
     testZetasToRecurrence();
+    testDegenerateMeanMass();
 
     Info<< "\nAll tests passed.\n" << endl;
     Info<< "End\n" << endl;

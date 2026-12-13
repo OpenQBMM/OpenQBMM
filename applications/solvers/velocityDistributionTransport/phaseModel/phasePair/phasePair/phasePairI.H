@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -25,25 +28,25 @@ License
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-inline const Foam::phaseModel& Foam::phasePair::phase1() const
+inline const Foam::vdf::phaseModel& Foam::vdf::phasePair::phase1() const
 {
     return phase1_;
 }
 
 
-inline const Foam::phaseModel& Foam::phasePair::phase2() const
+inline const Foam::vdf::phaseModel& Foam::vdf::phasePair::phase2() const
 {
     return phase2_;
 }
 
 
-inline const Foam::dimensionedVector& Foam::phasePair::g() const
+inline const Foam::dimensionedVector& Foam::vdf::phasePair::g() const
 {
     return g_;
 }
 
 
-inline const Foam::dimensionedScalar& Foam::phasePair::sigma() const
+inline const Foam::dimensionedScalar& Foam::vdf::phasePair::sigma() const
 {
     return sigma_;
 }

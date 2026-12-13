@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-09 Alberto Passalacqua: Templated class on the type of field used to
                                 store the moment and on the type of quadrature
@@ -69,10 +69,9 @@ Foam::IOobject Foam::moment<fieldType, nodeType>::readIO
         IOobject::AUTO_WRITE
     );
 
-    // A case written before the orders of a moment of several dimensions
-    // were joined by underscores names the moment by the orders written one
-    // after another. Its field is read under that name, and renamed and
-    // written under the new one.
+    // A case of the legacy format names a moment of several dimensions by
+    // its orders written one after another. Its field is read under that
+    // name, and renamed and written under the one with underscores.
     const word legacyName
     (
         momentName

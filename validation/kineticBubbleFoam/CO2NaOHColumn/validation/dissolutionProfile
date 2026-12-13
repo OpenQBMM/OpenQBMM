@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     dissolutionProfile
+#
+# Description
+#     The diameter every node of the bubbles of carbon dioxide has along the
+#     column of sodium hydroxide at the last time of the run, from the
+#     equation of the mass of one of its bubbles along its path, followed in
+#     time: bubbles released at the sparger over the two seconds before the
+#     last time rise with the velocity of their node and lose their carbon
+#     dioxide as
+#
+#         dm/dt = -pi d^2 E k_L (k rho_G - rho_L Y_L)
+#
+#     with the coefficient of Higbie's penetration, k_L = 2 (D |U - U_L|/
+#     (pi d))^(1/2), enhanced by the reaction with the hydroxide ions in the
+#     film of the water as the surface renewal has it, E = (1 + Ha^2)^(1/2),
+#     Ha = (k2 c_OH D)^(1/2)/k_L, with the rate constant of Pohorecki and
+#     Moniuk at the temperature of the water and the concentration of the
+#     hydroxide ions the run has there, towards the concentration the
+#     solubility of Henry's law
+#     gives the water, k(T_L) rho_G, rho_G the density of the carbon dioxide
+#     at the temperature of the node and the pressure, d the diameter of a
+#     bubble of mass m at that density, and the velocities, temperatures,
+#     pressure and carbon dioxide dissolved in the water those of the run
+#     where the bubble is when it is there, and its mass the one the moments
+#     of the sparger give it, that of the diameter at the pressure of 0/p,
+#     which the column below the surface compresses: the water takes up carbon
+#     dioxide as the column runs, so that a bubble that reaches a height at
+#     the last time met the water of earlier times on its way. The fields are
+#     the sets the run wrote every 0.05 s, interpolated linearly in time and
+#     between the centres of the cells; the path is integrated by the
+#     fourth-order Runge-Kutta scheme in steps of 1 ms, up to where the water
+#     is left or to where the bubble has dissolved down to the mass of one of
+#     the smallest diameter, minD, below which the solver removes a node.
+#     Each bubble gives the height and the diameter it has at the last time.
+#
+#     Writes dissolution_node0.dat and dissolution_node1.dat, the height and
+#     the diameter, which validationDict holds the run against. Run it after
+#     the fields of every time are sampled.
+#
+#------------------------------------------------------------------------------
+import glob
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+
+# The case: constant/thermophysicalProperties.*, constant/phaseProperties
+W = 44.01
+RR = 8314.4626
+rho0L = 1027.0
+RL = 3000.0
+muL = 8.5e-4
+Sc = 435.0
+kRef = 0.83
+C = 2400.0
+Tref = 298.15
+minD = 1e-4
+
+# The reaction: the rate constant, m^3/kmol/s, and the molar mass of the
+# hydroxide ion
+k2A = 7.8524e11
+k2Ta = 5484.76
+WOH = 17.007
+
+d0 = (2e-3, 4e-3)
+
+# The pressure the moments of the sparger were generated at, that of 0/p
+pGenerated = 1e5
+
+yTop = 0.4
+
+
+def read(path):
+    rows = []
+    with open(path) as f:
+        for line in f:
+            if line.strip() and not line.startswith('#'):
+                rows.append([float(x) for x in line.split()])
+    return rows
+
+
+# The sets of every time: y, then CO2.water, CO3.water, OH.water, T.gas.0,
+# T.gas.1, T.water, alpha.gas.0, alpha.gas.1, d.gas.0, d.gas.1, p, then
+# U.gas.0, U.gas.1 and U.water
+sets = []
+for path in glob.glob(os.path.join(here, '../postProcessing/sampleDict/*/column_*.xy')):
+    rows = read(path)
+
+    # The initial time has no fields of the nodes yet
+    if len(rows[0]) == 21:
+        sets.append((float(path.split(os.sep)[-2]), rows))
+
+sets.sort()
+
+times = [t for t, _ in sets]
+tEnd = times[-1]
+
+y = [r[0] for r in sets[0][1]]
+n = len(y)
+dx = y[1] - y[0]
+
+
+def column(rows, c):
+    return [r[c] for r in rows]
+
+
+fields = []
+for t, rows in sets:
+    fields.append({
+        'YL': column(rows, 1),
+        'YOH': column(rows, 3),
+        'Tg': [column(rows, 4), column(rows, 5)],
+        'TL': column(rows, 6),
+        'p': column(rows, 11),
+        'U': [column(rows, 13), column(rows, 16)],
+        'Ux': [column(rows, 12), column(rows, 15)],
+        'Uz': [column(rows, 14), column(rows, 17)],
+        'UL': (column(rows, 18), column(rows, 19), column(rows, 20))
+    })
+
+
+def interpY(values, yy):
+    """Linear between the centres of the cells, constant beyond them"""
+    if yy <= y[0]:
+        return values[0]
+    if yy >= y[-1]:
+        return values[-1]
+    i = min(int((yy - y[0])/dx), n - 2)
+    s = (yy - y[i])/dx
+    return (1 - s)*values[i] + s*values[i + 1]
+
+
+def at(get, t, yy):
+    """A field at a time and a height, linear in both"""
+    if t <= times[0]:
+        return interpY(get(fields[0]), yy)
+    if t >= times[-1]:
+        return interpY(get(fields[-1]), yy)
+    i = 0
+    while times[i + 1] < t:
+        i += 1
+    s = (t - times[i])/(times[i + 1] - times[i])
+    return (
+        (1 - s)*interpY(get(fields[i]), yy)
+      + s*interpY(get(fields[i + 1]), yy)
+    )
+
+
+def density(nodei, t, yy):
+    return at(lambda f: f['p'], t, yy)*W/(RR*at(lambda f: f['Tg'][nodei], t, yy))
+
+
+def rates(nodei, t, yy, m):
+    rhoG = density(nodei, t, yy)
+    d = (6*max(m, 0)/(math.pi*rhoG))**(1.0/3.0)
+
+    T = at(lambda f: f['TL'], t, yy)
+    pp = at(lambda f: f['p'], t, yy)
+    rhoL = rho0L + pp/(RL*T)
+    D = muL/rhoL/Sc
+    k = kRef*(T/Tref)*math.exp(C*(1/T - 1/Tref))
+
+    Uy = at(lambda f: f['U'][nodei], t, yy)
+    Ux = at(lambda f: f['Ux'][nodei], t, yy)
+    Uz = at(lambda f: f['Uz'][nodei], t, yy)
+    ULx = at(lambda f: f['UL'][0], t, yy)
+    ULy = at(lambda f: f['UL'][1], t, yy)
+    ULz = at(lambda f: f['UL'][2], t, yy)
+    slip = math.sqrt((Ux - ULx)**2 + (Uy - ULy)**2 + (Uz - ULz)**2)
+
+    kL = 2*math.sqrt(D*slip/(math.pi*d)) if d > 0 else 0
+
+    # The enhancement by the reaction in the film
+    cOH = rhoL*max(at(lambda f: f['YOH'], t, yy), 0)/WOH
+    k2 = k2A*math.exp(-k2Ta/T)
+    Ha = math.sqrt(k2*cOH*D)/kL if kL > 0 else 0
+    E = math.sqrt(1 + Ha*Ha)
+
+    dm = -math.pi*d*d*E*kL*(k*rhoG - rhoL*at(lambda f: f['YL'], t, yy))
+
+    return Uy, dm
+
+
+dt = 1e-3
+
+for nodei in range(2):
+    out = []
+
+    for release in [tEnd - 2 + 0.01*i for i in range(201)]:
+        if release < times[0]:
+            continue
+
+        # The mass the moments of the sparger give a bubble: that of its
+        # diameter at 300 K and the pressure of 0/p, which generateMoments
+        # took; the column below the surface compresses it
+        t = release
+        yy = 0.0
+        m = pGenerated*W/(RR*300.0)*math.pi/6*d0[nodei]**3
+        gone = False
+
+        while t < tEnd - 1e-12:
+            h = min(dt, tEnd - t)
+            u1, k1 = rates(nodei, t, yy, m)
+            u2, k2 = rates(nodei, t + h/2, yy + h/2*u1, m + h/2*k1)
+            u3, k3 = rates(nodei, t + h/2, yy + h/2*u2, m + h/2*k2)
+            u4, k4 = rates(nodei, t + h, yy + h*u3, m + h*k3)
+            yy += h/6*(u1 + 2*u2 + 2*u3 + u4)
+            m += h/6*(k1 + 2*k2 + 2*k3 + k4)
+            t += h
+
+            if m <= density(nodei, t, yy)*math.pi/6*minD**3:
+                gone = True
+                break
+
+            if yy > yTop:
+                break
+
+        if not gone and 0 < yy <= yTop:
+            d = (6*m/(math.pi*density(nodei, t, yy)))**(1.0/3.0)
+            out.append((yy, d))
+
+    out.sort()
+
+    with open(os.path.join(here, 'dissolution_node%d.dat' % nodei), 'w') as f:
+        f.write('# y [m]  d [m] of node %d at %g s from the equation of its '
+                'mass along its path\n' % (nodei, tEnd))
+        for yi, di in out:
+            f.write('%.8e %.10e\n' % (yi, di))
+
+    print('node %d: %d bubbles, from %.4g mm at %.3f m to %.4g mm at %.3f m'
+          % (nodei, len(out), 1e3*out[0][1], out[0][0], 1e3*out[-1][1],
+             out[-1][0]))
+
+#------------------------------------------------------------------------------

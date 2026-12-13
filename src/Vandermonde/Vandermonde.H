@@ -31,9 +31,27 @@ Class
 
 Description
     Stores the second row of a Vandermonde matrix, and solves the associated
-    linear system. 
+    linear system.
 
-    References
+    conditionalInverse is the conditional solve of the quadratures that carry
+    a quantity on the nodes of a univariate one: the matrix that takes the
+    moments of orders 0 to m - 1 of the quantity, weighted by the nodes, to
+    its value at each node,
+
+    \f[
+        \mathrm{diag}(1/w) V^{-1},
+    \f]
+
+    over the m nodes whose weight is above systemWeight. A node below
+    systemWeight is left out of the system, which is exact only for a node
+    that carries nothing: one that carries a little still contributes to the
+    moments, and left out its share goes to the others, so systemWeight is
+    zero where the moments are those of the whole quadrature. Two nodes that
+    carry nothing at the same abscissa make the system singular, and are
+    left out. A node kept whose weight is not above solvedWeight is solved
+    for, kept apart from the others, but its row is zero.
+
+    Reference
     \verbatim
         William H. Press, Saul A. Teukolsky,
         William T. Vetterling, and Brian P. Flannery. 1992.
@@ -104,29 +122,9 @@ public:
 
     // Static Member Functions
 
-        //- The conditional solve of the quadratures that carry a quantity
-        //  on the nodes of a univariate one: the matrix that takes the
-        //  moments of orders 0 to m - 1 of the quantity, weighted by the
-        //  nodes, to its value at each node,
-        //
-        //      diag(1/w) V^-1,
-        //
-        //  over the m nodes whose weight is above systemWeight, whose
-        //  positions among the abscissae are returned in nodes.
-        //
-        //  A node below systemWeight is left out of the system, which is
-        //  exact only for a node that carries nothing: one that carries a
-        //  little still contributes to the moments, and leaving it out
-        //  would give its share to the others. So systemWeight is zero
-        //  where the moments are those of the whole quadrature. A node kept
-        //  whose weight is not above solvedWeight is solved for, and so
-        //  kept apart from the others, but its value is not trusted and its
-        //  row is zero.
-        //
-        //  Nodes that carry nothing are left out because two of them at the
-        //  same abscissa made the system singular. Returns false when two
-        //  of the nodes kept share one, which a quadrature that has
-        //  collapsed can leave.
+        //- The conditional solve diag(1/w) V^-1 over the nodes whose weight
+        //  is above systemWeight, returned in nodes (see the description);
+        //  false where two of the nodes kept share an abscissa
         static bool conditionalInverse
         (
             const UList<scalar>& abscissae,

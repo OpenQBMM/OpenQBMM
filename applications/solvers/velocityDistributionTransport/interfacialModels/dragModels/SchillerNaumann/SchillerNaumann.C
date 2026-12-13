@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(SchillerNaumann, 0);
     addToRunTimeSelectionTable(dragModel, SchillerNaumann, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::SchillerNaumann::SchillerNaumann
+Foam::vdf::dragModels::SchillerNaumann::SchillerNaumann
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -57,13 +63,13 @@ Foam::dragModels::SchillerNaumann::SchillerNaumann
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::SchillerNaumann::~SchillerNaumann()
+Foam::vdf::dragModels::SchillerNaumann::~SchillerNaumann()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::SchillerNaumann::CdRe
+Foam::tmp<Foam::volScalarField> Foam::vdf::dragModels::SchillerNaumann::CdRe
 (
     const label nodei,
     const label nodej

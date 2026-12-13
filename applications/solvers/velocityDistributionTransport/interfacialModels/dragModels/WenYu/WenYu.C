@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(WenYu, 0);
     addToRunTimeSelectionTable(dragModel, WenYu, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::WenYu::WenYu
+Foam::vdf::dragModels::WenYu::WenYu
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -57,13 +63,13 @@ Foam::dragModels::WenYu::WenYu
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::WenYu::~WenYu()
+Foam::vdf::dragModels::WenYu::~WenYu()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModels::WenYu::CdRe
+Foam::tmp<Foam::volScalarField> Foam::vdf::dragModels::WenYu::CdRe
 (
     const label nodei,
     const label nodej

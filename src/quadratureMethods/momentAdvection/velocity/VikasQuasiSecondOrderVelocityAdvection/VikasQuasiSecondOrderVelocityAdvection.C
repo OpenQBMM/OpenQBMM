@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2025 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -75,23 +75,39 @@ Foam::velocityAdvection::VikasQuasiSecondOrder::~VikasQuasiSecondOrder()
 Foam::scalar
 Foam::velocityAdvection::VikasQuasiSecondOrder::realizableCo() const
 {
+    return min(VikasQuasiSecondOrder::realizableDeltaTFactor(), scalar(1));
+}
+
+
+Foam::scalar
+Foam::velocityAdvection::VikasQuasiSecondOrder::realizableDeltaTFactor()
+const
+{
+    // The factor on the present step at which the weight of a node a cell
+    // loses over the step reaches its own, not capped at one, so that the
+    // step may grow up to it; a node too light to be counted is reported
+    // where it would have lowered the limit below one
     const fvMesh& mesh = this->own_.mesh();
     const labelList& own = mesh.owner();
     const labelList& nei = mesh.neighbour();
 
-    scalarField maxCoNum(mesh.nCells(), scalar(1));
+    scalarField maxCoNum(mesh.nCells(), GREAT);
 
     forAll(this->nodes_, nodei)
     {
-        surfaceScalarField phiOwn
-        (
-            this->nodesOwn_()[nodei].velocityAbscissae() & mesh.Sf()
-        );
+        // The weights and the velocities of the nodes as they are, which
+        // the next update carries: the faces of the last one belong to the
+        // nodes before their inversion, which may have moved a size to
+        // another node
+        tmp<surfaceScalarField> wOwn;
+        tmp<surfaceScalarField> wNei;
+        tmp<surfaceVectorField> UOwn;
+        tmp<surfaceVectorField> UNei;
 
-        surfaceScalarField phiNei
-        (
-            this->nodesNei_()[nodei].velocityAbscissae() & mesh.Sf()
-        );
+        this->currentSides(nodei, wOwn, wNei, UOwn, UNei);
+
+        const surfaceScalarField phiOwn(UOwn() & mesh.Sf());
+        const surfaceScalarField phiNei(UNei() & mesh.Sf());
 
         forAll(moments_[0], celli)
         {
@@ -106,13 +122,13 @@ Foam::velocityAdvection::VikasQuasiSecondOrder::realizableCo() const
                     if (own[cell[facei]] == celli)
                     {
                         den +=
-                            this->nodesOwn_()[nodei].weight()[cell[facei]]
+                            wOwn()[cell[facei]]
                            *max(phiOwn[cell[facei]], scalar(0));
                     }
                     else if (nei[cell[facei]] == celli)
                     {
                         den -=
-                            this->nodesNei_()[nodei].weight()[cell[facei]]
+                            wNei()[cell[facei]]
                            *min(phiNei[cell[facei]], scalar(0));
                     }
                 }
@@ -125,7 +141,7 @@ Foam::velocityAdvection::VikasQuasiSecondOrder::realizableCo() const
                     phiOwn.boundaryField();
 
                 const surfaceScalarField::Boundary& wBf =
-                    this->nodesOwn_()[nodei].weight().boundaryField();
+                    wOwn().boundaryField();
 
                 forAll(cell, facei)
                 {
@@ -152,12 +168,8 @@ Foam::velocityAdvection::VikasQuasiSecondOrder::realizableCo() const
                 }
             }
 
-            // As in the scheme this derives from, the limit is taken
-            // once the sum of the fluxes leaving the cell is complete.
-            // Taken inside the loop above it was still right, the sum only
-            // growing, but the clamp beside it is an assignment: a cell
-            // whose first faces contributed nothing carried the floor in
-            // its denominator from there on.
+            // As in the scheme this derives from, the floor is applied once
+            // the sum of the fluxes leaving the cell is complete
             den = max(den, SMALL);
 
             const scalar limit =
@@ -169,7 +181,7 @@ Foam::velocityAdvection::VikasQuasiSecondOrder::realizableCo() const
             }
             else if
             (
-                limit < maxCoNum[celli]
+                limit < min(maxCoNum[celli], scalar(1))
              && den*mesh.time().deltaTValue() > minWeight_*mesh.V()[celli]
             )
             {

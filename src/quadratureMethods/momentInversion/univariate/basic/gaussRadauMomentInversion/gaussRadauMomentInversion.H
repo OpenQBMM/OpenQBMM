@@ -73,7 +73,7 @@ class gaussRadauMomentInversion
         //- Abscissa the quadrature fixes a node at
         scalar minKnownAbscissa_;
 
-        // Bool to check if Gauss quadrature must be performed
+        //- Bool to check if Gauss quadrature must be performed
         bool forceGauss_;
 
 

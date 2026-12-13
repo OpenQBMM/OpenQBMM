@@ -14,6 +14,7 @@ wmakeStatus -all momentSets/multivariate
 wmakeStatus -all momentInversions/univariate
 
 wmakeStatus momentInversions/multivariate/CHyQMOMDegenerate
+wmakeStatus momentInversions/multivariate/CHyQMOMVariance
 wmakeStatus momentInversions/multivariate/conditionalMomentInversion
 wmakeStatus momentInversions/multivariate/monoKineticMomentInversion
 wmakeStatus momentInversions/multivariate/conditionalMeansMomentInversion
@@ -28,16 +29,43 @@ wmakeStatus momentAdvection/fluidVelocity
 
 wmakeStatus populationBalanceModel
 wmakeStatus populationBalanceSubModels
+wmakeStatus BoltzmannEnskog
+wmakeStatus collisionKernels
+wmakeStatus LuoSvendsen
 wmakeStatus sizeVelocityNucleation
+wmakeStatus sizeVelocityMonoKinetic
+wmakeStatus sizeVelocityEnthalpy
+wmakeStatus bubblePhases
+wmakeStatus bubbleStress
+wmakeStatus bubbleEnergy
+wmakeStatus bubbleComposition
+wmakeStatus bubbleMassTransfer
+wmakeStatus coalescenceMixing
+wmakeStatus bubbleKernels
+wmakeStatus bubbleReaction
+wmakeStatus bubbleNucleation
+wmakeStatus bubbleEvaporation
+wmakeStatus bubbleBoiling
+wmakeStatus liquidTurbulence
+wmakeStatus liquidEnergy
+wmakeStatus liquidSpecies
+wmakeStatus liquidReaction
+wmakeStatus interfacialTransfer
+wmakeStatus boundedDiffusionGradient
 wmakeStatus realizableOdeSolver
 wmakeStatus mixingKernels
 wmakeStatus mixingPopulationBalance
 wmakeStatus mixingModels/conditionalMixing
 wmakeStatus mixingModels/conditionalReaction
+wmakeStatus momentGeneration/alphaAndDiameter
+wmakeStatus vdfPhaseModel
 wmakeStatus momentGeneration/mixtureFractionStreams
+wmakeStatus momentGeneration/gaussian
 wmakeStatus univariateQuadratureApproximation
 wmakeStatus univariateMomentAdvection/setMoments1D
 wmakeStatus univariateMomentAdvection/setMoments2D
+wmakeStatus compressibleFluxes
+wmakeStatus ButcherTables
 
 reportStatus
 

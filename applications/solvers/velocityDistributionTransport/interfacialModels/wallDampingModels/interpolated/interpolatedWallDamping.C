@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-25 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,16 +36,19 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace wallDampingModels
 {
     defineTypeNameAndDebug(interpolated, 0);
+}
 }
 }
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallDampingModels::interpolated::interpolated
+Foam::vdf::wallDampingModels::interpolated::interpolated
 (
     const dictionary& dict,
     const phasePair& pair
@@ -54,14 +60,14 @@ Foam::wallDampingModels::interpolated::interpolated
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallDampingModels::interpolated::~interpolated()
+Foam::vdf::wallDampingModels::interpolated::~interpolated()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::wallDampingModels::interpolated::damp
+Foam::vdf::wallDampingModels::interpolated::damp
 (
     const tmp<volScalarField>& F,
     const label nodei
@@ -72,7 +78,7 @@ Foam::wallDampingModels::interpolated::damp
 
 
 Foam::tmp<Foam::volVectorField>
-Foam::wallDampingModels::interpolated::damp
+Foam::vdf::wallDampingModels::interpolated::damp
 (
     const tmp<volVectorField>& F,
     const label nodei
@@ -83,7 +89,7 @@ Foam::wallDampingModels::interpolated::damp
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::wallDampingModels::interpolated::damp
+Foam::vdf::wallDampingModels::interpolated::damp
 (
     const tmp<surfaceScalarField>& Ff,
     const label nodei

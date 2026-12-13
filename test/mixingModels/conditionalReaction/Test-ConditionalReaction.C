@@ -21,51 +21,62 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
     Test-ConditionalReaction
 
 Description
-    Test the chemistry of OpenFOAM solved in every environment of the
-    mixture fraction, in one cell, where what the reaction does is known.
+    Checks the chemistry of OpenFOAM solved in every environment of the
+    mixture fraction by the conditional mixing model, in one cell, where the
+    effect of the reaction is known.
 
-    The distribution is three nodes of the mixture fraction, each carrying
-    the mass fractions of two species A and B, with Y_A = xi and Y_B = 1 -
-    xi at every node, and the reaction A = B proceeds at a constant rate k
-    whatever the temperature. Since a reaction moves neither the weights
-    nor the mixture fraction, every moment <xi^k Y_A> decays as exp(-k t)
-    and <xi^k Y_B> takes what it loses. The case says what else is on:
-    - with no mixing, the moments of the mixture fraction do not change
-      and every <xi^k Y_A>, up to the second order, decays exactly;
-    - with IEM, the mean of Y_A still decays exactly, since mixing
-      conserves it, and the zeroth moment and the mean of the mixture
-      fraction are conserved;
-    - with the enthalpy linear in the mixture fraction, the temperature of
-      the cell is the mean of the temperatures of the environments, each
-      the one at which its composition has the enthalpy of its mixture
-      fraction, and it rises, since A carries a heat of formation;
+    The distribution is three nodes of the mixture fraction xi, each
+    carrying the mass fractions of two species, Y_A = xi and Y_B = 1 - xi,
+    and the reaction A = B proceeds at a constant rate k whatever the
+    temperature. A reaction moves neither the weights nor the mixture
+    fraction, so that every moment \<xi^n Y_A\> decays as exp(-k t) and
+    \<xi^n Y_B\> takes what it loses. Over twenty steps, the checks are:
+
+    - the mean of Y_A decays as exp(-k t) to a relative 1e-8, a margin
+      over the tolerance of the chemistry solver, with mixing as well,
+      since IEM conserves it;
+    - without mixing, \<xi Y_A\> and \<xi^2 Y_A\> decay as exp(-k t) to 1e-8,
+      and the moments of the mixture fraction do not change, to 1e-14;
+    - the zero-order moment stays one and the mean of the mixture fraction
+      is conserved, to 1e-12;
+    - \<xi^n Y_A\> + \<xi^n Y_B\> = \<xi^n\>, and the mass fractions of every
+      node sum to one, to 1e-12; every mass fraction stays within [0, 1];
+    - the species fields of the thermo hold the mean composition over the
+      nodes to 1e-12, and the temperature field of every environment holds
+      the temperature the closure gives it to a relative 1e-10;
+    - with the enthalpy linear in the mixture fraction between the two
+      streams, the temperature of each environment is the one at which its
+      composition has the enthalpy of its mixture fraction; the
+      temperature of the cell is the weighted mean of those, to a relative
+      1e-8, and rises by more than 1 K, since A carries a heat of
+      formation;
     - with isothermal environments, the temperature of the cell does not
-      change;
-    - with the enthalpy conditioned on the mixture fraction, a coordinate
-      of the distribution that starts linear in it between the streams,
-      the enthalpy stays on that line while the environments mix, since
-      IEM keeps a linear relation linear, and the temperatures are those
-      the linear closure gives. The moments of the enthalpy stay on it to
-      the tolerance of the solver of the moment equations. The enthalpy of
-      the nodes carries that error amplified by the solve for the
-      conditional means, more and more as mixing draws the nodes together:
-      a hundred times and more by the end of the test, which the tolerance
-      on the nodes allows for.
-    The model brings back a composition the moments give outside what the
-    reactions allow along the reactions: with A = B and equal molecular
-    weights, a negative A is given back by B and a negative B by A, their
-    sum unchanged, and a composition that is allowed is left alone.
+      change, to 1e-12 K, also where B has a heat capacity other than that
+      of A (case isothermal), so that the enthalpy of the cell at that
+      temperature changes with its composition;
+    - on a boundary that is not empty (case linearEnthalpy), where every
+      condition is zeroGradient, the thermo holds the temperature and the
+      compressibility of the cell, to a relative 1e-12, while the heat of
+      reaction raises its temperature;
+    - with the enthalpy a coordinate of the distribution, conditioned on
+      the mixture fraction and initially linear in it, the enthalpy stays
+      on that line while IEM mixes the environments, since IEM keeps a
+      linear relation linear. The moments of the enthalpy stay on it to
+      1e-8 of the enthalpy difference of the streams, the tolerance of the
+      solver of the moment equations; the enthalpy of the nodes to 1e-5,
+      since the inversion for the conditional means amplifies the error of
+      the moments, the more as mixing draws the nodes together.
 
-    In every case the mass fractions of every node stay within [0, 1] and
-    sum to one, the species fields of the thermo hold the mean composition,
-    and the temperature field of every environment holds the temperature
-    the closure gives it.
+    The model brings a composition outside the bounds back along the
+    reactions: with A = B and equal molecular weights, a negative A is
+    given back by B and a negative B by A, their sum unchanged, to 1e-14,
+    and an admissible composition is left unchanged.
 
 \*---------------------------------------------------------------------------*/
 
@@ -112,7 +123,32 @@ int main(int argc, char *argv[])
     #include "setRootCase.H"
     #include "createTime.H"
 
-    Foam::simplifiedMeshes::hexCellFvMesh mesh(runTime);
+    // The mesh of the case where it has one, with a boundary that is not
+    // empty; otherwise one cell with an empty boundary
+    autoPtr<fvMesh> meshPtr;
+
+    if (isDir(runTime.constant()/polyMesh::meshSubDir))
+    {
+        meshPtr.reset
+        (
+            new fvMesh
+            (
+                IOobject
+                (
+                    polyMesh::defaultRegion,
+                    runTime.timeName(),
+                    runTime,
+                    IOobject::MUST_READ
+                )
+            )
+        );
+    }
+    else
+    {
+        meshPtr.reset(new simplifiedMeshes::hexCellFvMesh(runTime));
+    }
+
+    fvMesh& mesh = meshPtr();
 
     autoPtr<psiThermo> pThermo(psiThermo::New(mesh));
     psiThermo& thermo = pThermo();
@@ -378,6 +414,8 @@ int main(int argc, char *argv[])
     scalar worstNodeT = 0;
     scalar worstLine = 0;
     scalar worstMomentLine = 0;
+    scalar worstBoundary = 0;
+    label nBoundaryValues = 0;
     scalar Tfinal = Tinitial;
 
     for (label stepi = 0; stepi < nSteps; stepi++)
@@ -530,6 +568,35 @@ int main(int argc, char *argv[])
         worstT = max(worstT, mag(thermo.T()[celli] - Tmean)/Tmean);
         Tfinal = thermo.T()[celli];
 
+        // The boundary of the thermo, where every condition is
+        // zeroGradient: the state of the cell it bounds
+        forAll(thermo.T().boundaryField(), patchi)
+        {
+            const fvPatchScalarField& Tp = thermo.T().boundaryField()[patchi];
+            const fvPatchScalarField& psip =
+                thermo.psi().boundaryField()[patchi];
+            const labelUList& faceCells = Tp.patch().faceCells();
+
+            forAll(Tp, facei)
+            {
+                const label c = faceCells[facei];
+
+                nBoundaryValues++;
+
+                worstBoundary =
+                    max
+                    (
+                        worstBoundary,
+                        max
+                        (
+                            mag(Tp[facei] - thermo.T()[c])/thermo.T()[c],
+                            mag(psip[facei] - thermo.psi()[c])
+                           /thermo.psi()[c]
+                        )
+                    );
+            }
+        }
+
         Info<< "t = " << t << ": <Y_A> " << moment("0_1_0")
             << " (exact " << decay*YA0[0] << "), <xi Y_A> "
             << moment("1_1_0") << ", T " << thermo.T()[celli] << " K";
@@ -579,6 +646,16 @@ int main(int argc, char *argv[])
     check("every mass fraction stays within [0, 1]", worstBound, 0);
     check("the thermo holds the mean composition", worstMeanY, 1e-12);
     check("every environment's field holds its temperature", worstNodeT, 1e-10);
+
+    if (nBoundaryValues > 0)
+    {
+        check
+        (
+            "the boundary of the thermo holds the state of the cell",
+            worstBoundary,
+            1e-12
+        );
+    }
 
     if (conditionalEnthalpy)
     {

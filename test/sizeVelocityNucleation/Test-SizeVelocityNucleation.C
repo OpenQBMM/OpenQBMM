@@ -27,31 +27,39 @@ Application
     Test-SizeVelocityNucleation
 
 Description
-    Checks the source the nucleation of particles adds to the moments of a
-    size-velocity population balance.
+    Checks the source that the nucleation of particles adds to the moments
+    of a size-velocity population balance.
 
-    The nuclei form out of the continuous phase and, at the size they
-    appear with, follow it without slip, so they are born with its
-    velocity: in velocity space the source is a delta at Uc. The moment of
-    order (k, i, j) therefore gains
+    The nuclei form out of the continuous phase and, at their size, follow
+    it without slip: they are born with its velocity Uc, and in velocity
+    space the source is a delta at Uc. The weights of the case are volume
+    fractions and its size coordinate x is a diameter, so that the moments
+    carry the volume of the particles, pi x^3/6, and a nucleus adds its
+    volume times x^k. The moment of order (k, i, j) gains per unit time
+    \f[
+        \frac{\pi}{6} J x_N^{k + 3} U_{c,x}^i U_{c,y}^j,
+    \f]
+    J the rate of the constant nucleation model and x_N the size of a
+    nucleus, both read from the dictionary of the case, so that the source
+    is checked against its formula rather than against the model.
 
-        J*x^k*Uc_x^i*Uc_y^j
+    The case runs one step of the population balance in one cell, with
+    nucleation as its only source and the explicit Euler step of the
+    realizable ODE solver, so that the change of a moment over the step is
+    its source times the step. The checks, each to a relative 1e-8, the
+    round-off of the step:
 
-    per unit time, where J is the rate of the nucleation model and x the
-    size of a nucleus.
+    - the change of every moment the case carries is dt times the source
+      above;
+    - the change of the moment of order zero is dt J pi x_N^3/6, the volume
+      of the nuclei;
+    - the change of each moment of order one in velocity, over that of the
+      moment of order zero, is the component of Uc.
 
-    The weights of this case are volume fractions and its size coordinate
-    is a diameter, so its moments carry the volume of the particles rather
-    than their number, and the order of the size is three above the one the
-    moment is named by: the nuclei are added in volume as well, as
-    aggregation, breakup and growth already add theirs.
-
-    The case runs one step of the population balance with nucleation as its
-    only source and the explicit Euler of the realizable ODE solver, so
-    that what a moment gains over the step is its source times the length
-    of the step. The rate and the size of the nuclei are read here from the
-    dictionary of the model, so that the closure is checked against them
-    rather than against itself.
+    The moment set of the case is also built with the entry
+    sizeVelocityClosure added to its inversion, which has to be refused:
+    the closure whose moments the case carries is named by
+    transportedMoments.
 
     Run from the testCase directory.
 
@@ -106,7 +114,7 @@ void compare
 
 int main(int argc, char *argv[])
 {
-    // The global scope carries a second set of these, which makes a call
+    // The global namespace declares pow and sqrt too, which makes a call
     // with plain scalars ambiguous
     using Foam::pow;
     using Foam::sqrt;
@@ -115,8 +123,8 @@ int main(int argc, char *argv[])
     #include "createTime.H"
     #include "createMesh.H"
 
-    // The velocity of the gas, which the nuclei are born with. The
-    // population balance looks it up rather than being given it.
+    // The velocity of the gas, which the nuclei are born with; the
+    // population balance looks it up in the registry
     volVectorField Uc
     (
         IOobject
@@ -130,8 +138,8 @@ int main(int argc, char *argv[])
         mesh
     );
 
-    // The population balance takes a flux, which nothing here transports
-    // the moments with: the case advects nothing and lives in one cell
+    // The flux the population balance is built with, zero: the case lives
+    // in one cell and nothing is transported
     surfaceScalarField phi
     (
         IOobject
@@ -173,22 +181,70 @@ int main(int argc, char *argv[])
     labelListList momentOrders;
     labelListList nodeIndexes;
 
+    const IOdictionary quadratureProperties
+    (
+        IOobject
+        (
+            "quadratureProperties.populationBalance",
+            runTime.constant(),
+            mesh,
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE
+        )
+    );
+
     fieldMomentInversion::momentSet
     (
-        IOdictionary
-        (
-            IOobject
-            (
-                "quadratureProperties.populationBalance",
-                runTime.constant(),
-                mesh,
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE
-            )
-        ),
+        quadratureProperties,
         momentOrders,
         nodeIndexes
     );
+
+    // The same set with the entry sizeVelocityClosure, which is refused
+    {
+        dictionary withClosure(quadratureProperties);
+
+        withClosure.subDict("basicMultivariateMomentInversion").add
+        (
+            "sizeVelocityClosure",
+            word("CHyQMOMPlus")
+        );
+
+        const string what("the entry sizeVelocityClosure is refused");
+
+        nChecks++;
+
+        const bool oldThrowing = FatalError.throwing(true);
+        const bool oldIOThrowing = FatalIOError.throwing(true);
+        bool refused = false;
+
+        try
+        {
+            labelListList orders;
+            labelListList nodes;
+
+            fieldMomentInversion::momentSet(withClosure, orders, nodes);
+        }
+        catch (const Foam::error& err)
+        {
+            refused =
+                err.message().find("sizeVelocityClosure") != string::npos;
+        }
+
+        FatalError.throwing(oldThrowing);
+        FatalIOError.throwing(oldIOThrowing);
+
+        if (refused)
+        {
+            Info<< "  OK: \"" << what.c_str() << "\"" << nl;
+        }
+        else
+        {
+            nFailed++;
+
+            Info<< "  FAILED: \"" << what.c_str() << "\"" << nl;
+        }
+    }
 
     auto momentName = [](const labelList& order)
     {
@@ -245,7 +301,7 @@ int main(int argc, char *argv[])
     // * * * * * * * * * * * * * * What is expected * * * * * * * * * * * * //
 
     // The rate of the nucleation model and the size of a nucleus, read
-    // here from the dictionary of the case rather than from the model
+    // from the dictionary of the case rather than from the model
     const dictionary& nucleationDict =
         populationBalanceProperties.subDict("sizeVelocityCoeffs")
        .subDict("nucleationModel");
@@ -269,8 +325,10 @@ int main(int argc, char *argv[])
         const labelList& order = momentOrders[mi];
 
         // The weights are volume fractions and the size is a diameter,
-        // so the order of the size is three above the one of the moment
-        scalar expected = dt*J*pow(xNucleation, order[0] + 3);
+        // so a nucleus adds its volume, pi x^3/6, times x^k
+        scalar expected =
+            dt*J*constant::mathematical::pi/6.0
+           *pow(xNucleation, order[0] + 3);
 
         for (label cmpt = 0; cmpt < 2; cmpt++)
         {
@@ -284,17 +342,21 @@ int main(int argc, char *argv[])
             expected,
             "the moment of order " + Foam::name(order[0])
           + " " + Foam::name(order[1]) + " " + Foam::name(order[2])
-          + " gains J*x^k*Uc^(i,j)"
+          + " gains J*(pi/6)*x^(k + 3)*Uc^(i,j)"
         );
     }
 
-    // The two properties the closure rests on, stated on their own so that
-    // a failure says which of them broke
+    // The two properties the source rests on, checked on their own so that
+    // a failure says which of them is broken: the volume of the nuclei and
+    // the velocity they are born with
+    const scalar volumeNuclei =
+        dt*J*constant::mathematical::pi/6.0*pow3(xNucleation);
+
     compare
     (
         after[0] - before[0],
-        dt*J*pow(xNucleation, 3),
-        dt*J*pow(xNucleation, 3),
+        volumeNuclei,
+        volumeNuclei,
         "nucleation adds volume where the weights are volume fractions"
     );
 

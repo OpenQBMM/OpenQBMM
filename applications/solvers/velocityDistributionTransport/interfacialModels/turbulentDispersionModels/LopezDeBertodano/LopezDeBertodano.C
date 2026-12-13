@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -34,6 +37,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace turbulentDispersionModels
 {
     defineTypeNameAndDebug(LopezDeBertodano, 0);
@@ -45,11 +50,12 @@ namespace turbulentDispersionModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::LopezDeBertodano::LopezDeBertodano
+Foam::vdf::turbulentDispersionModels::LopezDeBertodano::LopezDeBertodano
 (
     const dictionary& dict,
     const phasePair& pair
@@ -62,14 +68,14 @@ Foam::turbulentDispersionModels::LopezDeBertodano::LopezDeBertodano
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::LopezDeBertodano::~LopezDeBertodano()
+Foam::vdf::turbulentDispersionModels::LopezDeBertodano::~LopezDeBertodano()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::LopezDeBertodano::D
+Foam::vdf::turbulentDispersionModels::LopezDeBertodano::D
 (
     const label nodei,
     const label nodej

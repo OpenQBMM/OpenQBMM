@@ -27,73 +27,28 @@ Class
     Foam::momentGenerationSubModels::mixtureFractionStreams
 
 Description
-    Moments of a mixture fraction and of the compositions conditioned on
-    it, for two streams that have only mixed.
+    Generates the moments of a mixture fraction and of the compositions
+    conditioned on it, for two streams that mix without reacting.
 
-    The mixture fraction xi is the mass fraction of the stream at xi = 1
-    in a mixture with the stream at xi = 0. Where the two streams have
-    mixed and nothing else has happened, every composition is linear in
-    the mixture fraction between its values in the streams,
+    The mixture fraction \f$ \xi \f$ is the mass fraction of the stream at
+    \f$ \xi = 1 \f$. Mixing alone leaves every composition, and the absolute
+    enthalpy where the distribution carries it last, linear in \f$ \xi \f$:
+    \f[
+        \langle \xi^k Y_j \rangle = Y_{j,1} m_{k+1} + Y_{j,0} (m_k - m_{k+1}),
+    \f]
+    with \f$ m_k = \langle \xi^k \rangle \f$, exact for the moment set of a
+    quadrature of conditional means; a set with any other moment is
+    rejected. The enthalpies of the streams are those of the thermo of the
+    case at its mean pressure. The species are the entry species or those
+    of the foamChemistryFile of the case; a stream gives its mass fractions
+    by name and its temperature T, read only with the enthalpy, as the
+    chemistry reaction model reads them. The distribution of \f$ \xi \f$,
+    uniform over the internal field, a patch or a region, is beta (mean
+    \f$ \mu \f$, variance \f$ 0 < \sigma^2 < \mu (1 - \mu) \f$), delta (one
+    value) or nodes (weights and abscissae in [0, 1]). The mean mass
+    fraction of every species is written as well.
 
-        Y_j(xi) = xi Y_j1 + (1 - xi) Y_j0,
-
-    so the moments of a composition follow from those of the mixture
-    fraction, m_k = <xi^k>, alone:
-
-        <xi^k Y_j> = Y_j1 m_(k+1) + Y_j0 (m_k - m_(k+1)).
-
-    This is the state a case starts from and the one its inlets carry,
-    and it is exact for the moment set of a quadrature of conditional
-    means, which holds <xi^k> for k < 2n and <xi^k Y_j> for k < n, n being
-    the number of nodes: the moment of the highest order it needs, m_n, is
-    one the set carries. The model generates those moments and refuses a
-    set holding any other, which it has no rule for.
-
-    Where the distribution carries one coordinate more after the
-    compositions, it is the absolute enthalpy conditioned on the mixture
-    fraction, which mixing alone leaves linear in it as well, between the
-    enthalpies of the streams at their temperatures and compositions:
-
-        <xi^k h> = h_1 m_(k+1) + h_0 (m_k - m_(k+1)).
-
-    Those enthalpies need the thermodynamic data of the species, which
-    the model reaches by building the thermo of the case; they are taken
-    at the mean pressure of the case. The thermo reads the mass fraction
-    of every species where it is built, so where a case does not have
-    those fields yet the model first writes them with the composition of
-    the stream at xi = 0, and they are replaced by the means at the end.
-    The moments of the enthalpy are given the dimensions of an energy per
-    unit mass, whatever abscissaDimension says.
-
-    The compositions are the species of the case, in the order of its
-    species list, as the chemistry reaction model takes them: species of
-    the dictionary when it is given, and otherwise the species entry of
-    the foamChemistryFile named in thermophysicalProperties. The streams
-    are given as that reaction model reads them, so a case can keep them
-    in one file and include it in both dictionaries; their temperature is
-    read only where the enthalpy is carried. The mass fractions of a stream
-    are given by species name, those not given are zero, and they must sum
-    to one.
-
-    The distribution of the mixture fraction is given for the internal
-    field, and for every patch that fixes its value and every region that
-    departs from it, as one of
-    - beta: the beta distribution of a mean and a variance, 0 < variance
-      < mean (1 - mean), whose moments are m_k = m_(k-1) (a + k - 1)/(a +
-      b + k - 1), with a = mean c, b = (1 - mean) c and c = mean (1 -
-      mean)/variance - 1;
-    - delta: all of the fluid at one value, 0 or 1 for an inlet of a pure
-      stream;
-    - nodes: weights and abscissae, the weights summing to one.
-    Every value is uniform over the cells or the faces it is given for.
-
-    The thermo of a reacting case reads the mass fraction of every
-    species, which must sum to one where it starts, and the mixing model
-    rewrites it at every step with the mean over the environments. The
-    model therefore writes, beside the moments, a field for every species
-    holding its mean, the moment <Y_j> over the zero-order moment, with
-    the patches of that moment.
-
+Usage
     \verbatim
     mixing
     {
@@ -114,6 +69,13 @@ Description
         fuelInlet   { distribution delta; value 1; }
     }
     \endverbatim
+
+Note
+    The moments of the enthalpy are an energy per unit mass, whatever
+    abscissaDimension says.
+
+    Where the case has no mass fraction fields yet, they are first written
+    with the composition of the stream at \f$ \xi = 0 \f$.
 
 SourceFiles
     mixtureFractionStreams.C
@@ -143,7 +105,7 @@ class mixtureFractionStreams
 {
     // Private data
 
-        //- The species, which are the compositions in their order
+        //- Species of the case, which are the compositions in their order
         wordList species_;
 
         //- Composition of the stream at xi = 0
@@ -163,32 +125,33 @@ class mixtureFractionStreams
         //- Whether the distribution carries the enthalpy
         const bool carriesEnthalpy_;
 
-        //- The thermo of the case, built for the data of its species
+        //- Thermophysical model of the case, built for the data of its
+        //  species
         autoPtr<fluidThermo> thermoPtr_;
 
-        //- Absolute enthalpy of the stream at xi = 0
+        //- Absolute enthalpy of the stream at xi = 0 [J/kg]
         scalar h0_;
 
-        //- Absolute enthalpy of the stream at xi = 1
+        //- Absolute enthalpy of the stream at xi = 1 [J/kg]
         scalar h1_;
 
 
-    // Private member functions
+    // Private Member Functions
 
-        //- The species of the dictionary, or of the chemistry file the
-        //  thermophysical properties of the case name
+        //- Return the species of the dictionary, or of the chemistry file
+        //  the thermophysical properties of the case name
         wordList readSpecies(const dictionary& dict) const;
 
-        //- The composition of a stream
+        //- Return the composition of a stream
         scalarField readStream(const dictionary& dict) const;
 
-        //- Build the thermo of the case, writing the mass fractions it
-        //  reads where the case does not have them yet, and take the
-        //  absolute enthalpies of the streams from it
+        //- Build the thermophysical model of the case, writing the mass
+        //  fractions it reads where the case does not have them yet, and
+        //  compute the absolute enthalpies of the streams from it
         void readStreamEnthalpies(const dictionary& streams);
 
-        //- The moments of the mixture fraction up to an order, for the
-        //  distribution of a dictionary
+        //- Return the moments of the mixture fraction up to an order, for
+        //  the distribution of a dictionary
         scalarList mixtureFractionMoments
         (
             const dictionary& dict,
@@ -238,7 +201,7 @@ public:
             const labelList& cells
         );
 
-        //- Write the mean mass fraction of every species, for the thermo
+        //- Write the mean mass fraction of every species
         virtual void writeDerivedFields
         (
             const mappedPtrList<volScalarField>& moments

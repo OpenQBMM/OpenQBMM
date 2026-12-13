@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-04 Jeff Heylmun:    Modified drag coefficient calculation
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
@@ -34,17 +37,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(TomiyamaCorrelated, 0);
     addToRunTimeSelectionTable(dragModel, TomiyamaCorrelated, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::TomiyamaCorrelated::TomiyamaCorrelated
+Foam::denseAG::dragModels::TomiyamaCorrelated::TomiyamaCorrelated
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -58,14 +64,14 @@ Foam::dragModels::TomiyamaCorrelated::TomiyamaCorrelated
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::TomiyamaCorrelated::~TomiyamaCorrelated()
+Foam::denseAG::dragModels::TomiyamaCorrelated::~TomiyamaCorrelated()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::dragModels::TomiyamaCorrelated::CdRe
+Foam::denseAG::dragModels::TomiyamaCorrelated::CdRe
 (
     const label nodei,
     const label nodej
@@ -89,7 +95,7 @@ Foam::dragModels::TomiyamaCorrelated::CdRe
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::dragModels::TomiyamaCorrelated::CdRe() const
+Foam::denseAG::dragModels::TomiyamaCorrelated::CdRe() const
 {
     volScalarField Re(pair_.Re());
     volScalarField Eo(pair_.Eo());

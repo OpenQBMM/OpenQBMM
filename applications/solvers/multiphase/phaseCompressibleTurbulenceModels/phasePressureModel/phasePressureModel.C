@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2013-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2013-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -27,7 +30,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::RASModels::phasePressureModel::phasePressureModel
+Foam::denseAG::RASModels::phasePressureModel::phasePressureModel
 (
     const volScalarField& alpha,
     const volScalarField& rho,
@@ -80,13 +83,13 @@ Foam::RASModels::phasePressureModel::phasePressureModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::RASModels::phasePressureModel::~phasePressureModel()
+Foam::denseAG::RASModels::phasePressureModel::~phasePressureModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-bool Foam::RASModels::phasePressureModel::read()
+bool Foam::denseAG::RASModels::phasePressureModel::read()
 {
     if
     (
@@ -114,7 +117,7 @@ bool Foam::RASModels::phasePressureModel::read()
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::phasePressureModel::k() const
+Foam::denseAG::RASModels::phasePressureModel::k() const
 {
     NotImplemented;
     return nut_;
@@ -122,7 +125,7 @@ Foam::RASModels::phasePressureModel::k() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::phasePressureModel::epsilon() const
+Foam::denseAG::RASModels::phasePressureModel::epsilon() const
 {
     NotImplemented;
     return nut_;
@@ -130,7 +133,7 @@ Foam::RASModels::phasePressureModel::epsilon() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::phasePressureModel::omega() const
+Foam::denseAG::RASModels::phasePressureModel::omega() const
 {
     NotImplemented;
     return nut_;
@@ -138,7 +141,7 @@ Foam::RASModels::phasePressureModel::omega() const
 
 
 Foam::tmp<Foam::volSymmTensorField>
-Foam::RASModels::phasePressureModel::R() const
+Foam::denseAG::RASModels::phasePressureModel::R() const
 {
     return tmp<volSymmTensorField>
     (
@@ -165,7 +168,7 @@ Foam::RASModels::phasePressureModel::R() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::phasePressureModel::pPrime() const
+Foam::denseAG::RASModels::phasePressureModel::pPrime() const
 {
     tmp<volScalarField> tpPrime
     (
@@ -193,7 +196,7 @@ Foam::RASModels::phasePressureModel::pPrime() const
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::RASModels::phasePressureModel::pPrimef() const
+Foam::denseAG::RASModels::phasePressureModel::pPrimef() const
 {
     tmp<surfaceScalarField> tpPrime
     (
@@ -221,7 +224,7 @@ Foam::RASModels::phasePressureModel::pPrimef() const
 
 
 Foam::tmp<Foam::volSymmTensorField>
-Foam::RASModels::phasePressureModel::devRhoReff() const
+Foam::denseAG::RASModels::phasePressureModel::devRhoReff() const
 {
     return tmp<volSymmTensorField>
     (
@@ -248,7 +251,7 @@ Foam::RASModels::phasePressureModel::devRhoReff() const
 
 
 Foam::tmp<Foam::fvVectorMatrix>
-Foam::RASModels::phasePressureModel::divDevRhoReff
+Foam::denseAG::RASModels::phasePressureModel::divDevRhoReff
 (
     volVectorField& U
 ) const
@@ -264,7 +267,7 @@ Foam::RASModels::phasePressureModel::divDevRhoReff
 }
 
 
-void Foam::RASModels::phasePressureModel::correct()
+void Foam::denseAG::RASModels::phasePressureModel::correct()
 {}
 
 

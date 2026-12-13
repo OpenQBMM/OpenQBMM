@@ -1,0 +1,91 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationaBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * /
+populationBalanceModel sizeVelocity;
+
+sizeVelocityCoeffs
+{
+    // The bubbles of the wall, 0.17 mm, move with the liquid; the void
+    // the data show in the saturated core needs the slip of larger ones,
+    // and the lift of Tomiyama turns to the core only past its crossover
+    // in size, which coalescence reaches: coalescence by Prince and Blanch,
+    // the collisions of the turbulence of the liquid and of the buoyant
+    // rise of the bubbles with the film drainage of their efficiency, and
+    // the breakup of Laakkonen, Alopaeus and Aittamaa into two bubbles of
+    // uniformly distributed mass, with the coefficients of their papers,
+    // the dissipation rate that of the k-epsilon model of the water; both
+    // act where the bubbles are dispersed in the water, by the blending of
+    // phaseProperties. The surface tension is the one of phaseProperties,
+    // water at 4.5 MPa.
+    aggregation on;
+    breakup     on;
+
+    aggregationKernel
+    {
+        aggregationKernel   coalescence;
+        continuousPhase     water;
+        frequency           PrinceBlanch;
+        turbulence          on;
+        buoyancy            on;
+        laminarShear        off;
+        efficiency          PrinceBlanch;
+        h0                  1e-4;
+        hf                  1e-8;
+        sigma               0.0243;
+
+        frequencyCoeffs
+        {
+            C1              0.356;
+        }
+    }
+
+    breakupKernel
+    {
+        breakupKernel       LaakkonenAlopaeusAittamaa;
+        continuousPhase     water;
+        C1                  6.0;
+        C2                  0.04;
+        C3                  0.01;
+        sigma               0.0243;
+
+        daughterDistribution
+        {
+            daughterDistribution uniform;
+        }
+    }
+
+    growth      off;
+    nucleation  off;
+    collision   off;
+
+    collisionKernel
+    {
+        collisionKernel noCollision;
+    }
+
+    odeCoeffs
+    {
+        solveOde   on;
+        ATol       1.0e-10;
+        RTol       1.0e-4;
+        fac        0.9;
+        facMin     0.5;
+        facMax     2.0;
+        minLocalDt 1.0e-7;
+    }
+}
+
+// ************************************************************************* //

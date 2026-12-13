@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,7 +30,45 @@ Class
     Foam::populationBalanceSubModels::aggregationKernel
 
 Description
-    Abstract class for aggregation kernels.
+    Abstract class of the aggregation kernels, and the aggregation source of
+    the moments they give.
+
+    A pair of nodes i, j aggregates at the rate
+    \f$r_{ij} = n_i n_j K_a(d_i, d_j, U_i - U_j)\f$, with n the number
+    density, d the diameter of the sphere of the size abscissa
+    (quadratureNode) and the relative velocity zero for a kernel of the
+    size alone. The particle a pair makes has the mass of the two,
+    \f$m_i + m_j\f$, and of every other coordinate, the scalars conditioned
+    on the size and the velocity, the mean of the two weighted by their
+    masses,
+    \f[
+        \phi_{ij} = \frac{m_i \phi_i + m_j \phi_j}{m_i + m_j},
+    \f]
+    the mass being the size abscissa, or its cube for a length, the
+    particles sharing a density. The source of the moment of order k in the
+    size x and l in the other coordinates is
+    \f[
+        S = c \left[ \sum_{i \le j} \frac{r_{ij} + r_{ji}}{2 (1 + \delta_{ij})}
+            x_{ij}^{k + q} \phi_{ij}^l
+          - \sum_i \sum_j r_{ij} x_i^{k + q} \phi_i^l \right],
+    \f]
+    c x^(k + q) the share of a particle in the moment (quadratureNode): x^k
+    for number densities, v x^k for volume fractions, v the volume of the
+    particle, pi d^3/6 on a length and m/rho on a mass. Coalescence so
+    conserves the mass, the momentum and every scalar per unit mass, an
+    enthalpy or a mass fraction. It is perfectly inelastic: the kinetic
+    energy of the relative motion of the two is lost, and the velocity
+    variance of the population decays where nothing sustains it.
+
+    A scalar quadrature carries the size alone: its source is that of the
+    moments of the size, and a moment with an order in another scalar is
+    refused.
+
+    A node of zero size, whatever its weight, holds no particles that
+    collide and takes part in no pair under any kernel; nor does a node of
+    no number density. The kernel is so evaluated on particles of positive
+    size alone, and one singular at zero size, as the Brownian kernel, needs
+    no bound on it.
 
 SourceFiles
     aggregationKernel.C
@@ -75,7 +113,7 @@ protected:
 
     // Protected functions
 
-        //- Return true if source is only depenent on size
+        //- Return true if the kernel depends on the sizes alone
         virtual bool pureSize() const
         {
             return true;
@@ -132,6 +170,7 @@ public:
 
     // Selectors
 
+        //- Select the aggregation kernel of the dictionary
         static autoPtr<aggregationKernel> New
         (
             const dictionary& dict,
@@ -145,13 +184,14 @@ public:
 
     // Member Functions
 
-        //- Update fields before ode solve
+        //- Update the fields the kernel reads, once per time step before
+        //  the sources are computed
         virtual void preUpdate()
         {
             return;
         }
 
-        //- Aggregation kernel
+        //- Aggregation kernel of two particles [m3/s]
         virtual scalar Ka
         (
             const scalar& d1,
@@ -161,22 +201,25 @@ public:
             const label environment = 0
         ) const = 0;
 
-        //- Return aggregation source terms
+        //- Aggregation source of a moment of the size of a scalar
+        //  quadrature
         scalar aggregationSource
         (
             const labelList& momentOrder,
             const label celli,
             const scalarQuadratureApproximation& quadrature,
-            const label enviroment
+            const label environment
         );
 
-        //- Return aggregation source terms
+        //- Aggregation source of a moment of a quadrature with
+        //  velocities, which conserves the mass, the momentum and the
+        //  scalars per unit mass
         scalar aggregationSource
         (
             const labelList& momentOrder,
             const label celli,
             const velocityQuadratureApproximation& quadrature,
-            const label enviroment
+            const label environment
         );
 
 

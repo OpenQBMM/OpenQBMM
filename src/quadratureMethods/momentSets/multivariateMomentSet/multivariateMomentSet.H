@@ -84,10 +84,6 @@ public:
 
     // Member Functions
 
-
-        //- Recalculate the moments from the quadrature nodes
-        //void update();
-
         //- Correct the value of smallM0
         inline void correctSmallM0(scalar smallM0);
 

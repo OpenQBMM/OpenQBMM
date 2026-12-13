@@ -14,8 +14,9 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-// The species A and B, the same gas apart from the heat of formation of A:
-// the reaction A = B is thermally neutral in mass and exothermic
+// The species A and B, of one molecular weight, A with a heat of formation and
+// B with a larger heat capacity: the reaction A = B is exothermic and changes
+// the enthalpy of the cell at a given temperature
 thermoType
 {
     type            hePsiThermo;

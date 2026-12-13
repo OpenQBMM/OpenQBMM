@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,12 +27,26 @@ Class
     Foam::multivariateMomentInversions::CHyQMOMPlus
 
 Description
-    Implementation of the hyperbolic conditional quadrature method of moment
+    Implementation of the hyperbolic conditional quadrature method of moments
     for velocity. Three nodes are used in each direction. Moment realizability
     is verified analytically.
 
     Five moments are used in 1D, twelve moments in 2D, and twenty-three moments 
     in 3D.
+
+    A direction has no spread where its variance is within the round-off of
+    the difference that gives it, as in CHyQMOM (varianceTolerance); the
+    conditional variances are tested the same way, and the mixed moments of
+    third order against the raw moments of their orders.
+
+Usage
+    \verbatim
+    basicMultivariateMomentInversion
+    {
+        type                CHyQMOMPlus;
+        varianceTolerance   1e-12;      // default
+    }
+    \endverbatim
 
 SourceFiles
     hyperbolicConditionalMomentInversion.C
@@ -73,24 +87,10 @@ class CHyQMOMPlus
         //- Univariate moment inversion method
         autoPtr<hyperbolicMomentInversion> univariateInverter_;
 
-        //- Minimum value of the variance to compute eta.
-        //  This and varMin_ below guard the same quantity, the variance
-        //  a standardised third and fourth moment are formed from, on
-        //  different paths: varMin_ on the two dimensional inversion and
-        //  etaMin_ on the three dimensional one. They carry the same
-        //  default, so a case that sets only one of them leaves the two
-        //  paths with different thresholds.
-        scalar etaMin_;
-
-        //- Maximum normalized skewness
-        scalar qMax_;
-
-        //- Small negative value for realizability
-        scalar smallNegRealizability_;
-
-        //- Minimum value of variance. See etaMin_ above, which guards
-        //  the same quantity on the three dimensional path.
-        scalar varMin_;
+        //- Relative tolerance on a variance: at or below this fraction of
+        //  the second moment (of the marginal variance, for a conditional
+        //  one) it is zero
+        scalar varianceTolerance_;
 
         //- Minimum value of correlation
         scalar minCorrelation_;

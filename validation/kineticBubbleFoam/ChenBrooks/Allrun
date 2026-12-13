@@ -1,0 +1,31 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# The orifice, cut out of the bottom, and the zone of the water the averages
+# are taken over
+runStep topoSet
+runStep createPatch -overwrite
+
+# The water to 166.4 mm, the air above it, and the moments of the bubbles
+# in the volume of air and of those the orifice lets in
+runStep setFields
+runStep generateMoments
+
+runStep decomposePar
+runStepParallel kineticBubbleFoam
+runStep reconstructPar -latestTime
+
+# The mass transfer coefficient and the holdup from the averages of the run,
+# against the measurements, and the figures
+validation/kLaProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.populationBalance;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+//  Two sizes, a diameter, each with the velocities of CHyQMOM in three
+//  dimensions, as in the riser of diluteVdfTransportFoam
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+basicMultivariateMomentInversion
+{
+    type sizeCHyQMOM;
+    nVelocityDimensions         3;
+    nSizeMoments                4;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+    }
+}
+
+momentAdvection
+{
+    //  The source term is what is checked, on a single cell
+    velocityMomentAdvection noAdvection;
+}
+
+// ************************************************************************* //

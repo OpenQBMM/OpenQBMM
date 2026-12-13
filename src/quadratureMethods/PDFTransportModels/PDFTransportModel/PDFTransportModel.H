@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -73,17 +73,15 @@ protected:
     // Protected Member Functions
 
         //- Stop if the case discretises the transport of a moment in a way
-        //  that does not keep the moments realizable.
-        //
-        //  The advection schemes return a divergence whose explicit Euler
-        //  step keeps every cell realizable under their Courant limit, and
-        //  whose other steps do not: another time scheme mixes old moments
-        //  into the update, and under-relaxing the equation leaves the new
-        //  moments a blend of two sets that each were realizable but whose
-        //  combination need not be, cell by cell with different factors.
+        //  that does not keep the moments realizable
         template<class MomentFieldSet>
         void checkRealizableTransport(const MomentFieldSet& moments) const
         {
+            // The explicit Euler step of the divergence an advection scheme
+            // returns keeps every cell realizable under its Courant limit.
+            // Another time scheme mixes old moments into the update, and an
+            // under-relaxed equation blends two realizable sets with factors
+            // that differ cell by cell, which need not be realizable.
             forAll(moments, mi)
             {
                 const word& name = moments[mi].name();

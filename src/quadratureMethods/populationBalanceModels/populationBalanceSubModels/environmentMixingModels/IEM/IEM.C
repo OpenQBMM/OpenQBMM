@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -88,11 +88,9 @@ void
 Foam::populationBalanceSubModels::environmentMixingModels::IEM
 ::updateTurbulence() const
 {
-    // This used to bind a reference to what the turbulence model returned
-    // on construction. A model that solves for the field returns its own,
-    // which the reference followed; one that does not, such as the k-omega
-    // family for epsilon, returns a field built for the call, which the
-    // reference outlived.
+    // The fields are copied once per time step, not referred to: a
+    // turbulence model that does not solve for one of them, as the k-omega
+    // family for epsilon, returns a field built for the call
     const label timeIndex = mesh_.time().timeIndex();
 
     if (timeIndex != turbulenceTimeIndex_)
@@ -130,17 +128,12 @@ Foam::populationBalanceSubModels::environmentMixingModels::IEM::K
     const volScalarField& meanMixtureFraction
 ) const
 {
-    // The interaction by exchange with the mean draws the mixture fraction
-    // of an environment and the population it holds to their means at the
-    // same rate, gamma = Cphi/2 epsilon/k, so that
+    // IEM draws the mixture fraction of an environment and the population
+    // it holds to their means at the same rate, Cphi/2 epsilon/k, so that
     //
-    //     d<xi m>/dt = sum_n p_n (dxi_n/dt m_n + xi_n dm_n/dt)
-    //                = 2 gamma (<xi><m> - <xi m>)
-    //                = Cphi epsilon/k (<xi><m> - <xi m>),
+    //     d<xi m>/dt = Cphi epsilon/k (<xi><m> - <xi m>),
     //
-    // the rate the variance of the mixture fraction decays at, as it must
-    // be: a population that is the mixture fraction itself has <xi m> =
-    // <xi^2>.
+    // the rate at which the variance of the mixture fraction decays
     return
         Cphi_*epsilon()*meanMoment*meanMixtureFraction/k()
       - fvm::SuSp(Cphi_*epsilon()/k(), meanMomentVariance);

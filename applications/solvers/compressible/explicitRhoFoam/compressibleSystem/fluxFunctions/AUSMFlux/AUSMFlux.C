@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2021 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -69,7 +69,7 @@ void Foam::fluxFunctions::AUSM::updateFluxes
 )
 {
     surfaceVectorField normal(mesh_.Sf()/mesh_.magSf());
-    dimensionedScalar minU("smallU", dimVelocity, SMALL);
+    normal.setOriented(false);
 
     surfaceScalarField rhoOwn
     (
@@ -100,80 +100,72 @@ void Foam::fluxFunctions::AUSM::updateFluxes
         fvc::interpolate(a, nei_, schemeName(a.name()))
     );
 
-    surfaceScalarField UvOwn(UOwn & normal);
-    surfaceScalarField UvNei(UNei & normal);
+    // Mach numbers normal to the face, each on the speed of sound of its side
+    surfaceScalarField MaOwn("MaOwn", (UOwn & normal)/aOwn);
+    surfaceScalarField MaNei("MaNei", (UNei & normal)/aNei);
 
-    // Compute split Mach numbers
-    surfaceScalarField MaOwn("MaOwn", UvOwn/max(aOwn, minU));
-    surfaceScalarField MaNei("MaNei", UvNei/max(aNei, minU));
-    surfaceScalarField magMaOwn(mag(MaOwn));
-    surfaceScalarField magMaNei(mag(MaNei));
+    // Subsonic and supersonic sides
+    surfaceScalarField subOwn(neg(mag(MaOwn) - 1.0));
+    surfaceScalarField subNei(neg(mag(MaNei) - 1.0));
 
+    // Split Mach numbers, M+ of the owner and M- of the neighbour
     surfaceScalarField MaPlus
     (
         "MaPlus",
-        neg(magMaOwn - 1.0)*(0.25*sqr(MaOwn + 1.0) + 0.125*(sqr(MaOwn) - 1.0))
-      + pos0(MaOwn - 1.0)*MaOwn
+        subOwn*0.25*sqr(MaOwn + 1.0)
+      + (1.0 - subOwn)*0.5*(MaOwn + mag(MaOwn))
     );
 
     surfaceScalarField MaMinus
     (
         "MaMinus",
-        pos0(-1.0 - MaNei)*MaNei
-      - neg(magMaNei - 1.0)*(0.25*sqr(MaNei - 1.0) - 0.125*(sqr(MaNei) - 1.0))
+      - subNei*0.25*sqr(MaNei - 1.0)
+      + (1.0 - subNei)*0.5*(MaNei - mag(MaNei))
     );
 
-    surfaceScalarField Ma12
-    (
-        "Ma12",
-        MaPlus + MaMinus
-    );
+    // Mach number of the interface
+    surfaceScalarField Ma12("Ma12", MaPlus + MaMinus);
 
-    // Compute split pressures
+    // Split pressures, P+ of the owner and P- of the neighbour
     surfaceScalarField pPlus
     (
         "pPlus",
-        neg(magMaOwn - 1.0)*0.25*sqr(MaOwn + 1.0)*(2.0 - MaOwn)
-      + pos0(MaOwn - 1.0)
+        subOwn*0.25*sqr(MaOwn + 1.0)*(2.0 - MaOwn)
+      + (1.0 - subOwn)*pos0(MaOwn)
     );
 
     surfaceScalarField pMinus
     (
         "pMinus",
-        pos0(-1.0 - MaNei)
-      + neg(magMaNei - 1.0)*0.25*sqr(MaNei - 1.0)*(2.0 + MaNei)
+        subNei*0.25*sqr(MaNei - 1.0)*(2.0 + MaNei)
+      + (1.0 - subNei)*neg(MaNei)
     );
 
-    surfaceScalarField p12
-    (
-        "p12",
-        pOwn*pPlus + pNei*pMinus
-    );
+    surfaceScalarField p12("p12", pPlus*pOwn + pMinus*pNei);
 
-    surfaceScalarField plus("plus", pos0(Ma12));
-    surfaceScalarField minus("minus", neg(Ma12));
+    // Mass flux per unit area, rho a Ma12 of the upwind side
+    surfaceScalarField rhoaMaOwn(max(Ma12, scalar(0))*rhoOwn*aOwn);
+    surfaceScalarField rhoaMaNei(min(Ma12, scalar(0))*rhoNei*aNei);
 
-    massFlux =
-        mesh_.magSf()
-       *(
-           max(scalar(0), Ma12)*rhoOwn*aOwn
-         + min(scalar(0), Ma12)*rhoNei*aNei
-        );
+    massFlux = mesh_.magSf()*(rhoaMaOwn + rhoaMaNei);
+    massFlux.setOriented(true);
+
+    surfaceVectorField p12TimesNormal(p12*normal);
+    p12TimesNormal.setOriented(false);
 
     momentumFlux =
         mesh_.magSf()
        *(
-            max(scalar(0), Ma12)*rhoOwn*aOwn*UOwn
-          + min(scalar(0), Ma12)*rhoNei*aNei*UNei
-        )
-      + p12*mesh_.Sf();
-
-    energyFlux =
-        mesh_.magSf()
-       *(
-           max(scalar(0), Ma12)*rhoOwn*aOwn*HOwn
-         + min(scalar(0), Ma12)*rhoNei*aNei*HNei
+            rhoaMaOwn*UOwn
+          + rhoaMaNei*UNei
+          + p12TimesNormal
         );
+
+    momentumFlux.setOriented(true);
+
+    energyFlux = mesh_.magSf()*(rhoaMaOwn*HOwn + rhoaMaNei*HNei);
+    energyFlux.setOriented(true);
 }
+
 
 // ************************************************************************* //

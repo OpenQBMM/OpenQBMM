@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -54,7 +54,8 @@ Foam::outflowFvQuadraturePatch::outflowFvQuadraturePatch
     PtrList<surfaceVelocityNode>& nodesNei
 )
 :
-    fvQuadraturePatch(patch, dict, quadrature, nodesOwn, nodesNei)
+    fvQuadraturePatch(patch, dict, quadrature, nodesOwn, nodesNei),
+    inflow_(dict.getOrDefault<Switch>("inflow", false))
 {}
 
 
@@ -95,9 +96,8 @@ void Foam::outflowFvQuadraturePatch::update()
         );
 
         // Keep the abscissa of a node leaving the domain, and remove the
-        // one of a node that would enter through it. The scaling once used
-        // here was (bfU & bfSf), a volumetric flux, so the abscissa carried
-        // the dimensions of a flux and scaled with the area of the face.
+        // one of a node that would enter through it. The test is on the
+        // normal velocity, so that the abscissa stays a velocity.
         bfUOwn = pos0(bfU & bfNorm)*bfU;
         bfUNei = bfUOwn;
     }

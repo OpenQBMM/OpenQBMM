@@ -1,0 +1,19 @@
+sinclude $(GENERAL_RULES)/module-path-user
+
+/* Failsafe - user location */
+ifeq (,$(strip $(FOAM_MODULE_LIBBIN)))
+    FOAM_MODULE_LIBBIN = $(FOAM_USER_LIBBIN)
+endif
+
+QBMM_SRC := ../../../../src
+
+EXE_INC = \
+    -I$(QBMM_SRC)/mappedList \
+    -I$(QBMM_SRC)/quadratureMethods/supportType \
+    -I$(QBMM_SRC)/quadratureMethods/momentSets/lnInclude \
+    -I$(QBMM_SRC)/quadratureMethods/momentInversion/lnInclude
+
+EXE_LIBS = \
+    -L$(FOAM_MODULE_LIBBIN) \
+    -lmomentSets \
+    -lmomentInversion

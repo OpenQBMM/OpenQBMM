@@ -1,0 +1,59 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      enthalpyTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The bubbles of a column, 1, 2 and 3 mm of air, each size rising at its
+// own velocity and at its own sensible enthalpy: 290, 330 and 360 K for a
+// heat capacity of 1007 J/kg/K about 298.15 K, one of them below it
+groups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        enthalpies  (-8207 32071 62276);
+        velocities  ((0.15 0.01 -0.02) (0.25 -0.01 0) (0.3 0.02 0.01));
+    }
+
+    {
+        centre      0.6;
+        width       0.4;
+        weights     (4.1e7 1.2e7 9.1e5);
+        masses      (1.1e-9 7.2e-9 2.5e-8);
+        enthalpies  (12000 -3000 45000);
+        velocities  ((0.12 -0.02 0.01) (0.2 0.0 0.02) (0.33 -0.01 0));
+    }
+);
+
+// The enthalpy every bubble has in the check of a uniform temperature
+uniformEnthalpy 20000;
+
+// The share of the zero-order moment the negligible node of that check
+// carries, below smallVelocityWeight
+negligibleShare 1e-13;
+
+Co              0.5;
+
+// The groups transported on the fluxes of the nodes a solver sets, the
+// enthalpies they leave the cells with bounded on the faces
+scalarBound     yes;
+
+// The same on streams that part and meet, where a cell drains through both
+// of its faces with nothing entering it
+partingStreams  yes;
+
+// ************************************************************************* //

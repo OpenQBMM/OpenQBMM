@@ -1,0 +1,153 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (particles air);
+
+particles
+{
+    residualAlpha   1e-5;
+    minD            1e-4;
+    maxD            1e-2;
+}
+
+air
+{
+    residualAlpha   1e-6;
+    d               5e-5;
+}
+
+pMin    1e3;
+pMax    1e7;
+
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.particles 0.7;
+        maxPartlyDispersedAlpha.particles 0.9;
+        maxFullyDispersedAlpha.air      0.1;
+        maxPartlyDispersedAlpha.air     0.3;
+    }
+}
+
+// The heat the air gives the particles, on its own side at a Nusselt
+// number of the case: the reference takes the same coefficient
+heatTransfer
+(
+    (particles in air)
+    {
+        type            constantNusselt;
+        side            continuous;
+        Nu              20;
+    }
+);
+
+// The pseudo-turbulence of the air in the wakes of the particles: its heat
+// flux is what the case verifies, its stress uniform here and of no effect
+pseudoTurbulence
+(
+    (particles in air)
+    {
+        type            Subramaniam;
+        maxRe           100;
+    }
+);
+
+sigma
+(
+    (particles and air)   0.07
+);
+
+aspectRatio
+(
+    (particles in air)
+    {
+        type            constant;
+        E0              1.0;
+    }
+    (air in particles)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (particles in air)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+    (air in particles)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+    (particles and air)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+// The solver asks for a virtual mass: of no consequence for particles two
+// thousand times heavier than the air
+virtualMass
+(
+    (particles in air)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+fluidMediatedStress
+(
+    (particles in air)
+    {
+        type            none;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (particles in air)
+    {
+        type            none;
+    }
+);
+
+// ************************************************************************* //

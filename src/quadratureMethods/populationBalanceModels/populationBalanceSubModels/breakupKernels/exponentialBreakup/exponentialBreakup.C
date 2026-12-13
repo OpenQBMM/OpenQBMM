@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -91,8 +91,27 @@ Foam::populationBalanceSubModels::breakupKernels::exponentialBreakup::Kb
     const label environment
 ) const
 {
+    FatalErrorInFunction
+        << "The kernel " << typeName << " is written on the diameter of a "
+        << "particle, which the nodes of a quadrature give it"
+        << abort(FatalError);
+
+    return 0;
+}
+
+
+Foam::scalar
+Foam::populationBalanceSubModels::breakupKernels::exponentialBreakup::nodeKb
+(
+    const scalar& abscissa,
+    const scalar& d,
+    const scalar& rho,
+    const label celli,
+    const label environment
+) const
+{
     return Cb_.value()*pos0(abscissa - minAbscissa_)
-            *exp(expCoeff_.value()*pow3(abscissa));
+            *exp(expCoeff_.value()*pow3(d));
 }
 
 // ************************************************************************* //

@@ -1,5 +1,5 @@
-// The density of the thermo, which the mixing model has set to the mean
-// density of its environments where it gives the thermo its state
+// Density of the thermophysical model, which the mixing model sets to the
+// mean density of its environments where it sets the state of the model
 rho = thermo.rho();
 
 // Thermodynamic density needs to be updated by psi*d(p) after the

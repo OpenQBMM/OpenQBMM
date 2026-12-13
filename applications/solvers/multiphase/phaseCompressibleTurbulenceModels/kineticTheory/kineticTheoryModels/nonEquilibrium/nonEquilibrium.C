@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-05  Jeff Heylmun:   Modified to allow for use of anisotropic Gaussian
                             model.
@@ -41,6 +44,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
     defineTypeNameAndDebug(nonEquilibrium, 0);
@@ -52,11 +57,12 @@ namespace kineticTheoryModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::nonEquilibrium::nonEquilibrium
+Foam::denseAG::kineticTheoryModels::nonEquilibrium::nonEquilibrium
 (
     const dictionary& dict,
     const phaseModel& phase
@@ -74,13 +80,13 @@ Foam::kineticTheoryModels::nonEquilibrium::nonEquilibrium
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::nonEquilibrium::~nonEquilibrium()
+Foam::denseAG::kineticTheoryModels::nonEquilibrium::~nonEquilibrium()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::kineticTheoryModels::nonEquilibrium::solve
+void Foam::denseAG::kineticTheoryModels::nonEquilibrium::solve
 (
     const volScalarField& beta,
     const volScalarField& alpha,

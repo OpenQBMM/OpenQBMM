@@ -27,20 +27,23 @@ Application
     Test-MomentAdvection
 
 Description
-    Test the moment reconstruction of the zeta advection scheme.
+    Checks the map from the auxiliary quantities of the zeta advection
+    scheme back to the moments, zetaToMoments and canonicalMomentsToMoments.
 
-    The scheme does not transport moments directly. It maps a moment set onto
-    the zero-order moment and a chain of auxiliary quantities - the zeta chain
-    for a measure with support over R+, the canonical moments for one with
-    support over [0, 1] - reconstructs those on the faces, and maps them back.
-    The map back is zetaToMoments and canonicalMomentsToMoments, and this is
-    what is tested here: whatever else the reconstruction does, the map has to
-    return the moment set it was given when it is handed that set's own
-    auxiliary quantities.
+    The scheme maps a moment set onto its zero-order moment and a chain of
+    auxiliary quantities, the zeta chain for a measure on R+ and the
+    canonical moments for one on [0, 1], reconstructs those on the faces
+    and maps them back to moments. The map back must return the moment set
+    it is given when it is handed that set's own auxiliary quantities: this
+    identity makes the scheme conservative.
 
-    That identity is what makes the scheme conservative, and it is exercised
-    once per face per timestep by the two tutorials that select zeta, so an
-    error in it is an error in every result the scheme produces.
+    Each moment set is built from a quadrature of two to four nodes, and is
+    realizable by construction. The moments recovered from its auxiliary
+    quantities are compared with it at a relative error of 1e-12 for four
+    moments, rising to 1e-9 for eight moments and for abscissae spanning
+    five decades, the round-off of the recursions on such sets. The map is
+    also checked to be linear in the zero-order moment, and to reproduce the
+    moments of a single node, the case of a cell holding one size.
 
 \*---------------------------------------------------------------------------*/
 
@@ -117,9 +120,9 @@ void checkMoments
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-//- Build a moment set from a quadrature, which is realizable by construction,
-//  and compute the auxiliary quantities of it. The realizability check has to
-//  be run before the zeta chain is read, because it is what fills it.
+//- Build a moment set from a quadrature, realizable by construction. Its
+//  zeta chain and canonical moments are filled by nRealizableMoments, which
+//  the caller runs before reading them.
 autoPtr<univariateMomentSet> momentSetFromQuadrature
 (
     const scalarList& weights,
@@ -217,8 +220,7 @@ void testZetaRoundTripOnRPlus()
         "two unequally weighted nodes, four moments"
     );
 
-    // Three nodes, six moments. This is the size at which prod[] is indexed
-    // one past the end of the zeta chain in zetaToMoments
+    // Three nodes, six moments
     checkRoundTrip
     (
         {0.2, 0.5, 0.3}, {0.5, 1.5, 4.0}, 6, supportType::RPlus, 1.0e-11,

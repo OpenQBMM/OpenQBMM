@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace aspectRatioModels
 {
     defineTypeNameAndDebug(TomiyamaAspectRatio, 0);
@@ -44,11 +49,12 @@ namespace aspectRatioModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::aspectRatioModels::TomiyamaAspectRatio::TomiyamaAspectRatio
+Foam::vdf::aspectRatioModels::TomiyamaAspectRatio::TomiyamaAspectRatio
 (
     const dictionary& dict,
     const phasePair& pair
@@ -61,14 +67,14 @@ Foam::aspectRatioModels::TomiyamaAspectRatio::TomiyamaAspectRatio
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::aspectRatioModels::TomiyamaAspectRatio::~TomiyamaAspectRatio()
+Foam::vdf::aspectRatioModels::TomiyamaAspectRatio::~TomiyamaAspectRatio()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::aspectRatioModels::TomiyamaAspectRatio::E
+Foam::vdf::aspectRatioModels::TomiyamaAspectRatio::E
 (
     const label nodei,
     const label nodej

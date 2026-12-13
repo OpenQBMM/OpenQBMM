@@ -1,0 +1,76 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     kineticBubbleFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         60;
+
+deltaT          1e-2;
+
+writeControl    runTime;
+
+writeInterval   5;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  12;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   10;
+
+runTimeModifiable yes;
+
+// Nothing but the water the bubbles push out of the cell as they grow
+// moves: the step is the one of the reaction and the transfer
+adjustTimeStep  no;
+
+maxCo           0.2;
+
+// The state of the water and of the bubbles in the bottom cell, where the
+// water the bubbles displace is at rest, at every step
+functions
+{
+    probes
+    {
+        type            probes;
+        libs            (sampling);
+        writeControl    timeStep;
+        writeInterval   1;
+        fields
+        (
+            O2.gas O2.water H2O2.water T.water T.gas alpha.gas d.gas p
+        );
+        probeLocations
+        (
+            (0.005 0.005 0.005)
+        );
+    }
+}
+
+
+// ************************************************************************* //

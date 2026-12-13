@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     slipProfile
+#
+# Description
+#     The radial slip of bubbles in water in solid-body rotation, on a wedge,
+#     against the balance of their drag with their buoyancy in the
+#     centrifugal field.
+#
+#     The pressure gradient balances the centripetal acceleration of the
+#     water, -grad p = -rho_L u^2/r e_r, u its azimuthal velocity, and a
+#     bubble turning with it, of volume V and added mass Cvm rho_L V, drifts
+#     towards the axis where its drag balances
+#
+#         (rho_L - rho_G) V u^2/r = 3 pi mu d w (1 + 0.15 Re^0.687),
+#
+#     Re = rho_L w d/mu, the drag of Schiller and Naumann. The balance holds
+#     only if the bubbles have the centripetal acceleration of their own
+#     turning: that of their added mass then cancels the added mass of the
+#     water's, which the virtual mass brings in. On a wedge the curvature
+#     terms come from the momentum the two wedge faces of a cell carry, for
+#     the liquid in the convection of its momentum and for the bubbles in
+#     the transport of their moments, whose face values there are the cell
+#     velocities rotated onto the faces. Without them the drive would be
+#     (1 + Cvm) rho_L V u^2/r and the slip 1.45 times this one; counted
+#     twice it would be (1 - Cvm) rho_L V u^2/r and half of it. The Coriolis
+#     acceleration of the drift turns the slip by 2 Omega tau, 0.02, which
+#     changes its radial part by 2e-4.
+#
+#     The slip of the run is that of the node, U.gas.0, against the water,
+#     U.water, both in the latest time of the case, at the radius of the
+#     cells, averaged over the height; the balance is solved at each radius
+#     on the azimuthal velocity of the water there. Next to each cylinder
+#     the bubbles pile up or leave, and the comparison of validationDict is
+#     made over the cells three or more from either wall.
+#
+#     Writes slip.dat and slipBalance.dat, the radius [mm] and the slip
+#     towards the axis [mm/s], and prints their ratio.
+#
+#------------------------------------------------------------------------------
+
+import glob
+import math
+import os
+import re
+
+here = os.path.dirname(os.path.abspath(__file__))
+case = os.path.dirname(here)
+
+rhoL = 998.0 + 1e5/(3000*293.15)    # perfectFluid at 1 bar, 293.15 K
+muL = 1.0e-3
+rhoG = 1.2
+d = 1.0e-4
+
+
+def latestTime():
+    times = []
+
+    for path in glob.glob(os.path.join(case, '[0-9]*')):
+        try:
+            times.append((float(os.path.basename(path)), path))
+        except ValueError:
+            pass
+
+    return max(times)[1]
+
+
+def vectors(path):
+    text = open(path).read()
+    m = re.search(
+        r'internalField\s+nonuniform\s+List<vector>\s*\n?(\d+)\s*\n?\((.*?)\n\)\s*;',
+        text, re.S
+    )
+    return [
+        tuple(float(x) for x in v)
+        for v in re.findall(r'\(([-\d.eE+]+) ([-\d.eE+]+) ([-\d.eE+]+)\)', m.group(2))
+    ]
+
+
+def balance(u, r):
+    """The slip towards the axis that balances the drag, by fixed point"""
+    V = math.pi*d**3/6
+    drive = (rhoL - rhoG)*V*u**2/r
+    w = drive/(3*math.pi*muL*d)
+
+    for i in range(100):
+        Re = rhoL*w*d/muL
+        w = drive/(3*math.pi*muL*d*(1 + 0.15*Re**0.687))
+
+    return w
+
+
+time = latestTime()
+C = vectors(os.path.join(time, 'C'))
+UG = vectors(os.path.join(time, 'U.gas.0'))
+UL = vectors(os.path.join(time, 'U.water'))
+
+# The radial and azimuthal directions in the centre plane of a wedge about
+# y, on which the cell centres lie: x and z
+byRadius = {}
+
+for c, g, l in zip(C, UG, UL):
+    r = c[0]
+    byRadius.setdefault(round(r, 6), []).append((l[0] - g[0], -l[2]))
+
+rows = []
+
+for r in sorted(byRadius):
+    values = byRadius[r]
+    slip = sum(v[0] for v in values)/len(values)
+    u = sum(v[1] for v in values)/len(values)
+    rows.append((r, slip, balance(u, r)))
+
+with open(os.path.join(here, 'slip.dat'), 'w') as f:
+    for r, slip, exact in rows:
+        f.write('%.6g %.8g\n' % (1e3*r, 1e3*slip))
+
+with open(os.path.join(here, 'slipBalance.dat'), 'w') as f:
+    for r, slip, exact in rows:
+        f.write('%.6g %.8g\n' % (1e3*r, 1e3*exact))
+
+# The cells three or more from either cylinder, where the bubbles neither
+# pile up nor leave, as validationDict compares them
+interior = [slip/exact for r, slip, exact in rows if 0.029 < r < 0.046]
+print('Slip towards the axis at %s s, run over balance from 29 to 46 mm: '
+      'from %.5f to %.5f' % (os.path.basename(time), min(interior), max(interior)))
+
+for r, slip, exact in rows[::4]:
+    print('    r = %.2f mm: %.4f mm/s against %.4f' % (1e3*r, 1e3*slip, 1e3*exact))
+
+#------------------------------------------------------------------------------

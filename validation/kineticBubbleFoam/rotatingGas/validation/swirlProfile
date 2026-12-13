@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     swirlProfile
+#
+# Description
+#     The swirl of a gas that is the phase itself, on a wedge, against that
+#     of the drops of water that drive it.
+#
+#     The gas fills 0.95 of the volume and starts at rest; the drops of
+#     50 um, 0.05 of it, start in solid-body rotation. Their drag turns the
+#     gas within a few of its relaxation times, rho_G alpha_G/K ~ 2e-4 s,
+#     and from then on the two turn together while the drops, thrown
+#     outwards, carry their angular momentum to larger radii. Where the gas
+#     is the phase itself its velocity is the one its face fluxes give, and
+#     its azimuthal velocity the one of its two wedge faces: taken from the
+#     velocity of the last prediction, the swirl of the gas never changed,
+#     and the gas stayed at rest while the drops lost three quarters of
+#     their swirl to it in 10 ms.
+#
+#     The azimuthal velocity of the node of the gas, U.gas.0, and of the
+#     water, U.water, at the latest time of the case, at the radius of the
+#     cells, averaged over the height.
+#
+#     Writes swirlGas.dat and swirlWater.dat, the radius [mm] and the
+#     azimuthal velocity [m/s], and prints their ratio.
+#
+#------------------------------------------------------------------------------
+
+import glob
+import os
+import re
+
+here = os.path.dirname(os.path.abspath(__file__))
+case = os.path.dirname(here)
+
+
+def latestTime():
+    times = []
+
+    for path in glob.glob(os.path.join(case, '[0-9]*')):
+        try:
+            times.append((float(os.path.basename(path)), path))
+        except ValueError:
+            pass
+
+    return max(times)[1]
+
+
+def vectors(path):
+    text = open(path).read()
+    m = re.search(
+        r'internalField\s+nonuniform\s+List<vector>\s*\n?(\d+)\s*\n?\((.*?)\n\)\s*;',
+        text, re.S
+    )
+    return [
+        tuple(float(x) for x in v)
+        for v in re.findall(r'\(([-\d.eE+]+) ([-\d.eE+]+) ([-\d.eE+]+)\)', m.group(2))
+    ]
+
+
+time = latestTime()
+C = vectors(os.path.join(time, 'C'))
+UG = vectors(os.path.join(time, 'U.gas.0'))
+UL = vectors(os.path.join(time, 'U.water'))
+
+# On a wedge about y, in the plane of the cell centres: the azimuthal
+# direction is -z, the one of the walls' rotation
+byRadius = {}
+
+for c, g, l in zip(C, UG, UL):
+    byRadius.setdefault(round(c[0], 6), []).append((-g[2], -l[2]))
+
+rows = []
+
+for r in sorted(byRadius):
+    values = byRadius[r]
+    rows.append((
+        r,
+        sum(v[0] for v in values)/len(values),
+        sum(v[1] for v in values)/len(values)
+    ))
+
+with open(os.path.join(here, 'swirlGas.dat'), 'w') as f:
+    for r, gas, water in rows:
+        f.write('%.6g %.8g\n' % (1e3*r, gas))
+
+with open(os.path.join(here, 'swirlWater.dat'), 'w') as f:
+    for r, gas, water in rows:
+        f.write('%.6g %.8g\n' % (1e3*r, water))
+
+ratios = [gas/water for r, gas, water in rows]
+print('Swirl of the gas over that of the drops at %s s: from %.5f to %.5f'
+      % (os.path.basename(time), min(ratios), max(ratios)))
+
+#------------------------------------------------------------------------------

@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2017-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -22,23 +22,43 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::kineticTheoryModels::conductivityModels::KongFox
+    Foam::denseAG::kineticTheoryModels::conductivityModels::KongFox
 
 Description
+    Granular conductivity of Kong and Fox, which accounts for the relaxation
+    of the particle velocity fluctuations by drag and by collisions:
+    \f[
+        \kappa = \frac{5}{2} \rho \Theta
+        \frac{1 + \frac{12}{5} \eta^2 (4 \eta - 3) \alpha g_0}
+        {3 \tau_p^{-1} + 4 \eta (41 - 33 \eta) \tau_c^{-1}}
+    \f]
+    with \f$ \eta \f$, \f$ \tau_p \f$ and \f$ \tau_c \f$ as in the
+    viscosity model of Kong and Fox.
+
+    Reference
+    \verbatim
+        "A solution algorithm for fluid-particle flows across all flow
+        regimes"
+        B Kong, R O Fox
+        Journal of Computational Physics
+        Volume 344, Pages 575-594, 2017
+    \endverbatim
 
 SourceFiles
-    KongFox.C
+    KongFoxConductivity.C
 
 \*---------------------------------------------------------------------------*/
 
-#ifndef KongFox_H
-#define KongFox_H
+#ifndef KongFoxConductivity_H
+#define KongFoxConductivity_H
 
 #include "conductivityModel.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
 namespace kineticTheoryModels
 {
@@ -72,6 +92,7 @@ public:
 
     // Member Functions
 
+        //- Return the granular conductivity [kg/m/s]
         tmp<volScalarField> kappa
         (
             const phaseModel& alpha1,
@@ -88,6 +109,7 @@ public:
 
 } // End namespace conductivityModels
 } // End namespace kineticTheoryModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

@@ -30,10 +30,12 @@
 #     how they came out: whether each case ran, how far it sits from its
 #     reference data, and whether it still matches its baseline.
 #
-#     The tiers are described in validation/validationTiers: -quick runs the
-#     short cases in minutes, -baselines every case with a baseline in a few
-#     hours, -complete every case that is not run by hand, in a night.
-#     -list prints the cases of the tier and runs nothing.
+#     The tiers are drawn from validation/validationTiers, which lists the
+#     long cases and those run by hand: -quick runs every case that is
+#     neither, -baselines every case with a baseline not run by hand,
+#     -complete every case not run by hand. A case inside another is run by
+#     the one that holds it. -list prints the cases of the tier and runs
+#     nothing.
 #
 #     The cases are copied into a directory of their own, <runDir>, by
 #     default qbmmValidate/<tier>-<date> under $FOAM_RUN, and run there with
@@ -79,12 +81,14 @@ tiers = ('quick', 'baselines', 'complete')
 
 
 def say(message):
+    """Print a message of the script"""
     print("qbmmValidate: %s" % message, flush=True)
 
 
 # * * * * * * * * * * * * * * * * Selection * * * * * * * * * * * * * * * * #
 
 def readTiers():
+    """The patterns of the long cases and of the cases run by hand"""
     entries = foamDict.read(os.path.join(top, 'validation', 'validationTiers'))
 
     def patterns(key):
@@ -96,6 +100,8 @@ def readTiers():
 
 
 def matches(path, patterns):
+    """Whether a case, or a directory above it, matches one of the
+    patterns"""
     return any(
         fnmatch.fnmatch(path, p) or fnmatch.fnmatch(path, p + '/*')
         for p in patterns
@@ -260,6 +266,7 @@ def run(jobs, cores):
 
 
 def duration(seconds):
+    """A duration in seconds, minutes or hours"""
     if seconds < 60:
         return "%.0f s" % seconds
     if seconds < 3600:
@@ -337,8 +344,8 @@ def main(argv):
         sys.stderr.write("qbmmValidate: %s\n" % e)
         return 2
 
-    # The report needs matplotlib, which is better known before a night of
-    # runs than after it
+    # The report needs matplotlib: check for it before the cases run rather
+    # than after
     try:
         from qbmm import plotting                             # noqa: F401
     except ImportError as e:

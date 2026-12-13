@@ -27,162 +27,106 @@ Class
     Foam::mixingSubModels::reactionModels::chemistry
 
 Description
-    The chemistry of OpenFOAM solved in every environment of the mixture
+    Chemistry of OpenFOAM integrated in every environment of the mixture
     fraction.
 
     The compositions conditioned on the mixture fraction are the mass
-    fractions of the species of the reacting thermo of the case, in the
-    order of its species list: the composition j of the quadrature is the
-    species j, and the quadrature must carry as many compositions as the
-    thermo has species, which the model checks. The moment fields keep
-    their index names; the species are named only where OpenFOAM names
-    them, in the thermophysical properties, the reactions and the thermo
-    files of the case, which are the same files a reacting solver reads.
+    fractions of the species of the reacting thermo, in the order of its
+    species list: the quadrature carries one composition per species. The
+    thermophysical properties, the reactions and chemistryProperties are
+    those of a reacting solver.
 
-    An environment reacts as one cell of a reacting solver does, on its own
-    state: the concentrations of its species, c_j = rho_i Y_ij / W_j, with
-    rho_i the density of the environment at its own temperature and
-    composition and the pressure of the cell, its temperature T_i and the
-    pressure. The state is advanced over the time step of the case by the
-    ODE solver of the odeCoeffs sub-dictionary of chemistryProperties,
-    working on the derivatives the chemistry model of OpenFOAM gives for
-    its species and its temperature: the reaction rates of the mechanism,
-    and the temperature at constant pressure with no heat exchanged, so
-    that the enthalpy of an environment is what the reaction conserves.
-    Which chemistry model OpenFOAM builds, and with which chemistry solver,
-    is what chemistryType selects, as in any reacting case; the
-    integration here always uses odeCoeffs, whatever that solver is, and
-    keeps for every environment of every cell its own estimate of the
-    chemical time step, started at initialChemicalTimeStep and never above
-    maxChemicalTimeStep. An environment below Treact does not react. The
-    mass fractions written back are the concentrations normalised by the
-    mass they carry, so that their sum stays one whatever round-off the
-    integration leaves.
+    Every environment i reacts as one cell of a reacting solver, on its own
+    state: the concentrations
+    \f[
+        c_{ij} = \frac{\rho_i Y_{ij}}{W_j},
+    \f]
+    its temperature \f$T_i\f$ and the pressure p of the cell, with
+    \f$\rho_i\f$ the density at \f$(p, T_i, Y_i)\f$. The ODE solver of
+    odeCoeffs in chemistryProperties, whatever the chemistry solver
+    chemistryType selects, advances this state over the time step on the
+    derivatives of the chemistry model of OpenFOAM, at constant pressure and
+    with no heat exchanged, so that the reaction conserves the enthalpy of
+    the environment. Every environment keeps its own chemical time step,
+    started at initialChemicalTimeStep and bounded by maxChemicalTimeStep;
+    an environment below Treact does not react. The mass fractions after
+    the integration are the concentrations normalised by the mass they
+    carry.
 
-    The compositions of a node are the conditional means that reproduce the
-    moments, which are the compositions of the fluid at the mixture
-    fraction of the node only where they are smooth in it. A fast reaction
-    makes them piecewise linear, with a corner at stoichiometry, and
-    transport mixes the moments of neighbouring cells: the conditional
-    means of the result come out below zero on one side of the corner, by
-    far more than round-off. What is wrong in such a node is one thing
-    only. Whatever the reactions conserve is linear in the mixture
-    fraction, and the conditional means reproduce anything linear exactly,
-    so the node has the atoms and the enthalpy of its mixture fraction:
-    it is the unreacted mixture there plus some progress of the reactions,
-    and it is the progress that is off. This is the picture of a mixture
-    fraction and a progress variable, in which the states the fluid can
-    have lie, for one reaction, in a triangle whose sides are the species
-    that reach zero: the mixing line, where there is no product, and the
-    lean and the rich side, where a reactant is exhausted.
+    The temperature of an environment is the closure selected by
+    temperature:
+    - isothermal: the temperature of the cell, held while the environment
+      reacts, so that the heat of reaction changes nothing;
+    - linearEnthalpy: the temperature at which the composition has the
+      enthalpy linear in the mixture fraction between the streams at
+      xi = 0 and xi = 1, which is the enthalpy mixing alone gives with
+      adiabatic walls, no radiation and equal diffusivities of heat and
+      species;
+    - conditionalEnthalpy: the temperature at which the composition has the
+      enthalpy of the node, the last scalar of the distribution, conditioned
+      on the mixture fraction and transported and mixed with the
+      compositions.
+    The enthalpy is absolute, so the heat of reaction raises the
+    temperature.
 
-    A node outside that region is projected onto its boundary along the
-    reactions, before it reacts: the model finds the smallest change of
-    composition, a combination of the changes the reactions of the
-    mechanism make, that leaves no species negative. The mixture fraction,
-    the weight, the atoms and the enthalpy of the node are untouched, and
-    its mass fractions still sum to one; what changes is how far the
-    reactions have gone, which the chemistry then decides anyway. There is
-    always such a composition, the unreacted mixture being one, and with
-    one reaction it is the clamp of the progress variable. The
-    stoichiometry is the one of the reactions the chemistry model of
-    OpenFOAM integrates, read from it, so it holds whatever file the
-    mechanism came from; the streams are not needed. The model asks the
-    inversion not to clip the compositions, a repair of one node on its
-    own that creates the species it clips and takes them, once the mass
-    fractions are normalised, from the most abundant one. How many
-    environments were projected in a time step is reported.
+    Where a fast reaction makes the compositions piecewise linear in the
+    mixture fraction, the conditional means that reproduce the moments can
+    give a node negative mass fractions. The atoms and the enthalpy of such
+    a node, linear in the mixture fraction, are exact; its progress of
+    reaction is not. Before it reacts, the node is projected onto the
+    compositions the reactions allow, by the smallest change in the span of
+    the reactions that leaves no species negative:
+    \f[
+        \min_z |z|^2
+        \quad \mathrm{with} \quad
+        Y_j + \sum_k B_{kj} z_k \ge 0,
+    \f]
+    where \f$B_k\f$ is an orthonormal basis of the changes of composition
+    of the reactions of the mechanism, read from the chemistry model. The
+    mixture fraction, the weight, the atoms and the enthalpy of the node are
+    unchanged; with one reaction the projection is the clamp of the progress
+    variable. The compositions of this model are not clipped by the
+    inversion.
 
-    What the projection cannot bring back is not a progress of the
-    reactions: a species no reaction touches below zero, or mass fractions
-    that do not sum to one. The moments do not say such a thing, since
-    what no reaction changes is linear in the mixture fraction and is
-    reproduced exactly; the solve for the conditional means does, where
-    mixing has drawn the nodes of a cell together and it has become
-    ill-conditioned, so that it amplifies the tolerance the moments were
-    solved to into values of order one at the lightest nodes. Every node
-    of such a cell takes the mean composition of the cell, and its mean
-    enthalpy where the enthalpy is carried. The means are the moments,
-    which are kept, and the mass fractions sum to one; what is given up is
-    a conditional structure the nodes no longer resolve. A cell is taken
-    as such where, after the projection, a mass fraction is below
-    -unusableTolerance or their sum is further than that from one: 1e-3
-    unless the dictionary of the model says otherwise. It is not a
-    tolerance on round-off: the conditional means of a sound cell carry
-    the error the moment equations were solved to, amplified as its nodes
-    approach each other, 1e-6 to 1e-4 with the tolerances the cases use,
-    and what is unusable is of order one. The number of such cells in a
-    time step is reported.
+    A cell in which, after the projection, a mass fraction is below
+    -unusableTolerance or their sum differs from one by more than
+    unusableTolerance has ill-conditioned conditional means: every node of
+    the cell takes the mean composition of the cell, and its mean enthalpy
+    where the enthalpy is carried. The means, which are moments, are kept.
+    unusableTolerance is a numerical choice, 1e-3 by default, above the
+    error of the conditional means of a well-conditioned cell.
 
-    The temperature of an environment is a closure of the model,
-    selected by temperature:
-    - isothermal: every environment is at the temperature of the cell,
-      which the model leaves as the case gives it, and stays at it while
-      it reacts: the temperature equation of the chemistry model is
-      switched off, so that the heat of reaction changes nothing;
-    - linearEnthalpy: the enthalpy of an environment is linear in the
-      mixture fraction between the enthalpies of the streams at xi = 0 and
-      xi = 1, which is what mixing alone gives when nothing else changes
-      the enthalpy: adiabatic walls, no radiation, and heat and species
-      diffusing alike. The streams are given by their temperature and
-      composition, and the temperature of an environment is the one at
-      which its composition has that enthalpy. The absolute enthalpy is
-      used, so that the heat of reaction is what raises the temperature.
-    - conditionalEnthalpy: the enthalpy of an environment is a coordinate
-      of the distribution, the last of its scalars, conditioned on the
-      mixture fraction as the compositions are, transported and mixed with
-      them, and read from the node; the temperature of an environment is
-      again the one at which its composition has that enthalpy. The
-      reaction does not change it. Where the enthalpy moments start and
-      enter linear in the mixture fraction between the streams, and
-      nothing else acts on them, this closure and linearEnthalpy give the
-      same environments, since mixing keeps a linear relation linear.
+    After the reaction the moments are rebuilt from the nodes and the thermo
+    receives the mean state of the cell: the mass fractions weighted by the
+    nodes, the mean temperature of the environments, which isothermal
+    environments hold at the temperature of the cell, and its enthalpy at
+    the mean composition. The boundary conditions of the enthalpy are
+    evaluated from this state, so that the boundaries of the thermo follow
+    the cells as with an energy equation. A thermo that holds its density
+    takes the mean density of the environments,
+    \f[
+        \frac{1}{\rho} = \frac{\sum_i w_i/\rho_i}{\sum_i w_i},
+    \f]
+    since the weights are fractions of the mass of the fluid. With the
+    chemistry switched off the environments do not react, and the mean state
+    is still given to the thermo.
 
-    The temperature of every environment is kept in a field named after
-    the node, T.node0.mixing for the first node of the distribution
-    mixing, beside the weight and the abscissae of the node, which hold
-    its mixture fraction and its compositions: weight.node0.mixing,
-    abscissa0.node0.mixing for the mixture fraction, abscissa1.node0.mixing
-    for the first composition. None of them is written with the time
-    directories, but all are registered, so the probes function object
-    samples them by name, and the writeObjects function object writes
-    them when a case wants them on disk.
+    The temperature of every environment is the registered field
+    T.\<node name\>, as T.node0.mixing, not written with the time directories.
+    The debug switch chemistry prints the state of every environment before
+    and after it reacts.
 
-    Once the environments of a cell have reacted, the moments are rebuilt
-    from the nodes, exactly, and the mean state of the cell is given to the
-    thermo, so that the properties of the fluid follow the quadrature:
-    the mass fraction fields of the species receive the mean composition,
-    the mean over the environments weighted by the nodes, and, unless the
-    environments are isothermal, the energy field receives the enthalpy of
-    the mean temperature, the mean of the temperatures of the
-    environments. The model then corrects the thermo, and, where the
-    thermo holds its density, which a rho-based one does, sets it to the
-    mean density of the environments: the weights are fractions of the
-    mass of the fluid, so it is the specific volumes that average, 1/rho =
-    sum_i w_i/rho_i. That density is what the pressure equation of a
-    solver of variable density reads, so the flow expands with the
-    environments and not with the mean state, whose density is not theirs.
-    With the chemistry switched off in chemistryProperties the environments
-    do not react, and the mean state is given to the thermo all the same:
-    the mixing of streams of different temperature and composition changes
-    the density with no reaction at all.
-
-    The cost is that of one cell of a reacting solver for every
-    environment, so a cell costs n times what it costs reactingFoam with
-    the same mechanism and the same ODE solver.
-
-    The case needs what a reacting solver needs: a thermo with a
-    reactingMixture, whose species fields are initialised from Ydefault
-    or one file per species, the reactions and thermo files it names, and
-    chemistryProperties. The model itself reads:
-
+Usage
+    The case needs a thermo with a reactingMixture, its reactions and thermo
+    files, and chemistryProperties. The model reads:
     \verbatim
     reaction
     {
-        reactionModel   chemistry;
-        temperature     linearEnthalpy;     // isothermal | linearEnthalpy
-                                            // | conditionalEnthalpy
-        streams                             // with linearEnthalpy
+        reactionModel       chemistry;
+        temperature         linearEnthalpy;     // isothermal | linearEnthalpy
+                                                // | conditionalEnthalpy
+        unusableTolerance   1e-3;               // optional
+        streams                                 // with linearEnthalpy
         {
             xi0 { T 293; Y { O2 0.23; N2 0.77; } }
             xi1 { T 293; Y { CH4 1; } }
@@ -191,10 +135,11 @@ Description
     \endverbatim
 
     The mass fractions of a stream are given by species name, those not
-    given are zero, and they must sum to one.
+    given are zero, and they sum to one.
 
-    With the debug switch chemistry on, the state of every environment is
-    printed before and after it reacts.
+Note
+    A cell costs n times the cost of a cell of reactingFoam with the same
+    mechanism and ODE solver, n the number of nodes.
 
 SourceFiles
     chemistry.C
@@ -361,10 +306,15 @@ private:
         //- The composition of an environment
         scalarField Y_;
 
-        //- What the clamp and the normalisation that follow the projection
-        //  removed in a time step, accumulated for the debug output
+        //- Weighted negative mass the clamp after the projection removes
+        //  in a time step, for the debug output
         scalar debugNegative_;
+
+        //- Most negative mass fraction the clamp removes in a time step
         scalar debugWorstNegative_;
+
+        //- Weighted departure of the sum of the mass fractions from one
+        //  in a time step, for the debug output
         scalar debugSum_;
 
         //- An orthonormal basis of the changes of composition the
@@ -475,17 +425,16 @@ public:
             return temperature_;
         }
 
-        //- The model brings back the nodes the moments give outside the
-        //  compositions the reactions allow
+        //- True: the model projects the compositions of the nodes onto
+        //  those the reactions allow
         virtual bool projects() const
         {
             return true;
         }
 
-        //- Project a composition with negative mass fractions onto the
-        //  boundary of the compositions the reactions allow: the smallest
-        //  change along the reactions that leaves none negative. Returns
-        //  whether the composition was changed
+        //- Project a composition with negative mass fractions by the
+        //  smallest change along the reactions that leaves none negative;
+        //  return whether the composition was changed
         bool project(scalarField& Y) const;
 
         //- The temperature of every environment

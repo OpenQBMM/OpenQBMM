@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace liftModels
 {
     defineTypeNameAndDebug(noLift, 0);
     addToRunTimeSelectionTable(liftModel, noLift, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::liftModels::noLift::noLift
+Foam::denseAG::liftModels::noLift::noLift
 (
     const dictionary& dict,
     const phasePair& pair
@@ -55,13 +61,13 @@ Foam::liftModels::noLift::noLift
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::liftModels::noLift::~noLift()
+Foam::denseAG::liftModels::noLift::~noLift()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::liftModels::noLift::Cl
+Foam::tmp<Foam::volScalarField> Foam::denseAG::liftModels::noLift::Cl
 (
     const label nodei,
     const label nodej
@@ -89,7 +95,7 @@ Foam::tmp<Foam::volScalarField> Foam::liftModels::noLift::Cl
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::liftModels::noLift::F
+Foam::tmp<Foam::volVectorField> Foam::denseAG::liftModels::noLift::F
 (
     const label nodei,
     const label nodej
@@ -117,7 +123,7 @@ Foam::tmp<Foam::volVectorField> Foam::liftModels::noLift::F
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::liftModels::noLift::Ff
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::liftModels::noLift::Ff
 (
     const label nodei,
     const label nodej

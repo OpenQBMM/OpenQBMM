@@ -140,15 +140,17 @@ const Foam::scalarList& Foam::univariateMomentSet::canonicalMoments() const
 
 bool Foam::univariateMomentSet::isDegenerate() const
 {
-    // Checking if moments of order higher than zero are null. A moment is
-    // null when it vanishes relative to the zero-order moment within the
-    // tolerance used for the zeta_k, which for the first moment is the
-    // condition zeta_0 <= smallZeta of the realizability check: the moments
-    // scale with the mass of the measure, so a fixed threshold would declare
-    // a small enough amount of any distribution degenerate.
-    // The case when m0 = 0 is already managed.
-    // Note: the elements are read through the const access operator of the
-    // base class, so that the realizability check is not invalidated.
+    // A set is degenerate when its measure sits at the origin within the
+    // tolerance of the zetas: every moment beyond the zeroth is within
+    // smallZeta of zero relative to the zeroth. For the first moment this
+    // is zeta_0 <= smallZeta. The test is on m_k/m_0 and not on the ratio
+    // of two successive moments, of order one at the origin, which cannot
+    // tell the round-off of a set at the origin from a measure. A
+    // population of bubbles whose mean mass is below smallZeta counts as
+    // none, and the mass it held is dropped; a case whose bubbles dissolve
+    // below that mass sets smallZeta below it. The elements are read
+    // through the const access operator of the base class, so that the
+    // realizability check is not invalidated.
     const scalar m0 = mag(scalarList::operator[](0));
 
     for (label momenti = 1; momenti < size(); momenti++)

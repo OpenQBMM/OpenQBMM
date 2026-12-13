@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Seven and a half diameters of 1 mm particles along x, the length of the
+// PR-DNS at a tenth of particles, in cells of an eighth of a diameter
+convertToMeters 1;
+
+vertices
+(
+    (0      0     0    ) (0.0075 0     0    ) (0.0075 0.001 0    ) (0      0.001 0    )
+    (0      0     0.001) (0.0075 0     0.001) (0.0075 0.001 0.001) (0      0.001 0.001)
+);
+
+blocks ( hex (0 1 2 3 4 5 6 7) (60 1 1) simpleGrading (1 1 1) );
+
+edges ();
+
+boundary
+(
+    inlet  { type patch; faces ((0 4 7 3)); }
+    outlet { type patch; faces ((1 2 6 5)); }
+);
+
+mergePatchPairs ();
+
+// ************************************************************************* //

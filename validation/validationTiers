@@ -39,13 +39,41 @@ long
     "validation/oneWayCoupledVdfTransportFoam/spray1D/*"
     // Five minutes: ten thousand steps, its time step being held to 1e-3 s
     "tutorials/pbeTransportFoam/mixingPopulationBalance"
+
+    // Four minutes: the chemistry of the liquid, solved in every cell at
+    // every step
+    "validation/kineticBubbleFoam/CO2NaOHColumn"
+
+    // Two hours: 30 s of Taylor-Couette flow from rest, the spin-up of its
+    // core, at steps of about 1e-3 s; on a Reynolds stress model of the
+    // water, which needs OpenFOAM patched (doc/openfoam-v2606-rsm-grouped-
+    // fields.patch), and stops at its start without
+    "validation/kineticBubbleFoam/TaylorCouette"
+
+    // Half an hour on eight processors: 5 s of a Taylor-Couette reactor
+    // from rest, its population balance solved in every cell at steps of
+    // 1e-3 s
+    "tutorials/buoyantPbePimpleFoam/TaylorCouette"
+
 );
 
 // Cases no tier runs, which are run by hand
 manual
 (
-    // The cases are unstable and have to be restarted by hand
-    "validation/polydisperseBubbleFoam/*"
+    // The columns take some 15 h each to average their fields (the 3D
+    // Pfleger far more, on eight processors), to be run on a cluster, and
+    // the shock tube some minutes to hours on its four meshes; the column
+    // sparged with hot air, a minute, is quick
+
+    // Six hours on four processors: subcooled boiling along a heated
+    // channel, three transits of the water at a Courant number of 0.05,
+    // which the lateral motion of the bubbles across the wall cells needs
+    "validation/kineticBubbleFoam/Bartolomei"
+    "validation/kineticBubbleFoam/Pfleger/*"
+    "validation/kineticBubbleFoam/shockTube/*"
+    // Ten hours on eight processors for the 30 s its mass transfer
+    // coefficient is fitted on
+    "validation/kineticBubbleFoam/ChenBrooks"
 
     // Five million steps at 1e-3 s, and a time directory every second
     "validation/oneWayCoupledVdfTransportFoam/SerraTaylorCouette"

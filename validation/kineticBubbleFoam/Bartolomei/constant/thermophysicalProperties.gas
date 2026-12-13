@@ -1,0 +1,53 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Steam at 4.5 MPa and its saturation temperature, 530.6 K: a perfect gas
+// (22.7 kg/m^3 in the tables, 18.4 as a perfect gas) with the heat capacity
+// of the saturated vapour, and the enthalpy of formation that gives it the
+// latent heat of the tables, 1.676e6 J/kg at saturation, over the water
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+species (H2O);
+
+H2O
+{
+    specie
+    {
+        molWeight   18.015;
+    }
+    thermodynamics
+    {
+        Cp          4228;
+        Hf          1.776e6;
+    }
+    transport
+    {
+        mu          1.77e-5;
+        Pr          1.42;
+    }
+}
+
+// ************************************************************************* //

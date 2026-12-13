@@ -1,0 +1,26 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# No vapour at the start
+runStep generateMoments
+
+runStep decomposePar
+runStepParallel kineticBubbleFoam
+runStep reconstructPar -latestTime
+
+# The void fraction across the channel at the stations of the experiment
+runStep postProcess -func sampleDict -latestTime
+
+# Its average over the width against the measurements, and the figures
+validation/voidProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

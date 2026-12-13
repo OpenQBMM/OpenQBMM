@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2022 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,7 +30,17 @@ Application
     reconstructPointDistribution
 
 Description
-    Reconstructs a number density function in a point.
+    Reconstructs the number density function of a univariate distribution at
+    points from its moments, by the extended quadrature method of moments
+    (EQMOM).
+
+    For each phase listed in system/pointDistributionDict, the moments, or
+    their means (moment.\<orders\>.\<phase\>Mean) with useMean, are sampled at
+    the probes of the phase. The largest odd number of realizable moments is
+    inverted with the extendedMomentInversion of
+    constant/quadratureProperties.\<phase\>, and the density, divided by the
+    moment of order zero, is written at nSamples points (100 by default)
+    between xMin and xMax, by default the range of the secondary abscissae.
 
 \*---------------------------------------------------------------------------*/
 
@@ -57,10 +67,9 @@ int main(int argc, char *argv[])
     #include "setRootCase.H"
     #include "createTime.H"
 
-    // List of times
+    // The latest time, or the one closest to the option -time
     instantList Times = runTime.times();
 
-    // Default to latest time
     label startTime = Times.size() - 1;
 
     if (args.found("time"))
@@ -114,7 +123,7 @@ int main(int argc, char *argv[])
             )
         );
 
-        // The inversion the case selects owns its moment set
+        // Moment orders and node indexes of the inversion the case selects
         labelListList momentOrders;
         labelListList nodeIndexes;
 
@@ -135,7 +144,7 @@ int main(int argc, char *argv[])
                 nMoments + 1
             );
 
-        // CreateProbes and probesDict
+        // Probes of the phase and directory of their output
         fileName probeDir;
         fileName probeSubDir = phaseName + "Probes";
         probes mProbes(probeSubDir, runTime, probesDict);
@@ -165,19 +174,19 @@ int main(int argc, char *argv[])
         mkDir(probeDir);
 
         unsigned int p = IOstream::defaultPrecision() + 7;
-        OFstream* outputFile = NULL;
+        autoPtr<OFstream> outputFile;
 
         if (Pstream::master())
         {
-            outputFile = new OFstream(probeSubDir/"quadrature");
+            outputFile.reset(new OFstream(probeDir/"quadrature"));
 
-            (*outputFile)  << "# Quadrature" << nl
+            outputFile() << "# Quadrature" << nl
                         << '#' << setw(p - 1)
                         << "abscissae" << ' ' << setw(p - 9)
                         << "n" << endl;
         }
 
-        // Create moment set where each entry is the list of probed moments
+        // Values of every moment at the probes
         mappedList<scalarList> momentProbes
         (
             nMoments,
@@ -185,7 +194,7 @@ int main(int argc, char *argv[])
             scalarList(nProbes)
         );
 
-        // Read moments in from fields and copy probed location
+        // Sample the moment fields at the probes
         forAll(momentOrders, mi)
         {
             const labelList& momentOrder = momentOrders[mi];
@@ -230,9 +239,6 @@ int main(int argc, char *argv[])
             #endif
         }
 
-        scalarListList weights(nProbes);
-        scalarListList abscissae(nProbes);
-
         for (label probei = 0; probei < nProbes; ++probei)
         {
             autoPtr<extendedMomentInversion> EQMOM
@@ -259,7 +265,8 @@ int main(int argc, char *argv[])
                     momentProbes(momentOrders[mi])[probei];
             }
 
-            //- Guarentee EQMOM is used by setting an odd number of moments
+            // EQMOM inverts an odd number of moments: the moments beyond the
+            // largest odd number of realizable ones are zeroed
             label nRealizableMoments = moments.nRealizableMoments();
 
             if (nRealizableMoments % 2 == 0)
@@ -272,7 +279,6 @@ int main(int argc, char *argv[])
                 moments(momentOrders[mi][0]) = 0.0;
             }
 
-            //- Invert moments
             EQMOM->invert(moments);
 
             const scalarRectangularMatrix& sAbscissae
@@ -280,7 +286,8 @@ int main(int argc, char *argv[])
                 EQMOM->secondaryAbscissae()
             );
 
-            //- COnstruct sample distribution
+            // Density at nSamples points between xMin and xMax, divided by
+            // the moment of order zero
             scalarField x(nSamples, Zero);
 
             scalar xMax =
@@ -302,7 +309,7 @@ int main(int argc, char *argv[])
             {
                 forAll(w, i)
                 {
-                    (*outputFile)  << ' ' << setw(p) << x[i]
+                    outputFile() << ' ' << setw(p) << x[i]
                                 << ' ' << setw(p) << w[i]
                                 << endl;
                 }

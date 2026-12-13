@@ -36,6 +36,11 @@ autoPtr<phaseModel> dilutePhase
     )
 );
 
+// The fluid fills the volume the dilute phase leaves; the drag models read
+// its fraction
+volScalarField& alphaFluid = fluid;
+alphaFluid = 1.0 - dilutePhase();
+
 autoPtr<phasePair> pair
 (
     new orderedPhasePair

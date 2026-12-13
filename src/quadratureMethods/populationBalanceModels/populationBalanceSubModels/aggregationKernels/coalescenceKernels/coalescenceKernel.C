@@ -8,7 +8,7 @@
     Code created 2017-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -50,6 +50,24 @@ namespace aggregationKernels
 }
 }
 }
+
+
+// * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
+
+Foam::dictionary
+Foam::populationBalanceSubModels::aggregationKernels::coalescence::modelDict
+(
+    const dictionary& dict,
+    const word& coeffsName
+)
+{
+    dictionary modelDict(dict);
+    modelDict.merge(dict.subOrEmptyDict(coeffsName));
+
+    return modelDict;
+}
+
+
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::populationBalanceSubModels::aggregationKernels::coalescence::
@@ -61,15 +79,46 @@ coalescence
 :
     aggregationKernel(dict, mesh),
     continuousPhase_(dict.lookup("continuousPhase")),
+    frequencyDict_(modelDict(dict, "frequencyCoeffs")),
+    efficiencyDict_(modelDict(dict, "efficiencyCoeffs")),
     frequency_
     (
-        coalescenceFrequencyKernel::New(dict, mesh, continuousPhase_)
+        coalescenceFrequencyKernel::New
+        (
+            frequencyDict_,
+            mesh,
+            continuousPhase_
+        )
     ),
     efficiency_
     (
-        coalescenceEfficiencyKernel::New(dict, mesh, continuousPhase_)
+        coalescenceEfficiencyKernel::New
+        (
+            efficiencyDict_,
+            mesh,
+            continuousPhase_
+        )
     )
-{}
+{
+    if
+    (
+        dict.found("C1")
+     && (
+            !dict.subOrEmptyDict("frequencyCoeffs").found("C1")
+         || !dict.subOrEmptyDict("efficiencyCoeffs").found("C1")
+        )
+    )
+    {
+        WarningInFunction
+            << "C1 of the dictionary of the coalescence kernel goes to its "
+            << "frequency " << frequencyDict_.get<word>("frequency")
+            << " and its efficiency " << efficiencyDict_.get<word>("efficiency")
+            << ", except where frequencyCoeffs or efficiencyCoeffs gives "
+            << "one." << nl
+            << "    Give C1 in the sub-dictionary of the model it belongs to."
+            << nl << endl;
+    }
+}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
@@ -84,6 +133,11 @@ Foam::populationBalanceSubModels::aggregationKernels::coalescence::
 void Foam::populationBalanceSubModels::aggregationKernels::coalescence::
 preUpdate()
 {
+    if (!frequency_->requiresUpdate() && !efficiency_->requiresUpdate())
+    {
+        return;
+    }
+
     const fluidThermo& thermo =
         mesh_.lookupObject<fluidThermo>
         (

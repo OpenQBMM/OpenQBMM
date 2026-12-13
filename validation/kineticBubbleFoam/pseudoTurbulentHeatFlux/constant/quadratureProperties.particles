@@ -1,0 +1,50 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fieldMomentInversion    basicMultivariateFieldMomentInversion;
+
+// One node of particles, with their enthalpy
+basicMultivariateMomentInversion
+{
+    type                monoKinetic;
+    nSizeMoments        2;
+    nScalars            1;
+    nVelocityDimensions 3;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+        smallM0                     1e-6;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection firstOrderKinetic;
+
+    // The particles stay where they are: nothing enters or leaves
+    inlet
+    {
+        type    noFlux;
+    }
+    outlet
+    {
+        type    noFlux;
+    }
+}
+
+// ************************************************************************* //

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace virtualMassModels
 {
     defineTypeNameAndDebug(Zuber, 0);
@@ -44,11 +49,12 @@ namespace virtualMassModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::virtualMassModels::Zuber::Zuber
+Foam::denseAG::virtualMassModels::Zuber::Zuber
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -71,13 +77,13 @@ Foam::virtualMassModels::Zuber::Zuber
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::virtualMassModels::Zuber::~Zuber()
+Foam::denseAG::virtualMassModels::Zuber::~Zuber()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::virtualMassModels::Zuber::Cvm
+Foam::tmp<Foam::volScalarField> Foam::denseAG::virtualMassModels::Zuber::Cvm
 (
     const label nodei,
     const label nodej
@@ -90,7 +96,8 @@ Foam::tmp<Foam::volScalarField> Foam::virtualMassModels::Zuber::Cvm
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::virtualMassModels::Zuber::Cvm() const
+Foam::tmp<Foam::volScalarField>
+Foam::denseAG::virtualMassModels::Zuber::Cvm() const
 {
 
     return

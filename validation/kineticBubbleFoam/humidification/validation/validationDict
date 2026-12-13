@@ -1,0 +1,156 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Bubbles of 5 mm of dry nitrogen, at rest in water at 300 K, take up its
+// vapour through the resistance of the gas inside them until it is in
+// equilibrium with the water, held against the equation of their vapour
+// (humidificationProfile): the mass fraction of the vapour and the growth
+// of the bubbles along the way, the mole fraction of the vapour at the end,
+// that of the vapour pressure of the water at its temperature, and the
+// cooling of the water by the latent heat of what evaporates. An rms of
+// 6e-5 of the vapour and the growth, held to 5e-4, the first-order share of
+// every step against the equation; 3e-6 of the mole fraction, held to
+// 1e-5; 0.6 % of the cooling, held to 2 %, whose largest difference, in the
+// first steps, is the work of the pressure on the water as it takes the
+// volume the vapour adds, and relaxes.
+figures
+{
+    vapour
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mass fraction of the vapour in the bubbles";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "vapour.dat";
+                label       "equation of the vapour";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/H2O.gas";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       10;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    diameter
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Growth of the diameter, $d/d_0 - 1$ [%]";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "diameter.dat";
+                y           "(c2/5e-3 - 1)*100";
+                label       "equation of the vapour";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/d.gas";
+                y           "(c2/5e-3 - 1)*100";
+                label       "OpenQBMM";
+                style       points;
+                every       10;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    saturation
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mole fraction of the vapour";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "equilibrium.dat";
+                label       "$p_{sat}(T_L)/p$";
+            }
+
+            OpenQBMM
+            {
+                file        "moleFraction.dat";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       10;
+
+                compare
+                {
+                    reference       1e-5;
+                }
+            }
+        }
+    }
+
+    cooling
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Cooling of the water, $300 - T_L$ [K]";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "cooling.dat";
+                label       "latent heat of the vapour";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/T.water";
+                y           "300 - c2";
+                label       "OpenQBMM";
+                style       points;
+                every       10;
+
+                compare
+                {
+                    reference       2e-2;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

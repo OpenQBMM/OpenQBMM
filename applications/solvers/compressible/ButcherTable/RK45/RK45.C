@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
-    Copyright (C) 2021 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -60,8 +60,8 @@ Foam::ButcherTables::RK45::conservedVariablesCoeffs() const
     return
     {
         {1.0},
-        {0.0, 1.0},
-        {0.0, 0.0, 1.0},
+        {1.0, 0.0},
+        {1.0, 0.0, 0.0},
         {1.0, 0.0, 0.0, 0.0}
     };
 }

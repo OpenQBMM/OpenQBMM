@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added additional return functions so that class can
                             be extended to polydisperse
@@ -42,13 +45,16 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     defineTypeNameAndDebug(phaseModel, 0);
     defineRunTimeSelectionTable(phaseModel, dictionary);
+}
 }
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::phaseModel::phaseModel
+Foam::denseAG::phaseModel::phaseModel
 (
     const twoPhaseSystem& fluid,
     const dictionary& dict,
@@ -230,7 +236,8 @@ Foam::phaseModel::phaseModel
 }
 
 
-Foam::autoPtr<Foam::phaseModel> Foam::phaseModel::clone() const
+Foam::autoPtr<Foam::denseAG::phaseModel>
+Foam::denseAG::phaseModel::clone() const
 {
     NotImplemented;
     return autoPtr<phaseModel>(nullptr);
@@ -239,39 +246,40 @@ Foam::autoPtr<Foam::phaseModel> Foam::phaseModel::clone() const
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::phaseModel::~phaseModel()
+Foam::denseAG::phaseModel::~phaseModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-const Foam::phaseModel& Foam::phaseModel::otherPhase() const
+const Foam::denseAG::phaseModel& Foam::denseAG::phaseModel::otherPhase() const
 {
     return fluid_.otherPhase(*this);
 }
 
 
-void Foam::phaseModel::correct()
+void Foam::denseAG::phaseModel::correct()
 {
     return;
 }
 
 
-Foam::PhaseCompressibleTurbulenceModel<Foam::phaseModel>&
-Foam::phaseModel::turbulence()
+Foam::PhaseCompressibleTurbulenceModel<Foam::denseAG::phaseModel>&
+Foam::denseAG::phaseModel::turbulence()
 {
     return turbulence_();
 }
 
 
-const Foam::PhaseCompressibleTurbulenceModel<Foam::phaseModel>&
-Foam::phaseModel::turbulence() const
+const Foam::PhaseCompressibleTurbulenceModel<Foam::denseAG::phaseModel>&
+Foam::denseAG::phaseModel::turbulence() const
 {
     return turbulence_();
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::phaseModel::Vs(const label nodei) const
+Foam::tmp<Foam::volVectorField>
+Foam::denseAG::phaseModel::Vs(const label nodei) const
 {
     return
         tmp<volVectorField>
@@ -294,7 +302,10 @@ Foam::tmp<Foam::volVectorField> Foam::phaseModel::Vs(const label nodei) const
 }
 
 
-void Foam::phaseModel::correctInflowOutflow(surfaceScalarField& alphaPhi) const
+void Foam::denseAG::phaseModel::correctInflowOutflow
+(
+    surfaceScalarField& alphaPhi
+) const
 {
     surfaceScalarField::Boundary& alphaPhiBf = alphaPhi.boundaryFieldRef();
 

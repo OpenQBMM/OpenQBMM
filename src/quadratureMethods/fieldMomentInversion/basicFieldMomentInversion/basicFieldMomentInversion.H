@@ -68,28 +68,16 @@ class basicFieldMomentInversion
 {
     // Private data
 
-        //- Abscissa below which a node is given no weight. It keeps the
-        //  zero-order moment consistent where a growth rate is negative,
-        //  by dropping a node that has been driven down to nothing.
-        //
-        //  This used to be smallM0, which is the threshold the inversion
-        //  applies to the zero-order moment: a number density, whereas an
-        //  abscissa is a length, a volume or a mass depending on the
-        //  internal coordinate. The two answer different questions and are
-        //  now read separately.
-        //
-        //  It applies to a positive coordinate only. On [0, 1] a node at
-        //  zero is a population like any other: a mixture fraction of zero
-        //  is the pure second stream.
+        //- Abscissa below which a node on R+ is given no weight, so that a
+        //  node driven to nothing by a negative growth rate is dropped; in
+        //  the units of the coordinate, unlike smallM0
         scalar smallAbscissa_;
 
         //- Number of fixed quadrature points
         label nAdditionalQuadraturePoints_;
 
-        //- Moment set used to invert the moments of a single cell or of a
-        //  single boundary face. It is allocated on first use and reused, so
-        //  that the inversion does not rebuild the lists and the index map of
-        //  a moment set for every cell of the mesh.
+        //- Moment set the moments of one cell or boundary face are inverted
+        //  in, allocated on first use and reused over the mesh
         autoPtr<univariateMomentSet> momentsToInvert_;
 
 

@@ -48,6 +48,6 @@
     field, mixingPopulationBalance among them, which solves the mixing of two
     streams and the population balance of what they carry together.
 
-* polydisperseBubblyFoam
+* kineticBubbleFoam
     Tutorials for the solver for gas-liquid systems with population balance
     for the gas phase.

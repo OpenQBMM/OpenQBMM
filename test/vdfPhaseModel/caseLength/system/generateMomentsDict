@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Two nodes of a number density, sizes as diameters of droplets of 20 and
+// 60 um, and two velocity components
+
+phases
+(
+    liquid
+);
+
+boundaries
+{
+    walls
+    {
+        type    zeroGradient;
+    }
+}
+
+liquid
+{
+    type                weightsAndAbscissae;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension0  [0 1 0 0 0 0 0];
+    abscissaDimension   [0 1 -1 0 0 0 0];
+
+    internal
+    {
+        node0
+        {
+            weight      uniform 1e9;
+            abscissae0  uniform 2e-5;
+            abscissae1  uniform 1;
+            abscissae2  uniform 0;
+        }
+        node1
+        {
+            weight      uniform 2e8;
+            abscissae0  uniform 6e-5;
+            abscissae1  uniform 2;
+            abscissae2  uniform 0.5;
+        }
+    }
+}
+
+// ************************************************************************* //

@@ -28,7 +28,7 @@ univariateCoeffs
     breakup off;
     breakupKernel
     {
-        breakupKernel LuoSvendsen;
+        breakupKernel turbulentPowerLaw;
 
         Cb        Cb        [ 0 0 0 0 0 0 0 ] 1.0e-3;
         epsilonExp          0.75;

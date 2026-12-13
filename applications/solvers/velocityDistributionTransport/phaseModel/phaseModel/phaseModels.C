@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -32,6 +35,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
     typedef phaseModel monodispersePhaseModel;
 
     addNamedToRunTimeSelectionTable
@@ -49,6 +54,7 @@ namespace Foam
         dictionary,
         vdfPhaseModel
     );
+}
 }
 
 // ************************************************************************* //

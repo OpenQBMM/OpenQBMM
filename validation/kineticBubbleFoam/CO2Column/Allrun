@@ -1,0 +1,26 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# The water to 45 cm, carbon dioxide above it, and the moments of the
+# bubbles of carbon dioxide in the volume of gas and of those the sparger
+# lets in
+runStep setFields
+runStep generateMoments
+
+runStep kineticBubbleFoam
+runStep postProcess -func sampleDict
+
+# The diameter of the bubbles along the column from the equation of their
+# mass, on the fields the run has, and its figure
+validation/dissolutionProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

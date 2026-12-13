@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
-    Copyright (C) 2021 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -25,13 +25,23 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-        Foam::ButcherTables::RK3
+    Foam::ButcherTables::RK4SSP
 
 Description
-    Second order Runge-Kutta ode time integrater
+    Strong-stability-preserving Runge-Kutta scheme of ten stages and fourth
+    order, SSPRK(10,4) of Ketcheson (2008).
+
+    Reference
+    \verbatim
+        "Highly efficient strong stability-preserving Runge-Kutta methods
+        with low-storage implementations"
+        D I Ketcheson
+        SIAM Journal on Scientific Computing
+        Volume 30, Pages 2113-2136, 2008
+    \endverbatim
 
 SourceFiles
-    RK4.C
+    RK4SSP.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -49,7 +59,7 @@ namespace ButcherTables
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class RK4 Declaration
+                        Class RK4SSP Declaration
 \*---------------------------------------------------------------------------*/
 
 class RK4SSP : public ButcherTable

@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
-    Copyright (C) 2021 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -25,13 +25,30 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::ButcherTables::RK2
+    Foam::ButcherTables::RK2SSP
 
 Description
-    Second order Runge-Kutta ode time integrater
+    Strong-stability-preserving Runge-Kutta scheme of two stages and second
+    order (Shu and Osher, 1988):
+
+    \f[
+        U^{(1)} = U^n + \Delta t L(U^n),
+        \qquad
+        U^{n+1} = \frac{1}{2} U^n + \frac{1}{2} U^{(1)}
+          + \frac{1}{2} \Delta t L(U^{(1)})
+    \f]
+
+    Reference
+    \verbatim
+        "Efficient implementation of essentially non-oscillatory
+        shock-capturing schemes"
+        C-W Shu, S Osher
+        Journal of Computational Physics
+        Volume 77, Pages 439-471, 1988
+    \endverbatim
 
 SourceFiles
-    RK2.C
+    RK2SSP.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -49,7 +66,7 @@ namespace ButcherTables
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class RK2 Declaration
+                        Class RK2SSP Declaration
 \*---------------------------------------------------------------------------*/
 
 class RK2SSP : public ButcherTable

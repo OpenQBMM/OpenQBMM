@@ -1,0 +1,25 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# The water to 200 mm, the air above it, and the moments of that air
+runStep setFields
+runStep generateMoments
+
+# Serial: 4000 cells, 30 s in some two hours
+runStep kineticBubbleFoam
+
+# The vortices and the surface at the last time, and the torque against
+# Wendt's correlation
+runStep postProcess -func sampleDict -latestTime
+validation/flowSummary
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

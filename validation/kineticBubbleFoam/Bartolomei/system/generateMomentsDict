@@ -1,0 +1,78 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases
+(
+    gas
+);
+
+boundaries
+{
+    inlet
+    {
+        type    fixedValue;
+        value   uniform 0;
+    }
+    outlet
+    {
+        type    zeroGradient;
+    }
+    heater
+    {
+        type    zeroGradient;
+    }
+    centre
+    {
+        type    symmetry;
+    }
+    frontAndBack
+    {
+        type    empty;
+    }
+}
+
+gas
+{
+    type                alphaAndDiameterVelocity;
+    Radau               false;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension   [1 0 0 0 0 0 0];
+    abscissaDimension1  [0 2 -2 0 0 0 0];
+    abscissaDimension2  [0 0 0 0 0 0 0];
+    abscissaDimension3  [0 1 -1 0 0 0 0];
+    abscissaDimension4  [0 1 -1 0 0 0 0];
+    abscissaDimension5  [0 1 -1 0 0 0 0];
+
+    // No vapour at the start: the wall makes it, as bubbles of its
+    // departure diameter
+    internal
+    {
+        node0
+        {
+            diameter    uniform 5.0e-4;
+            alpha       uniform 1;
+            T           uniform 530.576;
+            U           uniform (0 1.03711 0);
+            Y
+            {
+                H2O     uniform 1;
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -199,7 +199,7 @@ IFuncHeader(0,0,4)
 {
     Is(0,0,4) =
         (omegaPow[4]/80.0)
-       *((gPow[2] & gPow[2]) + 10.0*gMagSqr*gPow[2].z() + 5.0*gPow[4].z())
+       *(sqr(gMagSqr) + 10.0*gMagSqr*gPow[2].z() + 5.0*gPow[4].z())
       - (omegaPow[3]/2.0)*(gMagSqr + gPow[2].z())*gPow[1].z()*vPow[1].z()
       + (omegaPow[2]/2.0)*(gMagSqr + 3.0*gPow[2].z())*vPow[2].z()
       - 2.0*omegaPow[1]*gPow[1].z()*vPow[3].z();
@@ -209,7 +209,7 @@ IFuncHeader(0,4,0)
 {
     Is(0,4,0) =
         (omegaPow[4]/80.0)
-       *((gPow[2] & gPow[2]) + 10.0*gMagSqr*gPow[2].y() + 5.0*gPow[4].y())
+       *(sqr(gMagSqr) + 10.0*gMagSqr*gPow[2].y() + 5.0*gPow[4].y())
       - (omegaPow[3]/2.0)*(gMagSqr + gPow[2].y())*gPow[1].y()*vPow[1].y()
       + (omegaPow[2]/2.0)*(gMagSqr + 3.0*gPow[2].y())*vPow[2].y()
       - 2.0*omegaPow[1]*gPow[1].y()*vPow[3].y();
@@ -219,7 +219,7 @@ IFuncHeader(4,0,0)
 {
     Is(4,0,0) =
         (omegaPow[4]/80.0)
-       *((gPow[2] & gPow[2]) + 10.0*gMagSqr*gPow[2].x() + 5.0*gPow[4].x())
+       *(sqr(gMagSqr) + 10.0*gMagSqr*gPow[2].x() + 5.0*gPow[4].x())
       - (omegaPow[3]/2.0)*(gMagSqr + gPow[2].x())*gPow[1].x()*vPow[1].x()
       + (omegaPow[2]/2.0)*(gMagSqr + 3.0*gPow[2].x())*vPow[2].x()
       - 2.0*omegaPow[1]*gPow[1].x()*vPow[3].x();

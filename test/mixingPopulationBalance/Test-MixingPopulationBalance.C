@@ -21,41 +21,60 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
     Test-MixingPopulationBalance
 
 Description
-    Checks the population balance of two environments of a mixture fraction,
-    mixingPbe, in a single cell of homogeneous turbulence, on a population
-    whose evolution is known in closed form.
+    Checks the population balance of two environments of a mixture
+    fraction, mixingPbe, in one cell of homogeneous turbulence, on a
+    population whose evolution is known in closed form.
 
     The cell holds two streams, 0.7 of its fluid at a mixture fraction of
-    zero and 0.3 at one, mixed by the interaction by exchange with the mean.
-    The stream at one carries a population, of moments mu_k, and the other
-    none, and nothing acts on the population but mixing. The population of
-    an environment is then mu_k times its mixture fraction at every time,
-    since both are mixed in the same way, which gives the two moment sets
-    the model transports:
+    zero and 0.3 at one, mixed by the interaction by exchange with the mean
+    (IEM). The stream at one carries a population of moments mu_k, the
+    other none, and nothing acts on the population but mixing. The
+    population of an environment is then mu_k times its mixture fraction
+    at every time, since both are mixed in the same way, which gives the
+    two moment sets the model transports:
 
-        <m_k> = mu_k <xi>,  <xi m_k> = mu_k <xi^2>,
+    \f[
+        \langle m_k \rangle = \mu_k \langle \xi \rangle, \qquad
+        \langle \xi m_k \rangle = \mu_k \langle \xi^2 \rangle,
+    \f]
 
     the first constant and the second following the second moment of the
-    mixture fraction, that is its variance, which decays at Cphi epsilon/k.
+    mixture fraction, whose variance decays as exp(-Cphi epsilon/k t). The
+    checks, at every step:
 
-    Two things of the model are held by it. The environments have to be
-    told apart: where they are not, both take the mean moments and
-    <xi m_k> is set to <xi><m_k>, that is mu_k <xi>^2, at the first step.
-    They never were, the test that tells them apart having been on the
-    difference of the two mixture fractions with its sign, which is
-    negative. And the source that mixes <xi m_k> has to work at the rate of
-    the mixing of the mixture fraction itself, which it did at twice that.
+    - \<xi^2\> follows its exact value to a relative 1e-8;
+    - \<m_k\> stays constant to a relative 1e-10, round-off;
+    - \<xi m_k\> follows mu_k \<xi^2\> to a relative 2e-3, the first-order
+      error in the time step of the implicit Euler scheme it is solved
+      with. A model that does not tell the environments apart sets
+      \<xi m_k\> to \<xi\>\<m_k\>, mu_k \<xi\>^2, at the first step; a source of
+      \<xi m_k\> that mixes at another rate than the mixture fraction
+      drifts from mu_k \<xi^2\> over the run.
 
-    <xi m_k> is solved implicitly with the Euler scheme, which leaves an
-    error of first order in the time step on it: a part in a thousand here.
+    In caseNucleation the weights are volume fractions and the size a
+    length, and particles of size x_0 form at the constant rate J in both
+    environments. A nucleus adds its share c x_0^(k + q) to the moment of
+    order k, its volume pi x_0^3/6 times x_0^k (quadratureNode), so that
+    the population of each environment gains S_k = J c x_0^(k + q) per unit
+    time. Mixing leaves \<m_k\> and \<xi\> unchanged and relaxes
+    \<xi m_k\> - \<xi\>\<m_k\> at Cphi epsilon/k, which the nuclei, born in
+    both environments alike, leave as it is, so that
 
-    Run from the case directory.
+    \f[
+        \langle m_k \rangle = \mu_k \langle \xi \rangle + S_k t, \qquad
+        \langle \xi m_k \rangle =
+            \mu_k \langle \xi^2 \rangle + \langle \xi \rangle S_k t,
+    \f]
+
+    checked to the same tolerances. Without nucleation S_k is zero.
+
+    Run from the directory of the case.
 
 \*---------------------------------------------------------------------------*/
 
@@ -140,9 +159,11 @@ int main(int argc, char *argv[])
     const label celli = 0;
     const label nMoments = 4;
 
+    const dictionary& coeffsDict =
+        populationBalanceProperties.subDict("mixingPbeCoeffs");
+
     const scalar Cphi =
-        populationBalanceProperties.subDict("mixingPbeCoeffs")
-       .subDict("environmentMixingModel")
+        coeffsDict.subDict("environmentMixingModel")
        .get<dimensionedScalar>("Cphi").value();
 
     const scalar epsilonByK =
@@ -198,6 +219,47 @@ int main(int argc, char *argv[])
         mu[k] = mean[k][celli]/xiMean0;
     }
 
+    // The rate of change of the moments by nucleation, J times the share
+    // c x_0^(k + q) of a nucleus: c = 1 and q = 0 for number densities,
+    // c = pi/6 and q = 3 for volume fractions on a length
+    scalarList S(nMoments, Zero);
+
+    const bool nucleation = coeffsDict.get<Switch>("nucleation");
+
+    if (nucleation)
+    {
+        const dictionary& nucleationDict =
+            coeffsDict.subDict("nucleationModel");
+
+        const scalar J =
+            dimensionedScalar("nucleationRate", nucleationDict).value();
+        const scalar x0 =
+            dimensionedScalar("nucleationSize", nucleationDict).value();
+
+        const bool fractions = (mean[0].dimensions() == dimless);
+
+        if
+        (
+            fractions
+         && mean[1].dimensions()/mean[0].dimensions() != dimLength
+        )
+        {
+            FatalErrorInFunction
+                << "The volume fractions of the case are on a length here"
+                << exit(FatalError);
+        }
+
+        const scalar c = fractions ? constant::mathematical::pi/6.0 : 1.0;
+        const label q = fractions ? 3 : 0;
+
+        forAll(S, k)
+        {
+            S[k] = J*c*Foam::pow(x0, k + q);
+        }
+
+        Info<< "\nNucleation, J c x_0^(k + q): " << S << endl;
+    }
+
     Info<< "\nTwo streams of mean mixture fraction " << xiMean0
         << " and variance " << xiVariance0 << ", Cphi epsilon/k "
         << Cphi*epsilonByK << nl
@@ -222,19 +284,17 @@ int main(int argc, char *argv[])
 
         forAll(mu, k)
         {
+            const scalar meanExact = mu[k]*xiMean0 + S[k]*t;
+            const scalar weightedExact = mu[k]*xiTwoExact + xiMean0*S[k]*t;
+
             worstMean =
-                max
-                (
-                    worstMean,
-                    mag(mean[k][celli] - mu[k]*xiMean0)/(mu[k]*xiMean0)
-                );
+                max(worstMean, mag(mean[k][celli] - meanExact)/meanExact);
 
             worstWeighted =
                 max
                 (
                     worstWeighted,
-                    mag(weighted[k][celli] - mu[k]*xiTwoExact)
-                   /(mu[k]*xiTwoExact)
+                    mag(weighted[k][celli] - weightedExact)/weightedExact
                 );
         }
 
@@ -279,14 +339,19 @@ int main(int argc, char *argv[])
 
     check
     (
-        "the mean moments of a population that only mixes are constant",
+        nucleation
+      ? "the mean moments grow by the nuclei, S_k t"
+      : "the mean moments of a population that only mixes are constant",
         worstMean,
         1e-10
     );
 
     check
     (
-        "the moments weighted by the mixture fraction follow its second "
+        nucleation
+      ? "the moments weighted by the mixture fraction follow its second "
+        "moment and grow by <xi> S_k t"
+      : "the moments weighted by the mixture fraction follow its second "
         "moment",
         worstWeighted,
         2e-3

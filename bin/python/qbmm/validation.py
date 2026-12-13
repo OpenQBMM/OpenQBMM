@@ -122,6 +122,7 @@ def _naturalKey(path):
 
 
 def _isNumber(text):
+    """Whether a text reads as a number"""
     try:
         float(text)
         return True
@@ -351,13 +352,16 @@ class Figure:
                     )
 
     def get(self, key, default=None):
+        """An entry of the figure, or default"""
         return self.entries.get(key, default)
 
     def curve(self, name):
+        """The curve of the figure of a name"""
         return next(c for c in self.curves if c.name == name)
 
 
 def _isDict(entries, where):
+    """True for a sub-dictionary; raise a ValidationError otherwise"""
     if not isinstance(entries, dict):
         raise ValidationError('%s is not a sub-dictionary' % where)
 
@@ -430,6 +434,7 @@ class ValidationDict:
 
 
 def exists(case):
+    """Whether a case has a validationDict"""
     return os.path.isfile(os.path.join(case, 'validation', dictName))
 
 

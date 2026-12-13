@@ -28,20 +28,24 @@
 #         qbmmRegression check  <case>    compare a case against its baseline
 #
 #     The baseline is the summary of the fields of the last time the case
-#     writes, a few numbers per field, kept in <case>/regression/baseline.
-#     It is small enough to keep under version control and to read in a
-#     diff, and it moves when a field moves.
+#     writes, a few numbers per field (bin/qbmmFieldSummary), kept in
+#     <case>/regression/baseline. It is small enough to keep under version
+#     control and to read in a diff, and it moves when a field moves.
 #
-#     This answers "did what I changed move this case", which is a question
-#     about the case against itself. It says nothing about whether the case
-#     is right: the graphs a case draws against the data of an experiment
-#     or of another method answer that, and a tolerance on them is a
-#     judgement about physics rather than about software.
+#     The check answers whether a change moved the case, a question about
+#     the case against itself. Whether the case is right is answered by its
+#     comparison with reference data (bin/qbmmCompareReference).
 #
-#     The tolerance is relative to the span of the field, so that it means
-#     the same thing for a moment of order 1e-12 and one of order 1e6. It
-#     is read from <case>/regression/tolerance if that file exists, and is
-#     otherwise the default below.
+#     The difference of each number is divided by the scale of its field,
+#     the larger of the span of the field and its largest magnitude in the
+#     baseline, so that the tolerance means the same for a moment of order
+#     1e-12 and one of order 1e6. The tolerance is read from
+#     <case>/regression/tolerance if that file exists, and is otherwise the
+#     default below.
+#
+#     The exit status is 0 on success, 1 when the case differs from its
+#     baseline, 2 on an error of the arguments or a missing baseline, and 3
+#     when the case has no fields to summarise.
 #
 #------------------------------------------------------------------------------
 
@@ -81,6 +85,8 @@ def latestTime(case):
 
 
 def summaryOf(case):
+    """The latest time of a case and the summary of its fields; None for
+    the time where the case wrote none, for the summary where it failed"""
     t = latestTime(case)
 
     if t is None:
@@ -99,6 +105,7 @@ def summaryOf(case):
 
 
 def parse(text):
+    """The summary of each field, [n, min, max, mean, rms], by field name"""
     fields = {}
 
     for line in text.splitlines():
@@ -116,6 +123,7 @@ def parse(text):
 
 
 def tolerance(case):
+    """The relative tolerance of the check of a case"""
     path = os.path.join(case, 'regression', 'tolerance')
 
     if os.path.isfile(path):
@@ -129,6 +137,7 @@ def tolerance(case):
 
 
 def record(case):
+    """Write the baseline of a case; return the exit status"""
     t, text = summaryOf(case)
 
     if text is None:
@@ -137,7 +146,7 @@ def record(case):
             % (case, "it wrote no time directory" if t is None
                else "the summary of time %s failed" % t)
         )
-        return 1
+        return 3
 
     d = os.path.join(case, 'regression')
     os.makedirs(d, exist_ok=True)
@@ -152,6 +161,8 @@ def record(case):
 
 
 def check(case):
+    """Compare a case with its baseline and print the differences; return
+    the exit status"""
     path = os.path.join(case, 'regression', 'baseline')
 
     if not os.path.isfile(path):
@@ -162,7 +173,7 @@ def check(case):
 
     if text is None:
         sys.stderr.write("qbmmRegression: %s produced nothing to check\n" % case)
-        return 1
+        return 3
 
     want = parse(open(path).read())
     got = parse(text)
@@ -183,8 +194,9 @@ def check(case):
             )
             continue
 
-        # Scale every quantity by the span the baseline recorded, so that
-        # the tolerance means the same thing whatever the field is made of
+        # Scale every quantity by the larger of the span and the magnitude
+        # the baseline recorded, so that the tolerance means the same thing
+        # whatever the field is made of
         span = max(abs(a[2] - a[1]), abs(a[1]), abs(a[2]), 1.0e-300)
 
         for i, what in ((1, 'min'), (2, 'max'), (3, 'mean'), (4, 'rms')):

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,11 +24,26 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceModels::velocityPopulationBalance
+    Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
 
 Description
-    Solve a velocity population balance equation with the hyperbolic
-    conditional quadrature method of moments with collisions.
+    Population balance on the size and the velocity of the particles. The
+    moments of the size and of the velocity conditioned on it are
+    transported by the velocity population balance this class derives from,
+    with its collision model, and this class adds the sources of the size:
+    aggregation, breakup, growth and nucleation, each switched on in the
+    coefficients dictionary of the model. Each is the rate of change of the
+    share of the particles in a moment, x^k for number densities and v x^k
+    for volume fractions, v = pi d^3/6 the volume of a particle
+    (quadratureNode); nuclei, formed at the rate J with the size x_0 of the
+    nucleation model and the velocity of the continuous phase, add
+    J c x_0^(k + q) times the velocity to the orders of the moment.
+
+    Where a field sourceShare.\<name\> is registered, \<name\> the name of the
+    population balance, the aggregation and breakup sources of every cell
+    are multiplied by it: the share of the cell in which the particles are
+    dispersed in the phase their kernels are written for. Without the field
+    the sources act everywhere.
 
 SourceFiles
     sizeVelocityPopulationBalance.C
@@ -112,6 +127,18 @@ class sizeVelocityPopulationBalance
         //  nucleation is used
         tmp<volVectorField> Uc_;
 
+        //- Name of the field of the share of every cell on which the
+        //  sources of aggregation and breakup act, sourceShare.\<name\>
+        const word sourceShareName_;
+
+        //- The share of every cell on which the sources of aggregation and
+        //  breakup act, looked up before they are integrated; null where
+        //  the field is not registered, and the sources act everywhere
+        const volScalarField* sourceShare_;
+
+        //- Look the share of the sources up
+        void lookupSourceShare();
+
     // Private member functions
 
 //         //- Update explicit collison source terms
@@ -132,7 +159,7 @@ class sizeVelocityPopulationBalance
             const labelList& momentOrder,
             const label celli,
             const velocityQuadratureApproximation& quadrature,
-            const label enviroment = 0
+            const label environment = 0
         );
 
 
@@ -155,6 +182,17 @@ public:
 
     //- Destructor
     virtual ~sizeVelocityPopulationBalance();
+
+
+    // Member Functions
+
+        //- Update the aggregation and breakup kernels from the flow at the
+        //  start of the step, then solve as a velocity population balance
+        virtual void solve();
+
+        //- Update the aggregation and breakup kernels from the flow as it
+        //  is, then integrate the sources as a velocity population balance
+        virtual void integrateSources();
 };
 
 

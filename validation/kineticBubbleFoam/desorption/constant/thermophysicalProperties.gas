@@ -1,0 +1,70 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Nitrogen and oxygen, with the heat capacities of each at 300 K; the
+// enthalpy of formation of the oxygen that of the oxygen of the water, so
+// that it leaves the water with no heat
+species (N2 O2);
+
+N2
+{
+    specie
+    {
+        molWeight   28.0134;
+    }
+    thermodynamics
+    {
+        Cp          1040;
+        Hf          0;
+    }
+    transport
+    {
+        mu          1.78e-05;
+        Pr          0.72;
+    }
+}
+
+O2
+{
+    specie
+    {
+        molWeight   31.9988;
+    }
+    thermodynamics
+    {
+        Cp          918;
+        Hf          0;
+    }
+    transport
+    {
+        mu          2.07e-05;
+        Pr          0.72;
+    }
+}
+
+// ************************************************************************* //

@@ -1,0 +1,22 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# Bubbles of vapour at rest in the water, superheated by 5 K
+runStep generateMoments
+
+runStep kineticBubbleFoam
+
+# The growth of the bubbles and the cooling of the water from the equation of
+# the mass of a bubble, and the figures
+validation/vapourBubbleProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

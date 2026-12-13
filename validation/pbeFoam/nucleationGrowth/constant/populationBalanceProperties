@@ -1,0 +1,73 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationaBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel univariate;
+
+// Nuclei of 1 um formed at a constant rate in a population that starts
+// empty, growing at a constant rate
+univariateCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    aggregation off;
+    aggregationKernel
+    {
+        aggregationKernel constant;
+    }
+
+    breakup off;
+    breakupKernel
+    {
+        breakupKernel   constant;
+        Cb              Cb [0 0 -1 0 0 0 0] 0.0;
+
+        daughterDistribution
+        {
+            daughterDistribution symmetricFragmentation;
+        }
+    }
+
+    growth on;
+    growthModel
+    {
+        growthModel     constant;
+        Cg              Cg [0 1 -1 0 0 0 0] 1.0e-7;
+    }
+
+    nucleation on;
+    nucleationModel
+    {
+        nucleationModel constant;
+        nucleationRate  nucleationRate [0 -3 -1 0 0 0 0] 1.0e8;
+        nucleationSize  nucleationSize [0 1 0 0 0 0 0] 1.0e-6;
+    }
+
+    odeCoeffs
+    {
+        ATol    1.0e-8;
+        RTol    1.0e-6;
+        fac     0.9;
+        facMin  0.5;
+        facMax  2.0;
+        minLocalDt 1.0e-5;
+    }
+}
+
+// ************************************************************************* //

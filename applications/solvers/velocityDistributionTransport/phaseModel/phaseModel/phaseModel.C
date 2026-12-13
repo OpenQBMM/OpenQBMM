@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2019-04-29 Jeff Heylmun:    Simplified model
 -------------------------------------------------------------------------------
@@ -39,13 +42,16 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
     defineTypeNameAndDebug(phaseModel, 0);
     defineRunTimeSelectionTable(phaseModel, dictionary);
+}
 }
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::phaseModel::phaseModel
+Foam::vdf::phaseModel::phaseModel
 (
     const fvMesh& mesh,
     const dictionary& dict,
@@ -217,7 +223,7 @@ Foam::phaseModel::phaseModel
 }
 
 
-Foam::autoPtr<Foam::phaseModel> Foam::phaseModel::clone() const
+Foam::autoPtr<Foam::vdf::phaseModel> Foam::vdf::phaseModel::clone() const
 {
     NotImplemented;
     return autoPtr<phaseModel>(nullptr);
@@ -226,27 +232,28 @@ Foam::autoPtr<Foam::phaseModel> Foam::phaseModel::clone() const
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::phaseModel::~phaseModel()
+Foam::vdf::phaseModel::~phaseModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::PhaseCompressibleTurbulenceModel<Foam::phaseModel>&
-Foam::phaseModel::turbulence()
+Foam::PhaseCompressibleTurbulenceModel<Foam::vdf::phaseModel>&
+Foam::vdf::phaseModel::turbulence()
 {
     return turbulence_();
 }
 
 
-const Foam::PhaseCompressibleTurbulenceModel<Foam::phaseModel>&
-Foam::phaseModel::turbulence() const
+const Foam::PhaseCompressibleTurbulenceModel<Foam::vdf::phaseModel>&
+Foam::vdf::phaseModel::turbulence() const
 {
     return turbulence_();
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::phaseModel::Vs(const label nodei) const
+Foam::tmp<Foam::volVectorField>
+Foam::vdf::phaseModel::Vs(const label nodei) const
 {
     return
         tmp<volVectorField>

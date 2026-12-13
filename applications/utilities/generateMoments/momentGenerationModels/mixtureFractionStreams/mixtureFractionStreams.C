@@ -149,9 +149,10 @@ Foam::momentGenerationSubModels::mixtureFractionStreams::readStreamEnthalpies
     const dictionary& streams
 )
 {
-    // The thermo reads the mass fraction of every species, which must sum
-    // to one: where the case does not have them yet, they are written with
-    // the composition of the first stream, to be replaced by the means
+    // The thermophysical model reads the mass fraction of every species,
+    // which must sum to one: where the case does not have them yet, they are
+    // written with the composition of the stream at xi = 0, to be replaced
+    // by the means
     forAll(species_, j)
     {
         IOobject header
@@ -468,8 +469,9 @@ void Foam::momentGenerationSubModels::mixtureFractionStreams
     const mappedPtrList<volScalarField>& moments
 ) const
 {
-    // The thermo, where it was built, holds the fields of the species
-    // under their names: the means are written apart from them
+    // The thermophysical model, where it was built, registers the fields
+    // of the species under their names: the means are written as fields of
+    // their own, not registered
     const volScalarField& m0 = moments(labelList(nDimensions_, 0));
 
     forAll(species_, j)
@@ -483,7 +485,7 @@ void Foam::momentGenerationSubModels::mixtureFractionStreams
             IOobject
             (
                 species_[j],
-                "0",
+                mesh_.time().timeName(),
                 mesh_,
                 IOobject::NO_READ,
                 IOobject::NO_WRITE,

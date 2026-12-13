@@ -1,0 +1,61 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Two nodes of a volume fraction, n pi d^3/6 of 1e9 droplets of 20 um and
+// 2e8 of 60 um per m^3, sizes as masses of the droplets at the density of
+// the liquid, and two velocity components
+
+phases
+(
+    liquid
+);
+
+boundaries
+{
+    walls
+    {
+        type    zeroGradient;
+    }
+}
+
+liquid
+{
+    type                weightsAndAbscissae;
+    weightDimension     [0 0 0 0 0 0 0];
+    abscissaDimension0  [1 0 0 0 0 0 0];
+    abscissaDimension   [0 1 -1 0 0 0 0];
+
+    internal
+    {
+        node0
+        {
+            weight      uniform 4.188790204786392e-06;
+            abscissae0  uniform 2.65216558755668e-12;
+            abscissae1  uniform 1;
+            abscissae2  uniform 0;
+        }
+        node1
+        {
+            weight      uniform 2.261946710584651e-05;
+            abscissae0  uniform 7.16084708640304e-11;
+            abscissae1  uniform 2;
+            abscissae2  uniform 0.5;
+        }
+    }
+}
+
+// ************************************************************************* //

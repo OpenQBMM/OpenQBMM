@@ -18,6 +18,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <title>Verification and validation · OpenQBMM</title>
 <link rel="stylesheet" href="@STYLE@">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -83,6 +86,12 @@
   .figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 24px; margin: 8px 0 24px; }
   .figure { position: relative; border: 1px solid var(--color-divider); padding: 14px; margin: 0; }
   .figure img { display: block; width: 100%; height: auto; }
+  /* A themed figure carries the colours of the theme; one in fixed dark
+     ink on a transparent ground (paper) keeps a light ground of its own in
+     the dark theme */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .figure img.paper { background: #f2f2f3; padding: 6px; }
+  }
   .figure figcaption { margin-top: 8px; }
   .corner { position: absolute; width: 9px; height: 9px; }
   .corner::before, .corner::after { content: ""; position: absolute; background: var(--color-accent); }
@@ -128,6 +137,7 @@
       <span style="font-family:var(--font-heading);font-weight:700;font-size:24px;letter-spacing:.02em">OpenQBMM</span>
     </a>
     <nav style="display:flex;gap:22px;align-items:center;font-size:14px;flex-wrap:wrap">
+      <a href="../applications.html">Applications</a>
       <a href="../installation.html">Installation</a>
       <a href="./" style="color:var(--color-accent-900);border-bottom:2px solid var(--color-accent);padding-bottom:2px">Validation</a>
       <a href="../funding.html">Funding</a>
@@ -146,6 +156,7 @@
     solutions, and the baseline each case recorded from its last accepted run. Validation
     checks that the equations describe the physics, by comparison with experiments and
     molecular dynamics. Each comparison is held to a tolerance set for it.</p>
+    <p class="lead" style="font-size:15px;margin-top:14px"><a href="running.html">How these results are produced, and how to reproduce them →</a></p>
     <div class="plate" id="plate">
       <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
     </div>
@@ -336,6 +347,10 @@ function detail(c, history) {
     fact("Last run", day(c.run.date));
     if (!c.run.completed) fact("Run", "did not reach its end");
   }
+  // A case merged into the report on its own ran at a commit of its own
+  if (c.ranAt && c.ranAt.shortCommit) {
+    fact("Run at", "commit " + c.ranAt.shortCommit + (c.ranAt.modified ? " (modified)" : ""));
+  }
   box.append(facts);
 
   if (c.error) box.append(el("p", { class: "note bad", text: c.error }));
@@ -344,7 +359,8 @@ function detail(c, history) {
     const figs = el("div", { class: "figures" });
     for (const f of c.figures) {
       figs.append(corners(el("figure", { class: "figure" },
-        el("img", { src: f.file, alt: f.name + " of " + c.path, loading: "lazy" }),
+        el("img", { src: f.file, alt: f.name + " of " + c.path, loading: "lazy",
+                    class: f.themed ? null : "paper" }),
         el("figcaption", { class: "label", text: f.name }))));
     }
     box.append(figs);
@@ -421,7 +437,7 @@ function render(results, history) {
     const body = el("tbody");
 
     for (const c of cases) {
-      const row = el("tr", { class: "row", tabindex: "0", "aria-expanded": "false" },
+      const row = el("tr", { class: "row", tabindex: "0", "aria-expanded": "false", "data-path": c.path },
         el("td", { class: "name" }, el("span", { class: "chevron", text: "›" }), caseName(c)),
         el("td", null, el("span", { class: statusTag[c.status], text: statusText[c.status] })),
         el("td", null, comparisonCell(c)),
@@ -465,11 +481,24 @@ function tests(results) {
   }
 }
 
+// A link to the page may name a case after its #, by its path from the top
+// of the sources: the case is opened and brought into view
+function openFromHash() {
+  const path = decodeURIComponent(location.hash.slice(1));
+  if (!path) return;
+  const row = [...document.querySelectorAll("tr.row")].find(r => r.dataset.path === path);
+  if (!row) return;
+  if (row.getAttribute("aria-expanded") !== "true") row.click();
+  row.scrollIntoView({ block: "start" });
+}
+
 function start(results, history) {
   kicker(results);
   plate(results);
   tests(results);
   render(results, history);
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
   for (const r of document.querySelectorAll("input[name=show]")) r.addEventListener("change", () => render(results, history));
   document.getElementById("search").addEventListener("input", () => render(results, history));
 }

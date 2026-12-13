@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace wallLubricationModels
 {
     defineTypeNameAndDebug(Antal, 0);
@@ -44,11 +49,12 @@ namespace wallLubricationModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallLubricationModels::Antal::Antal
+Foam::vdf::wallLubricationModels::Antal::Antal
 (
     const dictionary& dict,
     const phasePair& pair
@@ -62,13 +68,13 @@ Foam::wallLubricationModels::Antal::Antal
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallLubricationModels::Antal::~Antal()
+Foam::vdf::wallLubricationModels::Antal::~Antal()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volVectorField> Foam::wallLubricationModels::Antal::Fi
+Foam::tmp<Foam::volVectorField> Foam::vdf::wallLubricationModels::Antal::Fi
 (
     const label nodei,
     const label nodej

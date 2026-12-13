@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -88,8 +88,26 @@ public:
 
     // Member Functions
 
+        //- Coefficient of restitution of the wall
+        scalar e() const
+        {
+            return ew_;
+        }
+
         //- Update boundary flux
         virtual void update();
+
+        //- The inner side of the faces carries the nodes of the cells
+        virtual bool cellSide() const
+        {
+            return true;
+        }
+
+        //- No node of the patch enters through its faces
+        virtual bool patchNodesEnter() const
+        {
+            return false;
+        }
 
 };
 

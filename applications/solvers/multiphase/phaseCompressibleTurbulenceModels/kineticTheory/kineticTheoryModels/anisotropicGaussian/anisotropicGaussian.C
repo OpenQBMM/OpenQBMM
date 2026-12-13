@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2017-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -36,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
 {
     defineTypeNameAndDebug(anisotropicGaussian, 0);
@@ -47,9 +49,10 @@ namespace kineticTheoryModels
     );
 }
 }
+}
 // * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * * //
 
-void Foam::kineticTheoryModels::anisotropicGaussian::updateh2Fn()
+void Foam::denseAG::kineticTheoryModels::anisotropicGaussian::updateh2Fn()
 {
     this->g0_ = this->radialModel_->g0
     (
@@ -83,7 +86,7 @@ void Foam::kineticTheoryModels::anisotropicGaussian::updateh2Fn()
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::anisotropicGaussian::anisotropicGaussian
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::anisotropicGaussian
 (
     const dictionary& dict,
     const phaseModel& phase
@@ -152,7 +155,7 @@ Foam::kineticTheoryModels::anisotropicGaussian::anisotropicGaussian
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::anisotropicGaussian::
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::
 ~anisotropicGaussian()
 {}
 
@@ -160,13 +163,13 @@ Foam::kineticTheoryModels::anisotropicGaussian::
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volSymmTensorField>
-Foam::kineticTheoryModels::anisotropicGaussian::Sigma() const
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::Sigma() const
 {
     return Sigma_;
 }
 
 
-void Foam::kineticTheoryModels::anisotropicGaussian::solve
+void Foam::denseAG::kineticTheoryModels::anisotropicGaussian::solve
 (
     const volScalarField& beta,
     const volScalarField& alpha,
@@ -377,7 +380,7 @@ void Foam::kineticTheoryModels::anisotropicGaussian::solve
 }
 
 
-void Foam::kineticTheoryModels::anisotropicGaussian::transportMoments()
+void Foam::denseAG::kineticTheoryModels::anisotropicGaussian::transportMoments()
 {
     Info<< "Transporting moments in dilute regime" << endl;
 
@@ -386,28 +389,29 @@ void Foam::kineticTheoryModels::anisotropicGaussian::transportMoments()
 }
 
 
-Foam::scalar Foam::kineticTheoryModels::anisotropicGaussian::maxUxDx() const
+Foam::scalar
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::maxUxDx() const
 {
     return AGtransport_.maxUxDx();
 }
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::anisotropicGaussian::h2() const
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::h2() const
 {
     return h2Fn_;
 }
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::kineticTheoryModels::anisotropicGaussian::h2f() const
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::h2f() const
 {
     return fvc::interpolate(h2Fn_);
 }
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::kineticTheoryModels::anisotropicGaussian::ddtAlphaDilute() const
+Foam::denseAG::kineticTheoryModels::anisotropicGaussian::ddtAlphaDilute() const
 {
     return AGtransport_.ddtAlphaDilute();
 }

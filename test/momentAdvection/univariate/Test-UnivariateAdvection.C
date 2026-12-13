@@ -21,7 +21,7 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
     Test-UnivariateAdvection
@@ -31,33 +31,37 @@ Description
     one-dimensional mesh, where the transport of a moment set by a uniform
     velocity has properties that hold exactly.
 
-    The scheme is driven directly, the way the PDF transport model drives
-    it: the moments are updated by the divergence the scheme returns, with
-    the Euler step the transport model takes and no source, so what is
-    checked is the scheme alone. The profile is set by the test, from the
-    same formulas as setMoments1D, and the velocity is uniform, so that
-    after one period the population is back where it started.
+    The scheme is driven as the PDF transport model drives it: the moments
+    are updated by the divergence the scheme returns, with the explicit
+    Euler step, or with SSPRK2 where the case sets timeIntegration, and no
+    source, so that the scheme alone is checked. The profile is set by the
+    test, from the formulas of setMoments1D, and the velocity is uniform,
+    so that after one period the exact solution is the initial profile.
+    Differences of a moment between two runs are measured relative to the
+    largest magnitude of that moment over the domain.
 
     The checks are selected by the case, in system/advectionTestDict:
 
-    - conservation: the integral of every moment over the domain does not
-      change, step by step, whatever the Courant number.
-    - realizability: every cell that holds a population holds a realizable
-      moment set at every step. This is what the schemes guarantee, under
-      the Courant limit each of them reports.
+    - the Courant number of the case is within the limit the scheme
+      reports, realizableCo, which is always checked.
+    - conservation: the integral of every moment over the domain changes
+      by less than 1e-12 of its initial value at every step, round-off.
+    - realizability: every cell holding more than 1e-12 of the largest
+      zero-order moment holds a realizable moment set at every step.
     - mirror: the profile advected to the right and its mirror image
-      advected to the left are mirror images of one another at the end,
-      to the tolerance the case sets: round-off for a scheme without a
-      limiter, and for one whose limiter decides on a realizability test
-      what the cells that test settles either way within round-off can
-      move. A scheme that treats the two sides of a face differently
-      fails it by orders of magnitude.
+      advected to the left are mirror images of one another at the end, to
+      mirrorTolerance. A scheme without a limiter is symmetric to
+      round-off; one whose limiter acts on a realizability test differs in
+      the few cells where the test is settled within round-off. A scheme
+      that treats the two sides of a face differently fails by orders of
+      magnitude.
     - shift: at a Courant number of one the first-order scheme moves the
-      profile by exactly one cell per step, so after a period the moments
-      equal the initial ones to round-off.
-    - accuracy: the scheme selected by the case, run over one period, is
-      closer to the exact solution than the first-order scheme selected
-      by momentAdvectionFirstOrder is, by the ratio the case sets.
+      profile by exactly one cell per step, so that after a period the
+      moments equal the initial ones to 1e-12.
+    - accuracy: after one period at the Courant number accuracyCo, the L1
+      error of every moment of the scheme of the case is below
+      accuracyRatio times that of the first-order scheme,
+      momentAdvectionFirstOrder with the Euler step.
 
     Run from the case directory.
 
@@ -646,7 +650,7 @@ int main(int argc, char *argv[])
             }
         }
 
-        // Where the two differ, for the record
+        // The number of cells where the two differ by more than 1e-10
         {
             DynamicList<label> differing;
 
@@ -673,13 +677,10 @@ int main(int argc, char *argv[])
                 << " cells differ by more than 1e-10" << endl;
         }
 
-        // The tolerance is the case's: a scheme without a limiter is
-        // symmetric to round-off, while the second-order scheme decides
-        // whether to limit a cell on a realizability test of m*, which the
-        // two runs can settle differently where m* lies on the boundary of
-        // the moment space within round-off. Those cells cost little, so
-        // the runs still agree to a tolerance a scheme that treats the two
-        // sides of a face differently misses by orders of magnitude.
+        // A scheme without a limiter is symmetric to round-off; a limiter
+        // that acts on a realizability test of m* can settle it differently
+        // in the two runs where m* is on the boundary of the moment space
+        // within round-off, which the tolerance of the case admits
         const scalar tolerance = testDict.get<scalar>("mirrorTolerance");
 
         check

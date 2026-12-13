@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -39,11 +39,8 @@ Description
     grows as the aggregate shrinks, through the volume fraction of solid
     within it, \f$(x/d_p)^{d_f - 3}\f$ for a fractal dimension \f$d_f\f$.
 
-    That power is negative, so an aggregate of no size, which a node that
-    carries nothing has, would divide by zero, and so would the strength
-    over the stress of a fluid at rest. Neither breaks anything, and both
-    return a rate of zero rather than ending the run on the floating point
-    trapping of OpenFOAM.
+    An aggregate of zero size, as that of an empty node, and a fluid at rest
+    break nothing: the rate is zero for both.
 
     Reference
     \verbatim
@@ -104,10 +101,8 @@ private:
         //- Turbulence model
         const turbulenceModel& flTurb_;
 
-        //- Turbulent dissipation rate, as the turbulence model returned it
-        //  at the time step it was last asked for. A model that does not
-        //  solve for it builds it anew each time, so it is held, not
-        //  referred to.
+        //- Turbulent dissipation rate of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
         mutable tmp<volScalarField> epsilon_;
 
         //- Time step epsilon_ was taken at

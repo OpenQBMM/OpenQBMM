@@ -1,0 +1,50 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.hydrogen;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Hydrogen, whose heat capacity puts the enthalpy of a node at 283.15 K,
+// -2.1e5 J/kg, below that of air at 100 K
+mixture
+{
+    specie
+    {
+        molWeight   2.016;
+    }
+    thermodynamics
+    {
+        Cp          14300;
+        Hf          0;
+    }
+    transport
+    {
+        mu          8.9e-06;
+        Pr          0.7;
+    }
+}
+
+
+// ************************************************************************* //

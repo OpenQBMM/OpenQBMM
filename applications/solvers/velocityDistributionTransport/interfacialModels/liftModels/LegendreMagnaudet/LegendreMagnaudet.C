@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -34,17 +37,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace liftModels
 {
     defineTypeNameAndDebug(LegendreMagnaudet, 0);
     addToRunTimeSelectionTable(liftModel, LegendreMagnaudet, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::liftModels::LegendreMagnaudet::LegendreMagnaudet
+Foam::vdf::liftModels::LegendreMagnaudet::LegendreMagnaudet
 (
     const dictionary& dict,
     const phasePair& pair
@@ -57,13 +63,13 @@ Foam::liftModels::LegendreMagnaudet::LegendreMagnaudet
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::liftModels::LegendreMagnaudet::~LegendreMagnaudet()
+Foam::vdf::liftModels::LegendreMagnaudet::~LegendreMagnaudet()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::liftModels::LegendreMagnaudet::Cl
+Foam::tmp<Foam::volScalarField> Foam::vdf::liftModels::LegendreMagnaudet::Cl
 (
     const label nodei,
     const label nodej

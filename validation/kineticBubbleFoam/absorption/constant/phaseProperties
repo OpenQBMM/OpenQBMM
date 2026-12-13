@@ -1,0 +1,203 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (gas water);
+
+gas
+{
+    residualAlpha   1e-5;
+
+    minD            1e-4;
+    maxD            5e-2;
+
+    // The diffusivity of the ammonia in the gas, nu/Sc, for the side of the
+    // gas of its mass transfer
+    Sc
+    {
+        NH3         0.8;
+    }
+}
+
+water
+{
+    residualAlpha   1e-6;
+
+    // The Schmidt number of the ammonia in the water, nu/D, for the side of
+    // the liquid of its mass transfer
+    Sc              435;
+
+    // The diameter of the liquid where it is dispersed in the gas, which
+    // in a column is the liquid of the cells of its surface: large enough
+    // for its drops to fall back through the gas that leaves the surface
+    // (at 10 um they fell at 3 mm/s, slower than that gas rises, and were
+    // carried up into the headspace as a mist that grew) and small enough
+    // not to drag the gas of the surface down into the liquid, as from
+    // 0.1 mm on
+    d               5e-5;
+
+    // The diameter of the drops of the water in the gas the heat and the
+    // mass cross, not the one of their momentum
+    dTransfer       1e-3;
+}
+
+pMin    1e3;
+pMax    1e7;
+
+// The bubbles stay dispersed in the liquid up to the holdup of a dense
+// plume: taken as a continuous phase earlier, at the top of the plume, the
+// nodes lost their drag and virtual mass and ran away. The liquid is taken
+// as dispersed in the gas only beyond that, mirrored, else the models where
+// neither is dispersed get a negative weight in between
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.7;
+        maxPartlyDispersedAlpha.gas     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// No model of heat transfer: the ammonia dissolves with no heat of
+// solution, and nothing else crosses the interface
+
+// The ammonia of the bubbles dissolves in the water through the two sides
+// of the interface in series: the water around the bubbles, stirred as if
+// they moved through it, a Sherwood number of 50, and the gas inside them,
+// the 6.58 of a rigid sphere (Kronig and Brink without circulation), on the
+// diffusivity of the ammonia in the gas; a gas that dissolves as well as
+// ammonia gives the side of the gas half of the resistance
+massTransfer
+(
+    (gas in water)
+    {
+        type            twoResistance;
+
+        outer
+        {
+            type        constantSherwood;
+            Sh          50;
+        }
+
+        inner
+        {
+            type        constantSherwood;
+            Sh          6.58;
+        }
+    }
+);
+
+// The solubility of ammonia in water, c_L/c_G at the interface, 1460 at
+// 25 C, after van 't Hoff (Sander, 2015: 0.59 mol/m^3/Pa, 4200 K)
+interfaceComposition
+{
+    type            Henry;
+    species         (NH3);
+    k               (1460);
+    C               (4200);
+    Tref            298.15;
+}
+
+sigma
+(
+    (gas and water)   0.07
+);
+
+aspectRatio
+(
+    (gas in water)
+    {
+        type            constant;
+        E0              1.0;
+    }
+
+    (water in gas)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (gas in water)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (water in gas)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+
+// The virtual mass is what gives the bubbles their inertia against the
+// liquid, and the solver needs it
+virtualMass
+(
+    (gas in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+// The stress the bubbles exert on one another through the liquid, which
+// keeps the model of the two phases hyperbolic
+fluidMediatedStress
+(
+    (gas in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (gas in water)
+    {
+        type            none;
+    }
+);

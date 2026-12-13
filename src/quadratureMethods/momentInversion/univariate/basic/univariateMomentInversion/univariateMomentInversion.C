@@ -53,6 +53,7 @@ Foam::univariateMomentInversion::univariateMomentInversion
     (
         dict.lookupOrDefault<scalar>("boundaryTolerance", 1e-12)
     ),
+    zetaTolerance_(dict.lookupOrDefault<scalar>("zetaTolerance", 0.0)),
     boundaryBeyond_(false),
     boundaryExcess_(0),
     nInvertibleMoments_(),
@@ -75,6 +76,14 @@ Foam::univariateMomentInversion::univariateMomentInversion
         FatalIOErrorInFunction(dict)
             << "The value of boundaryTolerance must be in [0, 0.5)." << nl
             << "    boundaryTolerance: " << boundaryTolerance_ << nl
+            << exit(FatalIOError);
+    }
+
+    if (zetaTolerance_ < 0 || zetaTolerance_ >= 1)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The value of zetaTolerance must be in [0, 1)." << nl
+            << "    zetaTolerance: " << zetaTolerance_ << nl
             << exit(FatalIOError);
     }
 
@@ -169,6 +178,10 @@ void Foam::univariateMomentInversion::invert
     univariateMomentSet& moments
 )
 {
+    // The tolerance on zeta_k is the one of this inversion, which the
+    // moment set, built by whoever owns it, does not know
+    moments.zetaTolerance(zetaTolerance_);
+
     // The moments are read through the const accessor, so that the
     // realizability check performed by the caller is not invalidated and
     // recomputed by calcNQuadratureNodes below
@@ -207,8 +220,22 @@ void Foam::univariateMomentInversion::invert
 
     if (nInvertibleMoments_ == 2)
     {
+        // The mean, held in the support: a set realizable to order zero
+        // only has its mean beyond it by round-off
+        scalar mean = moments.moment(1)/m0;
+
+        if (moments.support() != supportType::R)
+        {
+            mean = max(mean, scalar(0));
+        }
+
+        if (moments.support() == supportType::ZeroOne)
+        {
+            mean = min(mean, scalar(1));
+        }
+
         weights_[0] = m0;
-        abscissae_[0] = moments.moment(1)/m0;
+        abscissae_[0] = mean;
 
         return;
     }
@@ -222,6 +249,16 @@ bool Foam::univariateMomentInversion::invertOnBoundary
     univariateMomentSet& moments
 )
 {
+    // The zeta_k of a measure on the boundary stop: with the first
+    // canonical moment at an end being p_N, zeta_N is zero where p_N is
+    // zero, and zeta_(N+1) is where p_N is one, zeta_N being then
+    // 1 - p_(N-1). The Jacobi matrix the zeta_k give,
+    // alpha_j = zeta_2j + zeta_(2j+1) and beta_j = zeta_(2j-1) zeta_2j,
+    // stops with them, and its eigenvalues are the nodes: those of a Gauss
+    // rule, or a node at zero, at one or at both with the interior ones.
+    // Two pure streams, m_k = m_1 for every k, have p_2 = 1 and come back
+    // as nodes at zero and one of weights 1 - m_1 and m_1, where a Gauss
+    // rule gives one node at the mean, the two streams mixed.
     if (moments.support() != supportType::ZeroOne)
     {
         return false;
@@ -267,6 +304,18 @@ bool Foam::univariateMomentInversion::invertOnBoundary
 
     // The first zeta that is zero is zeta_M
     const label M = nZeta + 1;
+
+    // The measure is returned where the nodes of the quadrature hold it.
+    // With 2k + 1 moments at p_2k = 1 it has k + 1 nodes, one more than a
+    // Gauss quadrature of k nodes holds: the set is then inverted by the
+    // ordinary path, which uses its first 2k moments, as it does for every
+    // other set of 2k + 1 moments
+    const label nMoments = moments.nMoments();
+
+    if ((M + 1)/2 > nMoments/2 + nAdditionalQuadraturePoints(nMoments))
+    {
+        return false;
+    }
 
     nNodes_ = (M + 1)/2;
     nInvertibleMoments_ = N;

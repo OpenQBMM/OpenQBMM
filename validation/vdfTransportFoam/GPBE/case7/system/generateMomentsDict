@@ -35,16 +35,19 @@ particles
     abscissaDimension0  [0 1 0 0 0 0 0];
     abscissaDimension   [0 1 -1 0 0 0 0];
 
+    // The start of Vanni (2000), N0 = 1 particle of diameter 1 per unit
+    // volume, half in each node, whose weight is the volume fraction of
+    // its spheres: (1/2)(pi/6) = pi/12 = 0.26179938779914941
     default
     {
         node0
         {
-            weight uniform 0.5;
+            weight uniform 0.26179938779914941;
             abscissae (1 1.0 1.0 1.0);
         }
         node1
         {
-            weight uniform 0.5;
+            weight uniform 0.26179938779914941;
             abscissae (1 -1.0 -1.0 -1.0);
         }
     }

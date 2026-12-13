@@ -34,35 +34,27 @@ Description
 
     The abscissae of the quadrature are the eigenvalues of the Jacobi matrix
     of the recurrence relationship
-
     \f[
         J =
-        \begin{bmatrix}
+        \left[ \begin{array}{cccc}
             \alpha_0    & \sqrt{\beta_1} &                &        \\
             \sqrt{\beta_1} & \alpha_1    & \sqrt{\beta_2} &        \\
                         & \ddots         & \ddots         & \ddots \\
-        \end{bmatrix}
+        \end{array} \right]
     \f]
-
     and the weights are \f$ w_i = m_0 q_{0i}^2 \f$, where \f$ q_{0i} \f$ is
     the first component of the eigenvector associated to the i-th eigenvalue.
+    The eigenvalue problem of the tridiagonal matrix is solved by the QL
+    algorithm with implicit shifts of Foam::EigenMatrix, accumulating only
+    the first row of the rotations.
 
-    The Jacobi matrix is symmetric and tridiagonal by construction, so it is
-    stored as its diagonal and sub-diagonal, and the eigenvalue problem is
-    solved by the QL algorithm with implicit shifts alone, without the
-    Householder reduction a general symmetric matrix requires. Only the first
-    row of the product of the Givens rotations is accumulated, because it is
-    the only one the weights need.
-
-    References
+    Reference
     \verbatim
-        Golub, G. H., and Welsch, J. H. (1969).
-        "Calculation of Gauss quadrature rules."
-        Mathematics of Computation, 23(106), 221-230.
+        "Calculation of Gauss quadrature rules"
+        G H Golub, J H Welsch
+        Mathematics of Computation
+        Volume 23, Issue 106, Pages 221-230, 1969
     \endverbatim
-
-    The QL sweep follows the one of Foam::EigenMatrix, itself derived from the
-    JAMA library, so that the two give the same answer on the same matrix.
 
 SourceFiles
     GolubWelschI.H
@@ -99,9 +91,7 @@ class GolubWelsch
 
     // Private member functions
 
-        //- Grow the work lists to hold nNodes entries. They are only grown,
-        //  never shrunk, so that repeated inversions of the same size, which
-        //  is what a solver does, do not allocate.
+        //- Grow the work lists to hold nNodes entries; they never shrink
         inline void resizeWork(const label nNodes);
 
         //- Eigenvalues of the symmetric tridiagonal matrix stored in d_ and
@@ -123,11 +113,9 @@ public:
 
     // Member Functions
 
-        //- Compute the Gaussian quadrature of nNodes nodes determined by the
-        //  coefficients of the recurrence relationship and by the moment of
-        //  order zero. Only beta[1] to beta[nNodes - 1] are read: beta[0] is
-        //  the moment of order zero of the measure and does not enter the
-        //  Jacobi matrix.
+        //- Compute the Gaussian quadrature of nNodes nodes from the
+        //  recurrence relationship and the moment of order zero; beta[0]
+        //  does not enter the Jacobi matrix and is not read
         inline void quadrature
         (
             const UList<scalar>& alpha,

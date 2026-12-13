@@ -31,5 +31,4 @@ EXE_LIBS = \
     -lmomentInversion \
     -lquadratureNode \
     -lfieldMomentInversion \
-    -lquadratureApproximation \
     -lmomentAdvection

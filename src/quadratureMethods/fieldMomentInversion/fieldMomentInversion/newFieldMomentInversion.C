@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -216,6 +216,29 @@ bool Foam::fieldMomentInversion::buildMomentSet
 
     const word type(inversionDict.lookup("type"));
 
+    // The closure whose moments a case carries is named by
+    // transportedMoments alone
+    if (inversionDict.found("sizeVelocityClosure"))
+    {
+        FatalIOErrorInFunction(inversionDict)
+            << "sizeVelocityClosure is not an entry of " << type << "." << nl
+            << "    Name the closure whose moments the case carries with "
+            << "transportedMoments: CHyQMOM, the default of sizeCHyQMOM, or "
+            << "CHyQMOMPlus." << nl
+            << exit(FatalIOError);
+    }
+
+    // No moment set is built for a size with the velocities of
+    // CHyQMOMPlus, and its size has no support
+    if (type == "sizeCHyQMOMPlus")
+    {
+        FatalIOErrorInFunction(inversionDict)
+            << "The type sizeCHyQMOMPlus is not available: no moment set "
+            << "is built for it." << nl
+            << "    Use sizeCHyQMOM." << nl
+            << exit(FatalIOError);
+    }
+
     // The nodes of the primary coordinate of a conditional-means
     // quadrature: the ones the univariate inversion it names builds, and
     // the ones of a Gauss quadrature where it names none
@@ -255,6 +278,7 @@ bool Foam::fieldMomentInversion::buildMomentSet
             primaryNodes(inversionDict, nMoments),
             nScalars,
             inversionDict.lookupOrDefault<label>("nVelocityDimensions", 0),
+            0,
             momentOrders,
             nodeIndexes
         );
@@ -272,13 +296,21 @@ bool Foam::fieldMomentInversion::buildMomentSet
 
     // A monokinetic closure carries the moments of the size alone, and the
     // first-order velocity moments times the powers of the size below the
-    // number of its nodes: one velocity at every size node
+    // number of its nodes: one velocity at every size node. The scalars it
+    // may carry, as the enthalpy of the bubbles, are conditioned on the size
+    // in the same way, and come after it, before the velocities; their
+    // moments begin at the first order of the size, <m phi>, the scalar
+    // carried per unit volume, so that the nodes of a cell share it out by
+    // mass and a merge of populations in a cell conserves it.
     if (type == "monoKinetic")
     {
         const label nSizeMoments =
             inversionDict.lookupOrDefault<label>("nSizeMoments", -1);
 
-        if (nSizeMoments < 0)
+        const label nScalars =
+            inversionDict.lookupOrDefault<label>("nScalars", 0);
+
+        if (nSizeMoments < 0 || nScalars < 0)
         {
             return false;
         }
@@ -287,8 +319,9 @@ bool Foam::fieldMomentInversion::buildMomentSet
         (
             nSizeMoments,
             primaryNodes(inversionDict, nSizeMoments),
-            0,
+            nScalars,
             nVelocityDimensions,
+            1,
             momentOrders,
             nodeIndexes
         );
@@ -299,15 +332,13 @@ bool Foam::fieldMomentInversion::buildMomentSet
     // The closure whose moments the case carries. It is the one that
     // inverts them unless the case asks for another, as a case that
     // transports the moments of CHyQMOMPlus and inverts them with CHyQMOM
-    // does.
+    // does; sizeCHyQMOM inverts its velocities with CHyQMOM.
     const word transported
     (
         inversionDict.lookupOrDefault<word>
         (
             "transportedMoments",
-            type == "sizeCHyQMOM"
-          ? inversionDict.lookupOrDefault<word>("sizeVelocityClosure", "CHyQMOM")
-          : type
+            type == "sizeCHyQMOM" ? word("CHyQMOM") : type
         )
     );
 
@@ -414,9 +445,7 @@ Foam::List<Foam::supportType> Foam::fieldMomentInversion::momentSupports
         return modelSupports;
     }
 
-    // The velocity models used to give every quadrature three dimensions
-    // on the reals, whatever the number of its dimensions and whether one
-    // of them is a size
+    // Every dimension on the reals unless the closure says otherwise
     List<supportType> supports(nDimensions, supportType::R);
 
     const word type(multivariateInversionDict(dict).lookup("type"));
@@ -433,6 +462,24 @@ Foam::List<Foam::supportType> Foam::fieldMomentInversion::momentSupports
         supports[0] = supportType::RPlus;
     }
 
+    // The scalars of a monokinetic quadrature follow the size:
+    // one is the enthalpy, on the reals; more than one, the others are the
+    // mass fractions of the species of the gas, a composition, on [0, 1]
+    // (the convention the solvers read nScalars with). On [0, 1] the
+    // inversion clips a fraction and gives what it clips to the other
+    // nodes, the lowest moment kept; on the reals the conditional solve can
+    // give a node a fraction above one where two compositions meet.
+    if (type == "monoKinetic")
+    {
+        const label nScalars =
+            multivariateInversionDict(dict).getOrDefault<label>("nScalars", 0);
+
+        for (label si = 2; si <= nScalars && si < nDimensions; si++)
+        {
+            supports[si] = supportType::ZeroOne;
+        }
+    }
+
     return supports;
 }
 
@@ -446,9 +493,9 @@ void Foam::fieldMomentInversion::momentSet
 {
     const word fieldInversion(fieldInversionType(dict));
 
-    // A case written before the inversions owned their moment sets lists
-    // them itself. It is taken as it is, so that nothing it carries is
-    // dropped, and it is told what its inversion would build for it.
+    // A case of the legacy format lists its moment set itself. It is taken
+    // as it is, so that nothing it carries is dropped, and it is told what
+    // its inversion would build for it.
     if (dict.found("moments"))
     {
         momentOrders = labelListList(dict.lookup("moments"));

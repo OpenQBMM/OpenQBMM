@@ -1,0 +1,172 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Three nodes of bubbles that react on their own, A = 2B, at rest in water
+// they exchange no heat with, held against the exact solution
+// (reactionProfile): the temperature of every node rises by the heat of
+// formation of the A it loses over its heat capacity, and its bubbles grow
+// as the reaction doubles the moles of what it converts, their mass
+// conserved. The temperatures are compared as their rise over the start,
+// the diameters as their growth, so that a difference is measured on what
+// the reaction does. The largest difference, a few thousandths of a kelvin
+// at the second step, is the work of the pressure on the nodes as it takes
+// the volume the first step of the reaction added, and relaxes; after it
+// the run follows the exact solution to 1e-7 of the rise. An rms of 1e-6
+// to 2e-5 of the rise or the growth, the smallest node's the largest, is
+// held to 1e-4.
+figures
+{
+    temperature
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Rise of the temperature of the node, $T - T_0$ [K]";
+        legend      "upper left";
+
+        curves
+        {
+            exact0
+            {
+                file        "reaction_T.air.0.dat";
+                y           "c2 - 300";
+                label       "exact, 1 mm, pure A, 300 K";
+                color       "#1d1f20";
+            }
+            OpenQBMM0
+            {
+                file        "../postProcessing/probes/0/T.air.0";
+                y           "c2 - 300";
+                label       "OpenQBMM, 1 mm, pure A, 300 K";
+                style       points;
+                every       10;
+                compare
+                {
+                    exact0      1e-4;
+                }
+            }
+            exact1
+            {
+                file        "reaction_T.air.1.dat";
+                y           "c2 - 350";
+                label       "exact, 2 mm, half A, 350 K";
+                color       "#5b5c60";
+            }
+            OpenQBMM1
+            {
+                file        "../postProcessing/probes/0/T.air.1";
+                y           "c2 - 350";
+                label       "OpenQBMM, 2 mm, half A, 350 K";
+                style       points;
+                every       10;
+                compare
+                {
+                    exact1      1e-4;
+                }
+            }
+            exact2
+            {
+                file        "reaction_T.air.2.dat";
+                y           "c2 - 400";
+                label       "exact, 3 mm, a tenth A, 400 K";
+                color       "#9a9a9e";
+            }
+            OpenQBMM2
+            {
+                file        "../postProcessing/probes/0/T.air.2";
+                y           "c2 - 400";
+                label       "OpenQBMM, 3 mm, a tenth A, 400 K";
+                style       points;
+                every       10;
+                compare
+                {
+                    exact2      1e-4;
+                }
+            }
+        }
+    }
+
+    diameter
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Growth of the diameter of the node, $d/d_0 - 1$ [%]";
+        legend      "upper left";
+
+        curves
+        {
+            exact0
+            {
+                file        "reaction_d.air.0.dat";
+                y           "(c2/0.001 - 1)*100";
+                label       "exact, 1 mm, pure A, 300 K";
+                color       "#1d1f20";
+            }
+            OpenQBMM0
+            {
+                file        "../postProcessing/probes/0/d.air.0";
+                y           "(c2/0.001 - 1)*100";
+                label       "OpenQBMM, 1 mm, pure A, 300 K";
+                style       points;
+                every       10;
+                compare
+                {
+                    exact0      1e-4;
+                }
+            }
+            exact1
+            {
+                file        "reaction_d.air.1.dat";
+                y           "(c2/0.002 - 1)*100";
+                label       "exact, 2 mm, half A, 350 K";
+                color       "#5b5c60";
+            }
+            OpenQBMM1
+            {
+                file        "../postProcessing/probes/0/d.air.1";
+                y           "(c2/0.002 - 1)*100";
+                label       "OpenQBMM, 2 mm, half A, 350 K";
+                style       points;
+                every       10;
+                compare
+                {
+                    exact1      1e-4;
+                }
+            }
+            exact2
+            {
+                file        "reaction_d.air.2.dat";
+                y           "(c2/0.003 - 1)*100";
+                label       "exact, 3 mm, a tenth A, 400 K";
+                color       "#9a9a9e";
+            }
+            OpenQBMM2
+            {
+                file        "../postProcessing/probes/0/d.air.2";
+                y           "(c2/0.003 - 1)*100";
+                label       "OpenQBMM, 3 mm, a tenth A, 400 K";
+                style       points;
+                every       10;
+                compare
+                {
+                    exact2      1e-4;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

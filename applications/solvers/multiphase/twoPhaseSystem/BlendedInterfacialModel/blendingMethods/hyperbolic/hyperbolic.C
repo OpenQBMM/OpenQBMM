@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -30,6 +33,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace blendingMethods
 {
     defineTypeNameAndDebug(hyperbolic, 0);
@@ -42,10 +47,11 @@ namespace blendingMethods
     );
 }
 }
+}
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::blendingMethods::hyperbolic::hyperbolic
+Foam::denseAG::blendingMethods::hyperbolic::hyperbolic
 (
     const dictionary& dict,
     const wordList& phaseNames
@@ -79,13 +85,13 @@ Foam::blendingMethods::hyperbolic::hyperbolic
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::blendingMethods::hyperbolic::~hyperbolic()
+Foam::denseAG::blendingMethods::hyperbolic::~hyperbolic()
 {}
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::blendingMethods::hyperbolic::f1
+Foam::tmp<Foam::volScalarField> Foam::denseAG::blendingMethods::hyperbolic::f1
 (
     const phaseModel& phase1,
     const phaseModel& phase2
@@ -103,7 +109,7 @@ Foam::tmp<Foam::volScalarField> Foam::blendingMethods::hyperbolic::f1
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::blendingMethods::hyperbolic::f2
+Foam::tmp<Foam::volScalarField> Foam::denseAG::blendingMethods::hyperbolic::f2
 (
     const phaseModel& phase1,
     const phaseModel& phase2

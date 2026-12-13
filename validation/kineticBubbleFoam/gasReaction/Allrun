@@ -1,0 +1,22 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.air.orig 0/alpha.air
+
+runStep blockMesh
+
+# The moments of three nodes of bubbles of their own composition and
+# temperature, at rest in the water
+runStep generateMoments
+
+runStep kineticBubbleFoam
+
+# The exact state of the nodes at the times of the probes, and the figures
+validation/reactionProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

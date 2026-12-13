@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2019-2021 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,10 +24,46 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::AUSM
+    Foam::fluxFunctions::AUSM
 
 Description
-    Computes fluxes using AUSM scheme
+    Face fluxes of the Euler equations by the advection upstream splitting
+    method (AUSM) of Liou and Steffen (1993).
+
+    The Mach numbers normal to the face, \f$ M_L = \mathbf{u}_L \cdot
+    \mathbf{n}/a_L \f$ of the owner and \f$ M_R = \mathbf{u}_R \cdot
+    \mathbf{n}/a_R \f$ of the neighbour, are each on the speed of sound of
+    their side. For \f$ |M| < 1 \f$ the split Mach numbers and pressures are
+
+    \f[
+        M^\pm(M) = \pm \frac{(M \pm 1)^2}{4}, \qquad
+        P^\pm(M) = \frac{(M \pm 1)^2 (2 \mp M)}{4},
+    \f]
+
+    and for \f$ |M| \geq 1 \f$ they are the upwind values
+    \f$ M^\pm = (M \pm |M|)/2 \f$, \f$ P^\pm = (1 \pm \mathrm{sign}\,M)/2 \f$.
+    The interface Mach number \f$ m = M^+(M_L) + M^-(M_R) \f$ convects the
+    upwind state, the owner for \f$ m \geq 0 \f$ and the neighbour
+    otherwise, and the split pressure acts on the momentum:
+
+    \f[
+        \mathbf{F} = m
+        \left(\rho a, \rho a \mathbf{u}, \rho a H\right)_{L/R}
+      + \left(0, p_{1/2} \mathbf{n}, 0\right), \qquad
+        p_{1/2} = P^+(M_L) p_L + P^-(M_R) p_R.
+    \f]
+
+    Equal states give the Euler flux, a gas at rest the pressure alone, and
+    two sides supersonic in the same direction the Euler flux of the upwind
+    side; with one side subsonic the flux is not purely upwind.
+
+    Reference
+    \verbatim
+        "A new flux splitting scheme"
+        M-S Liou, C J Steffen Jr
+        Journal of Computational Physics
+        Volume 107, Pages 23-39, 1993
+    \endverbatim
 
 SourceFiles
     AUSMFlux.C
@@ -49,7 +85,7 @@ namespace fluxFunctions
 {
 
 /*---------------------------------------------------------------------------*\
-                  Class fluxFunction Declaration
+                            Class AUSM Declaration
 \*---------------------------------------------------------------------------*/
 
 class AUSM : public fluxFunction
@@ -59,7 +95,7 @@ public:
     //- Runtime type information
     TypeName("AUSM");
 
-    // Costructor
+    //- Construct from the mesh
     AUSM(const fvMesh& mesh);
 
 

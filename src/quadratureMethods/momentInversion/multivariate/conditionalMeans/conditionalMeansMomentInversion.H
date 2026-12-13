@@ -31,32 +31,26 @@ Description
     coordinates conditioned on it, each carried by its mean at every node
     of the primary coordinate.
 
-    The moments of the primary coordinate, m_k = <x^k> for k < 2N, are
-    inverted to n nodes with the univariate inversion of the basicQuadrature
-    sub-dictionary, and the conditional mean of every other coordinate phi
-    at each node is found from the n moments <x^k phi>, k < n, through the
-    shared conditional Vandermonde solve. Nothing of the conditioned
-    coordinates beyond their means is carried: the distribution is a delta
-    in them at every node.
+    The moments m_k = \<x^k\>, k < 2N, of the primary coordinate, the first
+    that is not a velocity, are inverted into n nodes with the univariate
+    inversion of basicQuadrature. The mean of every other coordinate phi at
+    each node follows from the n moments \<x^k phi\>, k0 <= k < k0 + n,
+    by the conditional Vandermonde solve: k0 is zero for velocities and the
+    scalars of a mixing model, one for a scalar conditioned on the mass of
+    the particles. The distribution is a delta in the conditioned
+    coordinates at every node. The means are exact for phi linear in x
+    while n <= 2N - 1 - k0; beyond that a warning is given. A conditioned
+    scalar on R+ or [0, 1] is clipped to its support unless the model asks
+    otherwise; a primary set outside the moment space is inverted as far as
+    it goes. A cell with |m_0| below smallM0 has no nodes. A node with weight
+    at most smallM0, or a share w x^k/m_k at most smallVelocityWeight of
+    every moment, takes the mean velocity of the cell, and the mean of every
+    scalar on R. The lowest moment \<x^k0 phi\> of every scalar is kept: what
+    the clipped and negligible nodes leave of it goes to the other nodes.
+    Selected as monoKinetic, the primary coordinate is the size, on R+,
+    followed by nScalars scalars from \<x phi\>, then the velocities.
 
-    The number of nodes is the one of the univariate inversion: n = N for a
-    Gauss quadrature, N + 1 and N + 2 for Gauss-Radau and Gauss-Lobatto,
-    and N plus the additional nodes of the case for the generalized
-    quadrature (GQMOM), whose nodes are treated as the ones of a Gauss
-    quadrature are. Every node is an environment with its conditional
-    means, so what a quadrature with more nodes changes is the number of
-    environments, and with it the number of moments <x^k phi> carried for
-    every conditioned coordinate.
-
-    The conditional means are exact for a coordinate that is linear in the
-    primary one, as an inert scalar and the composition of two streams that
-    only mix are, as long as n <= 2N - 1: the moments <x^k phi>, k < n, of
-    such a coordinate involve the moments of the primary one up to m_n,
-    which the n nodes reproduce if they are among the 2N transported ones.
-    With more nodes they involve moments that only the closure of the
-    quadrature supplies, the solve amplifies the difference between those
-    and the ones of the distribution, and a warning is given.
-
+Usage
     \verbatim
     basicMultivariateMomentInversion
     {
@@ -74,38 +68,20 @@ Description
     }
     \endverbatim
 
-    The primary coordinate is the first dimension of the distribution that
-    is not a velocity. A conditioned coordinate is a velocity, stored with
-    the velocity abscissae as a monokinetic closure does, or a scalar,
-    stored with the abscissae, as the compositions conditioned on the
-    mixture fraction of a mixing-reaction closure are.
-
-    The support of every coordinate comes from the moment set, which takes
-    it from the model the quadrature belongs to. The primary moments are
-    inverted, and tested for realizability, on theirs. A primary moment set
-    that no distribution has, which transport and the source terms can
-    produce, is inverted as far as it goes: on [0, 1] the nodes are those
-    of the moments below the one that lies outside the interval they allow,
-    and beyondMomentSpace says so, for the caller that inverts a field to
-    count the cells and report them. A conditioned scalar
-    on the positive reals or on [0, 1] is clipped to it when the solve
-    gives a mean just outside, which transport error can do; how many
-    values were clipped in the last inversion is kept, so that a caller can
-    report it. A velocity is on the reals and is never clipped.
-
-    Clipping a value is a repair of one node on its own, which changes the
-    moment it belongs to: harmless where the value is outside its support
-    by round-off, and not where it is by more. The conditional means are
-    what reproduces the moments, which is the value of the scalar at the
-    nodes only where the scalar is a polynomial of the primary coordinate
-    of a degree below the number of nodes; a profile with a corner, which a
-    fast reaction gives a composition, comes out below zero on one side of
-    it. A model that has a better repair, as a reaction has along its
-    stoichiometry, asks the inversion not to clip, and receives the
-    conditional means as the solve gives them.
-
-    Selected as conditionalMeans, or as monoKinetic, the name the velocity
-    closure has always had.
+    \verbatim
+    basicMultivariateMomentInversion
+    {
+        type                monoKinetic;
+        nSizeMoments        6;
+        nScalars            0;      // optional
+        nVelocityDimensions 3;
+        smallVelocityWeight 1e-6;   // optional
+        basicQuadrature
+        {
+            univariateMomentInversion   Gauss;
+        }
+    }
+    \endverbatim
 
 SourceFiles
     conditionalMeansMomentInversion.C
@@ -144,15 +120,20 @@ class conditionalMeans
     // Private member data
 
         //- Index of the primary dimension in the moment orders: the first
-        //  dimension of the distribution that is not a velocity. It is not
-        //  required to be the first dimension: the size of a monokinetic
-        //  closure may come after its velocities.
+        //  dimension of the distribution that is not a velocity, not
+        //  necessarily the first dimension
         const label primaryIndex_;
 
-        //- The dimensions of the conditioned scalars, and the component of
-        //  the abscissae each is stored in
+        //- The dimensions of the conditioned scalars
         labelList scalarIndexes_;
+
+        //- The component of the abscissae each conditioned scalar is in
         labelList scalarComponents_;
+
+        //- The lowest order of the primary coordinate among the moments of
+        //  each conditioned scalar: zero where the set carries \<phi\>, one
+        //  where it begins at \<x phi\>
+        labelList scalarLowestOrders_;
 
         //- Number of moments of the primary coordinate
         const label nPrimaryMoments_;
@@ -170,13 +151,19 @@ class conditionalMeans
         label nClipped_;
 
         //- Whether the moments of the primary coordinate of the last
-        //  inversion were those of no distribution, and by how much they
-        //  missed the moment space
+        //  inversion were outside the moment space
         bool primaryBeyondMomentSpace_;
+
+        //- By how much they missed the moment space
         scalar primaryMomentSpaceExcess_;
 
         //- Whether a conditioned scalar is kept within its support
         bool clipToSupports_;
+
+        //- Share of the zero-order moment at or below which a node is given
+        //  the mean velocity of the cell, and the mean of every scalar on
+        //  the reals, rather than the ones the conditional solve gives it
+        const scalar smallVelocityWeight_;
 
 
     // Private member functions
@@ -222,19 +209,16 @@ public:
 
     // Static Member Functions
 
-        //- The moment orders and node indexes of a distribution with
-        //  nPrimaryMoments moments of its primary coordinate, inverted to
-        //  nNodes nodes, conditioned on which are nScalars scalars and
-        //  then nVelocityDimensions velocity components, in this order of
-        //  dimensions: the pure moments of the primary coordinate, then
-        //  the first-order moment of each conditioned coordinate times the
-        //  powers of the primary coordinate below the number of its nodes.
+        //- The moment orders and node indexes: nPrimaryMoments pure moments,
+        //  then nNodes moments \<x^k phi\> of nScalars scalars, from
+        //  lowestScalarOrder, and of nVelocityDimensions velocities, from 0
         static void momentOrdersAndNodes
         (
             const label nPrimaryMoments,
             const label nNodes,
             const label nScalars,
             const label nVelocityDimensions,
+            const label lowestScalarOrder,
             labelListList& momentOrders,
             labelListList& nodeIndexes
         );
@@ -259,11 +243,8 @@ public:
         }
 
         //- Whether the moments of the primary coordinate of the last
-        //  inversion were those of no distribution: on [0, 1], a moment
-        //  outside the interval the ones below it allow. The nodes are
-        //  then those of the moments below it, and the conditional means
-        //  are taken on them, so the moment that was beyond and those above
-        //  it are not reproduced.
+        //  inversion were outside the moment space; the moments from the
+        //  first outside are then not reproduced
         virtual bool beyondMomentSpace() const
         {
             return primaryBeyondMomentSpace_;

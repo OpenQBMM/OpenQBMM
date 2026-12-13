@@ -1,0 +1,176 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Water at rest with 5e-5 of hydrogen peroxide, which decomposes into water
+// and oxygen at 0.5 1/s, and bubbles of 1 mm of nitrogen: the oxygen the
+// reaction makes leaves the water into the bubbles, which grow, until the
+// water is in equilibrium with them; held against the equations of the
+// peroxide, of the oxygen of the water and of the oxygen of the bubbles
+// integrated together (desorptionProfile), and the equilibrium at the end,
+// from 50 s. An rms of 1.3e-4 of the oxygen and the growth, held to 5e-4,
+// the first-order share of every step against the equations; 1e-6 of the
+// peroxide, the exact decay of the chemistry.
+figures
+{
+    peroxide
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mass fraction of the peroxide in the water";
+        legend      "upper right";
+
+        curves
+        {
+            reference
+            {
+                file        "peroxide.dat";
+                label       "exact decay";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/H2O2.water";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       100;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    oxygenWater
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mass fraction of the oxygen in the water";
+        legend      "upper right";
+
+        curves
+        {
+            reference
+            {
+                file        "oxygenWater.dat";
+                label       "equations of the oxygen";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/O2.water";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       100;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    oxygenGas
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mass fraction of the oxygen in the bubbles";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "oxygenGas.dat";
+                label       "equations of the oxygen";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/O2.gas";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       100;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    diameter
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Growth of the diameter, $d/d_0 - 1$ [%]";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "diameter.dat";
+                y           "(c2/1e-3 - 1)*100";
+                label       "equations of the oxygen";
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/d.gas";
+                y           "(c2/1e-3 - 1)*100";
+                label       "OpenQBMM";
+                style       points;
+                every       100;
+
+                compare
+                {
+                    reference       5e-4;
+                }
+            }
+        }
+    }
+
+    equilibrium
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$\rho_L Y_L/(k \rho_G Y_G)$";
+        legend      "lower right";
+
+        curves
+        {
+            reference
+            {
+                file        "equilibrium.dat";
+                label       "equilibrium with the bubbles";
+            }
+
+            OpenQBMM
+            {
+                file        "ratio.dat";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       100;
+
+                compare
+                {
+                    reference       1e-4;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

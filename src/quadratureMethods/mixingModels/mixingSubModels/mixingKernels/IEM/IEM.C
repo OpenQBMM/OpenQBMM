@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -84,15 +84,13 @@ Foam::mixingSubModels::mixingKernels::IEM::mixingSource
     const label environment
 ) const
 {
-    // Every value relaxes to its mean at the rate Cphi/2 epsilon/k, so the
-    // variance decays at Cphi epsilon/k. The half was missing, which with
-    // the usual Cphi = 2 mixed twice as fast as the model does.
+    // Every value relaxes to its mean at the rate w = Cphi/2 epsilon/k, so
+    // the variance decays at Cphi epsilon/k. The moment of orders k of any
+    // number of coordinates has the source
     //
-    // The moment of orders k of any number of coordinates then has the
-    // source -w sum_i k_i (m(k) - <phi_i> m(k - e_i)), in which every term
-    // is a moment the distribution carries: the mixing of a mixture
-    // fraction and of the compositions conditioned on it is closed in its
-    // moments, and needs no quadrature.
+    //     -w sum_i k_i (m(k) - <phi_i> m(k - e_i)),
+    //
+    // every term of which is a moment: the mixing needs no quadrature.
     const scalar m0 = moment(labelList(momentOrder.size(), 0), celli);
 
     if (m0 <= 0)

@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,9 +30,16 @@ Class
     Foam::populationBalanceSubModels::breakupKernels::exponentialBreakup
 
 Description
-    Exponential breakup kernel. The value of the kernel is read from dictionary
-    or assumed equal to 1. The minimum value of the abscissa after which the
-    model is applied can be defined by the user or it is assumed to be 1.
+    Exponential breakup kernel, a law of the diameter d of a particle,
+    \f[
+        K_b = C_b \exp\left(c \, d^3\right)
+        \quad \mathrm{for} \quad \xi \ge \xi_{min},
+    \f]
+    zero below, with \f$C_b\f$ the entry Cb, 1 1/s by default, c the entry
+    expCoeff, 0.1 1/m3 by default, \f$\xi\f$ the size abscissa and
+    \f$\xi_{min}\f$ the entry minAbscissa, 0 by default. The diameter is
+    that of the sphere of the abscissa (quadratureNode), the abscissa itself
+    on a length.
 
 SourceFiles
     exponentialBreakup.C
@@ -93,7 +100,8 @@ public:
 
     // Member Functions
 
-        //- Breakup kernel
+        //- A fatal error: the kernel is a law of the diameter of a
+        //  particle, which nodeKb takes
         virtual scalar Kb
         (
             const scalar& abscissa,
@@ -101,6 +109,16 @@ public:
             const label environment = 0
         ) const;
 
+        //- Breakup frequency of a node of the given size abscissa and
+        //  diameter [1/s]
+        virtual scalar nodeKb
+        (
+            const scalar& abscissa,
+            const scalar& d,
+            const scalar& rho,
+            const label celli,
+            const label environment = 0
+        ) const;
 };
 
 

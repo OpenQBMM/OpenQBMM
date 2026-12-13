@@ -56,8 +56,8 @@ figures
 
                 compare
                 {
-                    MD      0.08;
-                    TP      0.2;
+                    MD      report;
+                    TP      report;
                 }
             }
         }

@@ -1,0 +1,70 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Nitrogen and ammonia, with the heat capacities of each at 300 K; the
+// enthalpy of formation of the ammonia that of the ammonia of the water, so
+// that it dissolves with no heat of solution
+species (N2 NH3);
+
+N2
+{
+    specie
+    {
+        molWeight   28.0134;
+    }
+    thermodynamics
+    {
+        Cp          1040;
+        Hf          0;
+    }
+    transport
+    {
+        mu          1.78e-05;
+        Pr          0.72;
+    }
+}
+
+NH3
+{
+    specie
+    {
+        molWeight   17.031;
+    }
+    thermodynamics
+    {
+        Cp          2090;
+        Hf          0;
+    }
+    transport
+    {
+        mu          1.0e-05;
+        Pr          0.9;
+    }
+}
+
+// ************************************************************************* //

@@ -24,6 +24,8 @@
 #     qbmmReport -site <siteDir> [-tests <log>] [<root> ...]
 #     qbmmReport -output <dir> [-tests <log>] [-style <css>] [<root> ...]
 #     qbmmReport -refresh -site <siteDir> | -output <dir>
+#     qbmmReport -merge [-commit <sha>] -site <siteDir> | -output <dir>
+#                <case> ...
 #
 # Description
 #     Write the validation dashboard of the cases under the roots (the
@@ -56,6 +58,13 @@
 #     collecting the cases again: the results stay those of the run they
 #     came from.
 #
+#     -merge adds the cases named to the report the directory holds, each in
+#     place of its earlier record, without collecting the others: a column
+#     run on another machine or on a cluster comes back on its own. Each
+#     carries the commit it ran at, given by -commit (a commit of these
+#     sources) or else the one the sources are at, and the page shows it
+#     beside the commit of the report. The history is not changed.
+#
 #     The figures need matplotlib, and the dashboard is not written without
 #     it. Nothing is published: the directory is written, and putting it on
 #     the site is a separate step.
@@ -75,6 +84,8 @@ usage = (
     "       qbmmReport -output <dir> [-tests <log>] [-style <css>] "
     "[<root> ...]\n"
     "       qbmmReport -refresh -site <siteDir> | -output <dir>\n"
+    "       qbmmReport -merge [-commit <sha>] -site <siteDir> | "
+    "-output <dir> <case> ...\n"
 )
 
 
@@ -84,6 +95,8 @@ def main(argv):
     style = None
     site = None
     refresh = False
+    mergeCases = False
+    commit = None
     roots = []
 
     args = argv[1:]
@@ -101,11 +114,19 @@ def main(argv):
             site = args.pop(0)
         elif arg == '-refresh':
             refresh = True
+        elif arg == '-merge':
+            mergeCases = True
+        elif arg == '-commit' and args:
+            commit = args.pop(0)
         elif arg.startswith('-'):
             sys.stderr.write(usage)
             return 2
         else:
             roots.append(arg)
+
+    if refresh and mergeCases:
+        sys.stderr.write(usage)
+        return 2
 
     try:
         output, chrome, styleHref = report.destination(site, output, style)
@@ -132,6 +153,46 @@ def main(argv):
         return 1
 
     top = os.path.dirname(bin)
+
+    if mergeCases:
+        if not roots:
+            sys.stderr.write("qbmmReport: -merge needs the cases\n%s" % usage)
+            return 2
+
+        if not os.path.isfile(os.path.join(output, 'results.json')):
+            sys.stderr.write("qbmmReport: %s holds no report\n" % output)
+            return 2
+
+        cases = report.findCases(roots)
+
+        if not cases:
+            sys.stderr.write("qbmmReport: no case under %s\n" % roots)
+            return 2
+
+        try:
+            result, merged = report.merge(
+                cases, output, bin, commit, chrome, styleHref,
+                log=lambda m: sys.stderr.write("qbmmReport: %s\n" % m)
+            )
+        except report.ReportError as e:
+            sys.stderr.write("qbmmReport: %s\n" % e)
+            return 2
+
+        for record in merged:
+            print("qbmmReport: %-8s %s, at %s, %d figures" % (
+                record['status'], record['path'],
+                record['ranAt']['shortCommit'], len(record['figures'])
+            ))
+
+        s = result['summary']
+        print(
+            "qbmmReport: %d cases, %d passed, %d failed, %d not run; "
+            "written to %s" % (s['cases'], s['passed'], s['failed'],
+                               s['notRun'], output)
+        )
+
+        return 0
+
     roots = roots or [os.path.join(top, 'validation')]
 
     result = report.write(

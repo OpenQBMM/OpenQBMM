@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -72,6 +72,24 @@ Foam::label Foam::univariateMomentInversion::nQuadratureNodes
             << "The number of additional quadrature points cannot be "
             << "negative." << nl
             << exit(FatalIOError);
+    }
+
+    // A quadrature of nMoments/2 nodes holds the moments up to the order
+    // nMoments - 1 when nMoments is even: with an odd number of moments the
+    // last one is not used
+    if
+    (
+        nMoments % 2 != 0
+     && nAdditionalNodes == 0
+     && (type == "Gauss" || type == "GQMOM")
+    )
+    {
+        WarningInFunction
+            << "A " << type << " quadrature of " << nMoments/2
+            << " nodes does not use the last of " << nMoments
+            << " moments." << nl
+            << "    Use an even number of moments, GaussRadau, or GQMOM with "
+            << "additional quadrature points." << endl;
     }
 
     return nMoments/2 + nAdditionalNodes;

@@ -10,11 +10,13 @@ wmakeStatus libso quadratureMethods/momentInversion
 wmakeStatus libso quadratureMethods/hermiteQuadrature
 wmakeStatus libso quadratureMethods/quadratureNode
 wmakeStatus libso quadratureMethods/fieldMomentInversion
-wmakeStatus libso quadratureMethods/quadratureApproximations
+# Header-only: the quadratures are templates their users instantiate
+wmakeLnIncludeStatus quadratureMethods/quadratureApproximations
 wmakeStatus libso quadratureMethods/momentAdvection
 wmakeStatus libso quadratureMethods/PDFTransportModels
 wmakeStatus libso quadratureMethods/mixingModels
 wmakeStatus libso quadratureMethods/populationBalanceModels
+wmakeStatus libso quadratureMethods/interfacialTransferModels
 
 reportStatus
 

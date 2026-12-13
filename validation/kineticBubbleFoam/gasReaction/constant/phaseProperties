@@ -1,0 +1,150 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (air water);
+
+air
+{
+    residualAlpha   1e-5;
+    minD            1e-4;
+    maxD            5e-2;
+}
+
+water
+{
+    residualAlpha   1e-6;
+
+    // The diameter of the liquid where it is dispersed in the gas, which
+    // in a column is the liquid of the cells of its surface: large enough
+    // for its drops to fall back through the gas that leaves the surface
+    // (at 10 um they fell at 3 mm/s, slower than that gas rises, and were
+    // carried up into the headspace as a mist that grew) and small enough
+    // not to drag the gas of the surface down into the liquid, as from
+    // 0.1 mm on
+    d               5e-5;
+}
+
+pMin    1e3;
+pMax    1e7;
+
+// The bubbles stay dispersed in the liquid up to the holdup of a dense
+// plume: taken as a continuous phase earlier, at the top of the plume, the
+// nodes lost their drag and virtual mass and ran away. The liquid is taken
+// as dispersed in the gas only beyond that, mirrored, else the models where
+// neither is dispersed get a negative weight in between
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.air      0.7;
+        maxPartlyDispersedAlpha.air     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// No model of heat transfer: the bubbles react on their own, and no heat
+// crosses the interface
+
+sigma
+(
+    (air and water)   0.07
+);
+
+aspectRatio
+(
+    (air in water)
+    {
+        type            constant;
+        E0              1.0;
+    }
+
+    (water in air)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (air in water)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (water in air)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (air and water)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+
+// The virtual mass is what gives the bubbles their inertia against the
+// liquid, and the solver needs it
+virtualMass
+(
+    (air in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+// The stress the bubbles exert on one another through the liquid, which
+// keeps the model of the two phases hyperbolic
+fluidMediatedStress
+(
+    (air in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (air in water)
+    {
+        type            none;
+    }
+);

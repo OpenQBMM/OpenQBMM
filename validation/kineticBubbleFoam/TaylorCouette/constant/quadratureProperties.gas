@@ -1,0 +1,75 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      quadratureProperties.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fieldMomentInversion    basicMultivariateFieldMomentInversion;
+
+// One node of the mass of the gas, with its velocity: here the air of the
+// headspace alone
+basicMultivariateMomentInversion
+{
+    type                monoKinetic;
+    nSizeMoments        2;
+    nVelocityDimensions 3;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+
+        // Per cubic metre: a millionth of a bubble is nothing
+        smallM0                     1e-6;
+    }
+}
+
+// The walls, which no gas crosses, and the open top, through which the gas
+// of the headspace leaves and comes back. The wedges, without an entry, carry
+// no flux.
+momentAdvection
+{
+    velocityMomentAdvection zetaKinetic;
+
+    bottom
+    {
+        type    noFlux;
+    }
+
+    innerWall
+    {
+        type    noFlux;
+    }
+
+    innerBand
+    {
+        type    noFlux;
+    }
+
+    outerWall
+    {
+        type    noFlux;
+    }
+
+    outerBand
+    {
+        type    noFlux;
+    }
+
+    top
+    {
+        type    outflow;
+        inflow  yes;
+    }
+}
+
+// ************************************************************************* //

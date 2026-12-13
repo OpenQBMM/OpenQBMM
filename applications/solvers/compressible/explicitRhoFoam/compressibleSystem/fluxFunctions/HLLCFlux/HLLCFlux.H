@@ -24,7 +24,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::HLLCFlux
+    Foam::fluxFunctions::HLLC
 
 Description
     Computes fluxes using HLLC scheme

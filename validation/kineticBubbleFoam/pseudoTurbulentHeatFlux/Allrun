@@ -1,0 +1,21 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+runStep blockMesh
+
+# The particles, one node at rest
+runStep generateMoments
+
+runStep kineticBubbleFoam
+runStep postProcess -func sampleDict -latestTime
+
+# The temperature of the air along the assembly from the balance of its
+# energy with the pseudo-turbulent heat flux, and without it, and the figure
+validation/temperatureProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

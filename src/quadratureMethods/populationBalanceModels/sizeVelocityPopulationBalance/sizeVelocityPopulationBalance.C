@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -66,7 +66,9 @@ Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
     breakupKernel_(),
     growthModel_(),
     nucleationModel_(),
-    Uc_()
+    Uc_(),
+    sourceShareName_(IOobject::groupName("sourceShare", name)),
+    sourceShare_(nullptr)
 {
     if (aggregation_)
     {
@@ -107,8 +109,6 @@ Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
             );
     }
 
-    // The switch used to be read and the source left out, so a case that
-    // asked for nucleation ran without it and did not say so
     if (nucleation_)
     {
         const dictionary& nucleationDict = dict.subDict("nucleationModel");
@@ -120,13 +120,10 @@ Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
                 phi_.mesh()
             );
 
-        // The nuclei form out of the continuous phase and, at the size they
-        // appear with, follow it without slip, so they are born with its
-        // velocity: in velocity space the source is a delta at Uc. Only the
-        // mean velocity is inherited, so nucleation adds no granular
-        // temperature; giving the nuclei the fluctuating velocity of the
-        // carrier as well would be a refinement of this closure, not
-        // something it already contains.
+        // The nuclei form out of the continuous phase and follow it without
+        // slip at the size they appear with: in velocity space the source is
+        // a delta at Uc. Only the mean velocity is inherited, so nucleation
+        // adds no granular temperature.
         const word continuousPhase
         (
             nucleationDict.lookupOrDefault("continuousPhase", word::null)
@@ -228,11 +225,15 @@ Foam::PDFTransportModels::populationBalanceModels
         source += collisionKernel_->explicitCollisionSource(momentOrder, celli);
     }
 
+    // The share of the cell on which aggregation and breakup act
+    const scalar share = sourceShare_ ? (*sourceShare_)[celli] : scalar(1);
+
     // Aggregation source term
-    if (aggregation_)
+    if (aggregation_ && share > 0)
     {
         source +=
-            aggregationKernel_->aggregationSource
+            share
+           *aggregationKernel_->aggregationSource
             (
                 momentOrder,
                 celli,
@@ -241,11 +242,12 @@ Foam::PDFTransportModels::populationBalanceModels
             );
     }
 
-    // Breaku source term
-    if (breakup_)
+    // Breakup source term
+    if (breakup_ && share > 0)
     {
         source +=
-            breakupKernel_->breakupSource
+            share
+           *breakupKernel_->breakupSource
             (
                 momentOrder,
                 celli,
@@ -270,18 +272,16 @@ Foam::PDFTransportModels::populationBalanceModels
     {
         const volVelocityNode& node0 = quadrature.nodes()[0];
 
-        label sizeOrder = momentOrder[node0.sizeIndex()];
-
-        // A dimensionless weight is a volume fraction, so the moments carry
-        // volume and the nuclei have to be added to it in volume as well,
-        // as aggregation, breakup and growth already do
-        if (node0.useVolumeFraction())
-        {
-            sizeOrder += node0.lengthBased() ? 3 : 1;
-        }
-
+        // J times the share of a nucleus in the moment, c x_0^(k + q)
+        // (quadratureNode)
         scalar nSource =
-            nucleationModel_->nucleationSource(sizeOrder, celli, environment);
+            node0.shareCoefficient(celli)
+           *nucleationModel_->nucleationSource
+            (
+                momentOrder[node0.sizeIndex()] + node0.shareOrder(),
+                celli,
+                environment
+            );
 
         // The delta in velocity space multiplies the source of the size
         // moment by the velocity of the nuclei, raised to the order of
@@ -298,6 +298,60 @@ Foam::PDFTransportModels::populationBalanceModels
     }
 
     return source;
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
+::lookupSourceShare()
+{
+    const fvMesh& mesh = phi_.mesh();
+
+    sourceShare_ =
+        mesh.foundObject<volScalarField>(sourceShareName_)
+      ? &mesh.lookupObject<volScalarField>(sourceShareName_)
+      : nullptr;
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
+::solve()
+{
+    lookupSourceShare();
+
+    // The kernels read the flow as it is at the start of the step
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+
+    velocityPopulationBalance::solve();
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::sizeVelocityPopulationBalance
+::integrateSources()
+{
+    lookupSourceShare();
+
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+
+    velocityPopulationBalance::integrateSources();
 }
 
 // ************************************************************************* //

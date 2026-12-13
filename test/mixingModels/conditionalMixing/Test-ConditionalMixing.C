@@ -21,26 +21,29 @@ License
     for more details.
 
     You should have received a copy of the GNU General Public License
-    along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Application
     Test-ConditionalMixing
 
 Description
-    Test the mixing of a mixture fraction and of a composition conditioned
-    on it, in one cell of homogeneous turbulence, where what mixing does is
-    known.
+    Checks the mixing of a mixture fraction and of a composition
+    conditioned on it by the conditional mixing model, in one cell of
+    homogeneous turbulence, where the effect of IEM is known in closed form.
 
     The distribution is three nodes of the mixture fraction, each carrying
-    one composition. IEM relaxes every value to its mean at Cphi/2
-    epsilon/k, so over the steps:
+    one composition. IEM relaxes every value to its mean at the rate
+    Cphi epsilon/(2 k), so that over twenty steps:
 
     - the zero-order moment stays one and the means of the mixture fraction
-      and of the composition are conserved, since mixing moves neither;
-    - the variance of the mixture fraction decays at Cphi epsilon/k;
-    - the covariance of the mixture fraction and the composition decays at
-      the same rate, which is what the source of the moment of orders
-      (1, 1) comes to;
+      and of the composition are conserved, since mixing moves neither, to
+      a relative 1e-10, round-off;
+    - the variance of the mixture fraction decays as exp(-Cphi epsilon/k t)
+      to a relative 1e-8, the accuracy of the ODE solver at the tolerances
+      of the case;
+    - the covariance of the mixture fraction and the composition, which the
+      moment of orders (1, 1) carries, decays at the same rate, to the same
+      tolerance;
     - every conditional mean stays within [0, 1].
 
 \*---------------------------------------------------------------------------*/
@@ -243,9 +246,9 @@ int main(int argc, char *argv[])
 
     Info<< nl;
 
-    // The moments that do not move are conserved to round-off; the two
-    // that decay are integrated by the ODE solver to the tolerances of the
-    // case, which take them to 1e-9 over the twenty steps
+    // The moments that do not move are conserved to round-off; the two that
+    // decay are integrated to the accuracy of the ODE solver at the
+    // tolerances of the case
     check("the zero-order moment stays one", worstM0, 1e-10);
     check("the mean of the mixture fraction is conserved", worstMean, 1e-10);
     check("the mean of the composition is conserved", worstMeanY, 1e-10);

@@ -1,0 +1,181 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      sampleDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The void fraction and the temperature of the water across the channel at
+// the heights the experiment measured the void at, and at three below,
+// averaged over the width by validation/voidProfile
+
+type            sets;
+libs            (sampling);
+interpolationScheme cell;
+setFormat       raw;
+
+fields
+(
+    alpha.gas
+    T.water
+);
+
+sets
+(
+    z0.250
+    {
+        type        uniform;
+        axis        x;
+        start       (0 0.25 0);
+        end         (0.00385 0.25 0);
+        nPoints     20;
+    }
+
+    z0.500
+    {
+        type        uniform;
+        axis        x;
+        start       (0 0.5 0);
+        end         (0.00385 0.5 0);
+        nPoints     20;
+    }
+
+    z0.750
+    {
+        type        uniform;
+        axis        x;
+        start       (0 0.75 0);
+        end         (0.00385 0.75 0);
+        nPoints     20;
+    }
+
+    z0.976
+    {
+        type        uniform;
+        axis        x;
+        start       (0 0.976 0);
+        end         (0.00385 0.976 0);
+        nPoints     20;
+    }
+
+    z1.122
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.122 0);
+        end         (0.00385 1.122 0);
+        nPoints     20;
+    }
+
+    z1.210
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.21 0);
+        end         (0.00385 1.21 0);
+        nPoints     20;
+    }
+
+    z1.272
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.272 0);
+        end         (0.00385 1.272 0);
+        nPoints     20;
+    }
+
+    z1.347
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.347 0);
+        end         (0.00385 1.347 0);
+        nPoints     20;
+    }
+
+    z1.409
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.409 0);
+        end         (0.00385 1.409 0);
+        nPoints     20;
+    }
+
+    z1.488
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.488 0);
+        end         (0.00385 1.488 0);
+        nPoints     20;
+    }
+
+    z1.566
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.566 0);
+        end         (0.00385 1.566 0);
+        nPoints     20;
+    }
+
+    z1.634
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.634 0);
+        end         (0.00385 1.634 0);
+        nPoints     20;
+    }
+
+    z1.713
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.713 0);
+        end         (0.00385 1.713 0);
+        nPoints     20;
+    }
+
+    z1.778
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.778 0);
+        end         (0.00385 1.778 0);
+        nPoints     20;
+    }
+
+    z1.853
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.853 0);
+        end         (0.00385 1.853 0);
+        nPoints     20;
+    }
+
+    z1.928
+    {
+        type        uniform;
+        axis        x;
+        start       (0 1.928 0);
+        end         (0.00385 1.928 0);
+        nPoints     20;
+    }
+
+);
+
+// ************************************************************************* //

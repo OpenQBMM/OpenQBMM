@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -22,12 +25,14 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::equilibrium
-
+    Foam::denseAG::kineticTheoryModels::equilibrium
 Description
-    Kinetic theory particle phase RAS model
+    Kinetic theory model of a particle phase in local equilibrium: the
+    production of granular energy by the mean shear balances its collisional
+    dissipation, and the granular temperature is the algebraic solution of
+    this balance (van Wachem, 2000, Eq. 4.14).
 
-    Reference:
+    Reference
     \verbatim
         "Derivation, implementation, and validation of computer simulation
          models for gas-solid fluidized beds",
@@ -51,6 +56,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace denseAG
 {
 namespace kineticTheoryModels
 {
@@ -99,6 +106,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace kineticTheoryModels
+} // End namespace denseAG
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

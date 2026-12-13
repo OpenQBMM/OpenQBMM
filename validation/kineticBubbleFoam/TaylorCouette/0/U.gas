@@ -1,0 +1,55 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U.gas;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The inner cylinder turns at 300 rpm about the y axis, 31.416 rad/s, a wall
+// speed of 0.785 m/s; the outer cylinder and the bottom are fixed; the open
+// top lets the gas out and back in at rest
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    "inner.*"
+    {
+        type            rotatingWallVelocity;
+        origin          (0 0 0);
+        axis            (0 1 0);
+        omega           31.4159265;
+        value           $internalField;
+    }
+
+    "(outer.*|bottom)"
+    {
+        type            fixedValue;
+        value           uniform (0 0 0);
+    }
+
+    top
+    {
+        type            inletOutlet;
+        phi             phi.gas;
+        inletValue      uniform (0 0 0);
+        value           $internalField;
+    }
+
+    "(back|front)"
+    {
+        type            wedge;
+    }
+}
+
+// ************************************************************************* //

@@ -53,10 +53,9 @@ void Foam::univariateMomentSet::checkCanonicalMoments
     // has an interval it can lie in, of width p_1 q_1 ... p_(N-1) q_(N-1)
     // with q_k = 1 - p_k, and p_N is where in that interval it is. A p_N
     // beyond an end by e is then a moment beyond its interval by e times
-    // that width. The canonical moment alone would not do: in a cell that
-    // holds one stream and 1e-34 of the other, it is the ratio of two
-    // numbers of that size, which transport leaves anywhere, while the
-    // moments are out by nothing.
+    // that width. The canonical moment alone does not measure it: with a
+    // trace of a second stream it is a ratio of two numbers of the size of
+    // the trace, and lies anywhere.
     scalar width = 1;
 
     if (canonicalMoments_[0] >= 1.0 - tolerance)
@@ -368,6 +367,16 @@ Foam::label Foam::univariateMomentSet::buildRecurrence()
     const label nZ = nZeta();
     const label nD = nZ/2;
 
+    // The smallest zeta_k accepted. On R+ the zeta_k have the units of the
+    // abscissa, and one that is a fraction zetaTolerance of zeta_1, the
+    // mean, is that of a measure on the boundary of the moment space to
+    // that fraction: round-off on the moments of fewer nodes, or a trace
+    // of a further one
+    const scalar smallest =
+        supports_[0] == supportType::RPlus
+      ? max(smallZeta_, zetaTolerance_*zeta_[0])
+      : smallZeta_;
+
     for (label j = 1; j <= nD; j++)
     {
         // The denominators of the Wheeler recursion are strictly positive
@@ -395,7 +404,7 @@ Foam::label Foam::univariateMomentSet::buildRecurrence()
         {
             zeta_[oddZetai] = beta_[j]/zeta_[oddZetai - 1];
 
-            if (zeta_[oddZetai] <= smallZeta_)
+            if (zeta_[oddZetai] <= smallest)
             {
                 return oddZetai;
             }
@@ -417,7 +426,7 @@ Foam::label Foam::univariateMomentSet::buildRecurrence()
             {
                 zeta_[evenZetai] = alpha_[j] - zeta_[oddZetai];
 
-                if (zeta_[evenZetai] <= smallZeta_)
+                if (zeta_[evenZetai] <= smallest)
                 {
                     return evenZetai;
                 }

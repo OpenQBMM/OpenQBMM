@@ -72,17 +72,11 @@ while (pimple.correctNonOrthogonal())
             );
         U1.correctBoundaryConditions();
         fvOptions.correct(U1);
-        K1 = 0.5*magSqr(U1);
     }
 }
 
 // Thermodynamic density update
 thermo1.correctRho(psi1*p - psip0);
-
-if (thermo1.dpdt())
-{
-    dpdt = fvc::ddt(p);
-}
 
 if (!thermo1.incompressible())
 {

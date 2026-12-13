@@ -1,0 +1,32 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The water in solid-body rotation at 31.416 rad/s about the y axis, in the
+// direction of the walls: omega (z, 0, -x)
+expressions
+(
+    solidBody
+    {
+        field       U.water;
+        dimensions  [0 1 -1 0 0 0 0];
+        expression
+        #{
+            31.4159265*vector(pos().z(), 0, -pos().x())
+        #};
+    }
+);
+
+// ************************************************************************* //

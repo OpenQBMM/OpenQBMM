@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -73,5 +73,29 @@ Foam::populationBalanceModel::populationBalanceModel
 
 Foam::populationBalanceModel::~populationBalanceModel()
 {}
+
+Foam::scalar Foam::populationBalanceModel::realizableDeltaTFactor() const
+{
+    return realizableCo()/(CoNum() + SMALL);
+}
+
+
+void Foam::populationBalanceModel::advect()
+{
+    FatalErrorInFunction
+        << "The population balance model " << type() << " transports the "
+        << "moments and integrates their sources in one solve: it does "
+        << "not advect them apart." << nl << exit(FatalError);
+}
+
+
+void Foam::populationBalanceModel::integrateSources()
+{
+    FatalErrorInFunction
+        << "The population balance model " << type() << " transports the "
+        << "moments and integrates their sources in one solve: it does "
+        << "not integrate them apart." << nl << exit(FatalError);
+}
+
 
 // ************************************************************************* //

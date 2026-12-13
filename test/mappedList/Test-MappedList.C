@@ -27,7 +27,14 @@ Application
     Test-MappedList
 
 Description
-    Test the mappedList class.
+    Tests the mappedList class: access to an element by its orders, through
+    the variadic and the labelList overloads of operator(), const and not,
+    against the value written at its position; found(); setSize() and
+    resize(); indexes() and listToWord(). Orders with leading zeros, orders
+    of ten or more and a list of thirteen dimensions with an order of 40
+    check that two different orders never reach the same element. Scalars
+    are compared within SMALL; they are written exactly, so any difference
+    is a wrong element.
 
 \*---------------------------------------------------------------------------*/
 
@@ -90,9 +97,9 @@ void checkBool
 }
 
 
-// Tests univariate (1-D) access through the variadic and labelList
-// overloads of operator(), both const and non-const, and confirms they
-// agree with the underlying List storage order.
+// Univariate access through the variadic and labelList overloads of
+// operator(), const and not: each returns the value written, and the
+// position of an element is the one its orders were given at.
 void testUnivariateAccess()
 {
     Info<< "Testing univariate access" << endl;
@@ -131,10 +138,9 @@ void testUnivariateAccess()
 }
 
 
-// Tests multivariate (2-D) access, verifying that the variadic and
-// labelList overloads agree with each other. The chosen orders include
-// (1 0), whose base-10 key (10) is what lets nDimensions be recovered
-// correctly wherever it must be inferred from keys alone.
+// Bivariate access: every element is read back by the variadic overload
+// with the value written by the labelList one, and the two overloads agree
+// on (1 0).
 void testMultivariateAccess()
 {
     Info<< "Testing multivariate access" << endl;
@@ -177,9 +183,8 @@ void testMultivariateAccess()
 }
 
 
-// Tests found(), including entries that are present, entries that are
-// simply absent, and lists longer than the set's dimensionality (which
-// must short-circuit to false rather than being looked up).
+// found() is true for the orders declared, false for orders not declared,
+// and false for orders of more components than the list has dimensions.
 void testFound()
 {
     Info<< "Testing found()" << endl;
@@ -202,8 +207,8 @@ void testFound()
 }
 
 
-// Tests that setSize()/resize() rebuild the map while preserving the
-// values already held at overlapping list positions.
+// setSize() and resize() rebuild the map on the new orders and keep the
+// values at the positions the old and the new list share.
 void testSetSizeResize()
 {
     Info<< "Testing setSize()/resize()" << endl;
@@ -245,8 +250,8 @@ void testSetSizeResize()
 }
 
 
-// Tests the indexes() accessor and the static listToWord() helper used to
-// build the field-name suffix of an order list.
+// indexes() returns the orders as declared, nDimensions() their number of
+// components, and listToWord() the word of an order list in field names.
 void testIndexesAndStaticHelpers()
 {
     Info<< "Testing indexes() and static helpers" << endl;
@@ -295,9 +300,8 @@ void testIndexesAndStaticHelpers()
 }
 
 
-// Orders none of which has a non-zero leading component. The keys used to
-// be packed a decimal digit to a dimension, and a count of dimensions read
-// back from them came out short; the orders are now the keys.
+// Orders whose first component is zero in every element: each is read
+// back with its own value in a list of three dimensions.
 void testLeadingZeroOrders()
 {
     Info<< "Testing orders with leading zeros" << endl;
@@ -324,9 +328,10 @@ void testLeadingZeroOrders()
 }
 
 
-// Orders of ten or more, which the decimal packing of the keys could not
-// tell apart: (1 10) and (11 0) were both key 110, and (0 10) was the key of
-// (1 0). They are distinct elements now, found by their orders exactly.
+// Orders of ten or more are distinct elements, found by their orders
+// exactly: (1 10) and (11 0), (0 10) and (1 0), (255 300). Orders not
+// declared, an order of 1024 beyond what the packed key holds, and a
+// negative order are not found.
 void testOrdersOfTenOrMore()
 {
     Info<< "Testing orders of ten or more" << endl;
@@ -365,11 +370,11 @@ void testOrdersOfTenOrMore()
 }
 
 
-// A list of more dimensions than a label has decimal digits, as the
-// moments of a mixture fraction and a dozen reacting scalars are: the
-// decimal keys overflowed there. With the mixture fraction up to order 40
-// the orders no longer fit into a key of 64 bits either, and the list finds
-// its elements by a hash of the orders and the orders themselves.
+// A list of thirteen dimensions, as the moments of a mixture fraction and a
+// dozen reacting scalars, with an order of 40 on the first: the orders do
+// not fit into a key of 64 bits, and the list finds its elements by a hash
+// of the orders checked against the orders themselves. Leading orders reach
+// the element whose other orders are zero.
 void testManyDimensions()
 {
     Info<< "Testing a list of thirteen dimensions" << endl;

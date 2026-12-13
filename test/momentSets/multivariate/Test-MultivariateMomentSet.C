@@ -27,18 +27,21 @@ Application
     Test-MultivariateMomentSet
 
 Description
-    Test the multivariateMomentSet class.
+    Tests the multivariateMomentSet class.
 
-    What the class carries is a set of moment values addressed by their
-    order, so what the tests turn on is the addressing: a moment written
-    with an order has to be the one read back with that order, whatever
-    position it was declared at. The orders are packed into a single label
-    key, and the packing is what the multivariate quadrature rests on.
+    The class holds moment values addressed by their orders. The tests
+    check the addressing: a moment written with an order is the one read
+    back with that order, whatever position it was declared at, in two sets
+    that declare the same orders in different sequences, with orders of ten
+    or more, and after a resize. Each moment carries a value that depends
+    on its order, so a moment read with the wrong order is a different
+    number; values are compared within SMALL.
 
-    The rest is what the class refuses. Its constructor validates, so an
-    order of the wrong number of components, a moment that is not finite,
-    and two orders that land on the same key are all refused there rather
-    than carried into an inversion.
+    The tests then check what is refused with a FatalError: an order of the
+    wrong number of components, a moment that is NaN or infinite, the same
+    order declared twice, a resize to fewer than two moments, and a request
+    to CHyQMOM or CHyQMOMPlus for the moments or nodes of four dimensions
+    (or of none).
 
 \*---------------------------------------------------------------------------*/
 
@@ -261,7 +264,8 @@ void testAddressingIsIndependentOfDeclarationOrder()
 
     check(agree, "the two sets agree when read by order");
 
-    // and the positions really do differ, so the test above has teeth
+    // The positions differ, so the agreement above is not that of two
+    // identical layouts
     check
     (
         mag(a[0] - b[0]) > SMALL,
@@ -396,10 +400,8 @@ void testRefusals()
 }
 
 
-// Orders of ten or more, which used to be packed into one label a decimal
-// digit to a dimension, so that (0 10) landed on the key of (1 0) and the
-// set had to refuse them. The orders are the keys now: the set takes them
-// and holds one value for each.
+// Orders of ten or more, (0 10) and (1 0) among them, are distinct: the set
+// holds one value for each.
 void testOrdersOfTenOrMore()
 {
     Info<< "\nOrders of ten or more" << endl;
@@ -485,11 +487,9 @@ void testSetSize()
 
 
 //- The inversions describe their own moment sets for one, two and three
-//  dimensions. sizeCHyQMOM hands whatever the case declares straight to
-//  them, so a distribution of four velocity dimensions - a dictionary that
-//  gives four abscissae the dimensions of a velocity, which is a mistake
-//  easily made with a size direction - used to be answered with an empty
-//  set of orders rather than refused.
+//  dimensions, and refuse any other number. sizeCHyQMOM passes the number
+//  of velocity dimensions of the case to them, so a dictionary that gives
+//  four abscissae the dimensions of a velocity is refused here.
 void testUnsupportedDimensions()
 {
     Info<< "\nWhat the inversions refuse to describe" << endl;

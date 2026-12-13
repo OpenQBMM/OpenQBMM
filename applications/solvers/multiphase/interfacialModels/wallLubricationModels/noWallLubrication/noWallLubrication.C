@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace wallLubricationModels
 {
     defineTypeNameAndDebug(noWallLubrication, 0);
@@ -44,11 +49,12 @@ namespace wallLubricationModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallLubricationModels::noWallLubrication::noWallLubrication
+Foam::denseAG::wallLubricationModels::noWallLubrication::noWallLubrication
 (
     const dictionary& dict,
     const phasePair& pair
@@ -60,14 +66,14 @@ Foam::wallLubricationModels::noWallLubrication::noWallLubrication
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallLubricationModels::noWallLubrication::~noWallLubrication()
+Foam::denseAG::wallLubricationModels::noWallLubrication::~noWallLubrication()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volVectorField>
-Foam::wallLubricationModels::noWallLubrication::Fi
+Foam::denseAG::wallLubricationModels::noWallLubrication::Fi
 (
     const label nodei,
     const label nodej
@@ -96,7 +102,7 @@ Foam::wallLubricationModels::noWallLubrication::Fi
 
 
 Foam::tmp<Foam::volVectorField>
-Foam::wallLubricationModels::noWallLubrication::F
+Foam::denseAG::wallLubricationModels::noWallLubrication::F
 (
     const label nodei,
     const label nodej

@@ -27,7 +27,7 @@ Class
     Foam::multivariateMomentInversion
 
 Description
-    General class for multivariate moment inversions
+    General class for multivariate moment inversions.
 
 SourceFiles
     multivariateMomentInversion.C
@@ -143,6 +143,7 @@ public:
 
     // Selectors
 
+        //- Select the inversion the dictionary names
         static autoPtr<multivariateMomentInversion> New
         (
             const dictionary& dict,
@@ -171,10 +172,8 @@ public:
         inline const mappedVectorList& velocityAbscissae() const;
 
         //- Whether the inversion keeps within its support a conditioned
-        //  value the solve gives outside it. A model that brings the nodes
-        //  back by means of its own, as a reaction does along its
-        //  stoichiometry, asks the inversion not to; an inversion that
-        //  clips nothing ignores it
+        //  value the solve gives outside it; a model with a repair of its
+        //  own asks it not to, and an inversion that clips nothing ignores it
         virtual void clipToSupports(const bool clip)
         {}
 

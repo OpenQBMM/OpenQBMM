@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2017 OpenFOAM Foundation
-    Copyright (C) 2019-2020 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-06-21 Alberto Passalacqua: Derived solver from buoyantPimpleFoam and
                                 added solution of population balance.
@@ -70,6 +70,7 @@ int main(int argc, char *argv[])
     #include "initContinuityErrs.H"
     #include "createTimeControls.H"
     #include "compressibleCourantNo.H"
+    #include "realizableCourantNo.H"
     #include "setInitialDeltaT.H"
 
     turbulence->validate();
@@ -82,6 +83,7 @@ Info<< "\nStarting time loop\n" << endl;
     {
         #include "readTimeControls.H"
         #include "compressibleCourantNo.H"
+        #include "realizableCourantNo.H"
         #include "setDeltaT.H"
 
         ++runTime;
@@ -108,7 +110,10 @@ Info<< "\nStarting time loop\n" << endl;
             }
         }
 
+        // The population balance advances once per time step, on the
+        // volume flux of the flow of the step
         rho = thermo.rho();
+        phiByRho = phi/fvc::interpolate(rho);
         populationBalance->solve();
 
         runTime.write();

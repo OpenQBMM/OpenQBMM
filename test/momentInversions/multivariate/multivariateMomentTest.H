@@ -26,17 +26,9 @@ License
 Description
     Assertions shared by the tests of the multivariate moment inversions.
 
-    The check that carries the weight is moment conservation: a multivariate
-    inversion builds a quadrature from the moments of its own moment set, so
-    it has to reproduce every one of them. That is a property of the method
-    rather than a value recorded from a previous run.
-
-    It only holds for the moments the method controls. The moment sets the
-    tests build from a quadrature of their own carry moments outside that
-    set, and the value an inversion returns for one of those is the closure
-    it applies, not an error: CHyQMOM returns moment (1 0 2) of a random
-    twenty-seven node quadrature with a relative error of two hundred, and
-    is behaving as designed. Only the moments of the method are asserted.
+    The main check is moment conservation: an inversion reproduces the
+    moments of its own moment set. Other moments are its closure and are not
+    asserted.
 
 \*---------------------------------------------------------------------------*/
 
@@ -101,21 +93,9 @@ inline void compareScalar
 }
 
 
-//- Assert that the quadrature reproduces every moment of momentOrders.
-//  reconstructed and expected are read with the order as the key, so the
-//  order the moments are listed in does not matter.
-//
-//  The error is measured against the largest moment of the set rather than
-//  against each moment on its own, because a moment set is free to contain
-//  moments that are exactly zero, and an uncorrelated distribution does:
-//  a purely relative tolerance would ask those to be reproduced to no error
-//  at all. The criterion is that every moment is reproduced to within the
-//  tolerance times the magnitude of the largest moment of the set.
-//  knownFailures lists the moments a method is known not to conserve. They
-//  are reported and not asserted, so that a defect waiting to be fixed does
-//  not hide every other moment behind it. One that starts conserving is
-//  reported too, because the pin has to be removed once it is fixed: left
-//  in place it would hide the defect coming back.
+//- Assert that the quadrature reproduces every moment of momentOrders,
+//  within the tolerance times the largest moment of the set; knownFailures
+//  are reported, not asserted, and warned about if conserved
 template<class reconstructedType, class expectedType>
 void checkMomentConservation
 (

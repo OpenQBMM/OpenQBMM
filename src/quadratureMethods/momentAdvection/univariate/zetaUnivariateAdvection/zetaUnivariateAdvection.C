@@ -357,12 +357,8 @@ void Foam::univariateAdvection::zeta::interpolateFields()
             auxiliaryFieldsOwnScheme().interpolate(auxiliaryFields_[fieldi]);
 
         // The upwind value of each side is the value of the cell on that
-        // side. This used to be the flux of the upwind scheme, which is
-        // the interpolated value times the flux the scheme is built with:
-        // one on the owner side, but minus one on the neighbour side, so
-        // the neighbour side carried the opposite of its cell value, and
-        // any limiter below one reconstructed a negative auxiliary
-        // quantity there.
+        // side, not the flux of the upwind scheme, which is the opposite of
+        // the cell value on the neighbour side
         auxiliaryFieldsUpwindNei_[fieldi] =
             upwind<scalar>
             (
@@ -395,10 +391,7 @@ void Foam::univariateAdvection::zeta::zetaToMoments
     // the nMoments - 1 values of the zeta chain, so all of them are needed
     // to recover it. Both recursions below therefore run to nMoments: the
     // index of zeta they reach is j - i and i - 1 respectively, which stays
-    // within the chain. Stopping them one short, as was done previously,
-    // leaves the last value of zeta unread and the moment of highest order
-    // wrong - two nodes of equal weight at 1 and 2 returned a third moment
-    // of 25/6 rather than 9/2.
+    // within the chain.
     scalarSquareMatrix S(nMoments, 0.0);
 
     for (label i = 0; i < nMoments; i++)
@@ -532,8 +525,9 @@ bool Foam::univariateAdvection::zeta::outgoingFace
 
     const surfaceScalarField::Boundary& phiBf = phi_.boundaryField();
 
-    // Patches without a finite volume representation, such as empty and
-    // wedge patches, carry no flux
+    // An empty patch has no faces in the finite volume mesh and carries no
+    // flux. A wedge patch has its faces, and the azimuthal flux of the
+    // fluid through them counts as any other
     if (pFacei >= phiBf[patchi].size())
     {
         return false;
@@ -613,10 +607,8 @@ void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
     {
         if (m0_[celli] < smallM0_)
         {
-            // A cell holding no distribution has no auxiliary quantities.
-            // They used to be left at the values of the previous timestep,
-            // along with the count of realizable moments, and the limiter
-            // then worked against both.
+            // A cell holding no distribution has no auxiliary quantities,
+            // and no realizable moments
             for (label i = 0; i < nAuxiliaryFields_; i++)
             {
                 auxiliaryFields_[i][celli] = 0.0;
@@ -643,8 +635,7 @@ void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
 
             for (label i = 0; i < nAuxiliaryFields_; i++)
             {
-                // Both arms of the test this replaces assigned the same
-                // thing, so what it does is clip to zero from below
+                // Clipped to zero from below
                 auxiliaryFields_[i][celli] =
                     auxiliaryQuantities[i] > smallAuxiliaryQuantity_
                   ? auxiliaryQuantities[i]
@@ -664,9 +655,8 @@ void Foam::univariateAdvection::zeta::computeAuxiliaryFields()
         {
             if (m0_.boundaryField()[patchi][facei] < smallM0_)
             {
-                // A face holding no distribution has no auxiliary
-                // quantities, like a cell; this tested a bare SMALL where
-                // the cells test smallM0, and left the face as it was
+                // A face holding no distribution, m0 below smallM0 as for
+                // a cell, has no auxiliary quantities
                 for (label i = 0; i < nAuxiliaryFields_; i++)
                 {
                     auxiliaryFields_[i].boundaryFieldRef()[patchi][facei] = 0.0;
@@ -764,8 +754,7 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
         }
 
         // The face limiters are reset too: a boundary face the flux does
-        // not leave through is not set below, and kept the limiter of a
-        // step at which the flux did
+        // not leave through is not set below
         limiters_[li] = dimensionedScalar(dimless, 1.0);
     }
 
@@ -788,9 +777,7 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
         else if (phi_[facei] < 0.0)
         {
             // A face without flux is not counted by
-            // countFacesWithOutgoingFlux, so it does not add to m+ either;
-            // it used to, biasing m* of the neighbour towards unrealizable
-            // on every face the flow is tangent to
+            // countFacesWithOutgoingFlux, so it does not add to m+ either
             for (label mi = 0; mi < nMoments_; mi++)
             {
                 mPluses[mi][nei] += momentsNei_[mi][facei];
@@ -859,13 +846,9 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
                 // Check if the auxiliary quantity with index p needs limiting
                 // by evaluating m* with auxiliaryQuantity_k, k > p from
                 // constant reconstruction. m+ is the sum over the faces the
-                // flux leaves the cell through, each reconstructed on the
-                // side of it the cell is on: the search used to take every
-                // face of the cell with a positive flux, which is outgoing
-                // only for the cell that owns it, and to leave out the
-                // faces the cell is the neighbour of, so m* was wrong in
-                // any cell with a face of either kind. Boundary faces count
-                // because countFacesWithOutgoingFlux includes them.
+                // flux leaves the cell through, owned or not, each
+                // reconstructed on the side the cell is on. Boundary faces
+                // count because countFacesWithOutgoingFlux includes them.
                 forAll(mCell, fi)
                 {
                     label patchi = -1;
@@ -995,10 +978,9 @@ void Foam::univariateAdvection::zeta::limitAuxiliaryFields()
     // Setting limiters on boundary faces. A face the flux leaves through
     // takes the limiter of its cell. A face of a coupled patch the flux
     // enters through takes the limiter of the cell across it, so that the
-    // two sides of one face reconstruct the same moments: left at one on
-    // the entering side while the leaving side was limited, the flux out
-    // of a cell through a cyclic or processor boundary was not the flux
-    // into the cell across it, and the moments were not conserved.
+    // two sides of one face reconstruct the same moments and the flux out
+    // of a cell through a cyclic or processor boundary is the flux into
+    // the cell across it.
     forAll(cellLimiters_, i)
     {
         cellLimiters_[i].correctBoundaryConditions();
@@ -1059,9 +1041,8 @@ Foam::scalar Foam::univariateAdvection::zeta::realizableCo() const
 {
     // The realizability condition of the scheme is written in terms of the
     // number of faces of a cell carrying an outgoing flux, so the same count
-    // the limiter works with is used here. Counting only internal faces, as
-    // was done previously, returns a Courant limit a boundary cell does not
-    // actually satisfy.
+    // the limiter works with is used here, boundary faces included: without
+    // them the Courant limit of a boundary cell is one it does not satisfy.
     countFacesWithOutgoingFlux();
 
     scalarField co(m0_.size(), Zero);

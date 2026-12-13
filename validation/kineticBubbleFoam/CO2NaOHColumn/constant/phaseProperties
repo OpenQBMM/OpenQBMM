@@ -1,0 +1,265 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (gas water);
+
+gas
+{
+    residualAlpha   1e-5;
+    minD            1e-4;
+    maxD            5e-2;
+}
+
+water
+{
+    residualAlpha   1e-6;
+
+    // Carbon dioxide in water at 300 K: nu/D = 8.3e-7/1.9e-9
+    Sc              435;
+
+    // The diameter of the liquid where it is dispersed in the gas, which
+    // in a column is the liquid of the cells of its surface: large enough
+    // for its drops to fall back through the gas that leaves the surface
+    // (at 10 um they fell at 3 mm/s, slower than that gas rises, and were
+    // carried up into the headspace as a mist that grew) and small enough
+    // not to drag the gas of the surface down into the liquid, as from
+    // 0.1 mm on
+    d               5e-5;
+
+    // The diameter of the drops of the water in the gas the heat and the
+    // mass cross, not the one of their momentum
+    dTransfer       1e-3;
+}
+
+pMin    1e3;
+pMax    1e7;
+
+// The bubbles stay dispersed in the liquid up to the holdup of a dense
+// plume: taken as a continuous phase earlier, at the top of the plume, the
+// nodes lost their drag and virtual mass and ran away. The liquid is taken
+// as dispersed in the gas only beyond that, mirrored, else the models where
+// neither is dispersed get a negative weight in between
+blending
+{
+    // The heat and the carbon dioxide cross the interface of the bubbles
+    // below a gas fraction of 0.3 to 0.5, the one of the two segregated,
+    // the surface of the water under the gas above it, between 0.3 and
+    // 0.7, on the area of the gradient of the volume fraction, and the one
+    // of the drops of the water in the gas above 0.5 to 0.7: the blending
+    // of the momentum, whose mirrored thresholds keep the bubbles
+    // dispersed up to the holdup of a dense plume, leaves no band to the
+    // segregated interface
+    heatTransfer
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.3;
+        maxPartlyDispersedAlpha.gas     0.5;
+        maxFullyDispersedAlpha.water    0.3;
+        maxPartlyDispersedAlpha.water   0.5;
+    }
+
+    massTransfer
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.3;
+        maxPartlyDispersedAlpha.gas     0.5;
+        maxFullyDispersedAlpha.water    0.3;
+        maxPartlyDispersedAlpha.water   0.5;
+    }
+
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.7;
+        maxPartlyDispersedAlpha.gas     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// The heat of a bubble: conduction inside it in series with convection in
+// the water around it; across the surface of the water: a coefficient of
+// the interface; of a drop in the gas above the surface: convection in the
+// gas around it
+heatTransfer
+(
+    (gas in water)
+    {
+        type            twoResistance;
+
+        outer
+        {
+            type        RanzMarshall;
+        }
+
+        inner
+        {
+            type        constantNusselt;
+            Nu          6.58;
+        }
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        H               1000;
+    }
+
+    (water in gas)
+    {
+        type            RanzMarshall;
+    }
+);
+
+// The carbon dioxide dissolving from a bubble: its penetration into the
+// water around it; across the surface of the water: the coefficient of its
+// side of the interface, of a surface the bubbles stir; into a drop in the
+// gas above the surface: its diffusion inside the drop. All of them run
+// both ways, the water giving its carbon dioxide back to a gas that has
+// less than it would be in equilibrium with.
+massTransfer
+(
+    (gas in water)
+    {
+        type            Higbie;
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        kL              1e-4;
+    }
+
+    (water in gas)
+    {
+        type            constantSherwood;
+        side            dispersed;
+        Sh              6.58;
+    }
+);
+
+// The absorption of carbon dioxide enhanced by its reaction with the
+// hydroxide ions in the film of the water, in the surface renewal, at the
+// rate constant of the reactions
+enhancement
+{
+    CO2
+    {
+        type            surfaceRenewal;
+        reactant        OH;
+        A               7.8524e11;
+        Ta              5484.76;
+    }
+}
+
+// The solubility of carbon dioxide in water, c_L/c_G at the interface
+interfaceComposition
+{
+    type            Henry;
+    species         (CO2);
+    k               (0.83);
+    C               (2400);
+    Tref            298.15;
+}
+
+sigma
+(
+    (gas and water)   0.07
+);
+
+aspectRatio
+(
+    (gas in water)
+    {
+        type            constant;
+        E0              1.0;
+    }
+
+    (water in gas)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (gas in water)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (water in gas)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+
+// The virtual mass is what gives the bubbles their inertia against the
+// liquid, and the solver needs it
+virtualMass
+(
+    (gas in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+// The stress the bubbles exert on one another through the liquid, which
+// keeps the model of the two phases hyperbolic
+fluidMediatedStress
+(
+    (gas in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (gas in water)
+    {
+        type            none;
+    }
+);

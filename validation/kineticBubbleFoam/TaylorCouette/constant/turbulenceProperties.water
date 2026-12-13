@@ -1,0 +1,32 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A Reynolds stress model, for the curvature of the flow between the
+// cylinders that an eddy viscosity misses, with wall functions. On a phase
+// it needs the k and epsilon fields of LRR and SSG named with the phase,
+// which OpenFOAM v2606 and earlier lack (they read "epsilon"): the four-line
+// patch of LRR.C and SSG.C, doc/openfoam-v2606-rsm-grouped-fields.patch,
+// without which the case stops at its start for want of 0/epsilon.
+simulationType  RAS;
+
+RAS
+{
+    model           LRR;
+    turbulence      on;
+    printCoeffs     on;
+}
+
+// ************************************************************************* //

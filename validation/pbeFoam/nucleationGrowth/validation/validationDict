@@ -1,0 +1,317 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// A tolerance applies to the root mean square difference, as a fraction of
+// the scale of the reference, and was set from the agreement the case was
+// seen to have, with room for a change of the discretisation to move it. A
+// tolerance of report is a disagreement known and still to be understood.
+//
+// The reference is the exact solution, written by exactMoments.py. The
+// moments are drawn over their exact values at 100 s, 1e10 1/m^3, 6e4 1/m^2,
+// 0.44333 1/m, 3.66e-6, 3.221e-11 m and 2.9526e-16 m^2.
+
+figures
+{
+    moments
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$m_k(t)/m_k(100\,\mathrm{s})$";
+        xRange      (0 100);
+        yRange      (0 1);
+        legend      "upper left";
+
+        curves
+        {
+            exact0
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c2/1.0e10";
+                label       "$m_0$, exact";
+            }
+
+            exact1
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c3/6.0e4";
+                label       "$m_1$, exact";
+            }
+
+            exact2
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c4/0.443333333333";
+                label       "$m_2$, exact";
+            }
+
+            exact3
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c5/3.66e-06";
+                label       "$m_3$, exact";
+            }
+
+            exact4
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c6/3.221e-11";
+                label       "$m_4$, exact";
+            }
+
+            exact5
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c7/2.9526e-16";
+                label       "$m_5$, exact";
+            }
+
+            OpenQBMM0
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "c2/1.0e10";
+                label       "$m_0$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact0      1.0e-5;
+                }
+            }
+
+            OpenQBMM1
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "c4/6.0e4";
+                label       "$m_1$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact1      1.0e-5;
+                }
+            }
+
+            OpenQBMM2
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "c6/0.443333333333";
+                label       "$m_2$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact2      1.0e-5;
+                }
+            }
+
+            OpenQBMM3
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "c8/3.66e-06";
+                label       "$m_3$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact3      1.0e-5;
+                }
+            }
+
+            OpenQBMM4
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "c10/3.221e-11";
+                label       "$m_4$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact4      1.0e-5;
+                }
+            }
+
+            OpenQBMM5
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "c12/2.9526e-16";
+                label       "$m_5$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact5      1.0e-5;
+                }
+            }
+        }
+    }
+
+    meanSizes
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Mean size [$\mu$m]";
+        xRange      (0 100);
+        yRange      (0 10);
+        legend      "upper left";
+
+        curves
+        {
+            exact_d10
+            {
+                file        "validationData/exactMoments.dat";
+                y           "1.0e6*c3/c2";
+                label       "$d_{10}$, exact";
+            }
+
+            exact_d32
+            {
+                file        "validationData/exactMoments.dat";
+                y           "1.0e6*c5/c4";
+                label       "$d_{32}$, exact";
+            }
+
+            exact_d43
+            {
+                file        "validationData/exactMoments.dat";
+                y           "1.0e6*c6/c5";
+                label       "$d_{43}$, exact";
+            }
+
+            OpenQBMM_d10
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "1.0e6*c4/c2";
+                label       "$d_{10}$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact_d10   1.0e-5;
+                }
+            }
+
+            OpenQBMM_d32
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "1.0e6*c8/c6";
+                label       "$d_{32}$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact_d32   1.0e-5;
+                }
+            }
+
+            OpenQBMM_d43
+            {
+                file
+                (
+                    "../postProcessing/probes/0/moment.0.populationBalance"
+                    "../postProcessing/probes/0/moment.1.populationBalance"
+                    "../postProcessing/probes/0/moment.2.populationBalance"
+                    "../postProcessing/probes/0/moment.3.populationBalance"
+                    "../postProcessing/probes/0/moment.4.populationBalance"
+                    "../postProcessing/probes/0/moment.5.populationBalance"
+                );
+                y           "1.0e6*c10/c8";
+                label       "$d_{43}$, QMOM (OpenQBMM)";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact_d43   1.0e-5;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

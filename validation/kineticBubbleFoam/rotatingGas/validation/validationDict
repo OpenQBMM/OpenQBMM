@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Gas at 0.95 of the volume, the phase itself, at rest among drops of water
+// of 50 um in solid-body rotation at 300 rpm, no gravity, on a wedge of the
+// annulus between 25 and 50 mm: after 10 ms, some fifty relaxation times of
+// the gas, it turns with the drops (validation/swirlProfile). The rotation
+// of the gas on a wedge comes from the flux of its two wedge faces, which
+// was that of its velocity at the last prediction and left it at rest. It
+// agrees to 0.2 %; the tolerance is 1 %.
+figures
+{
+    swirl
+    {
+        xLabel      "Radius, $r$ [mm]";
+        yLabel      "Azimuthal velocity, $u_\theta$ [m/s]";
+        legend      "upper left";
+
+        curves
+        {
+            drops
+            {
+                file        "swirlWater.dat";
+                label       "drops of water";
+                color       "#1d1f20";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "swirlGas.dat";
+                label       "gas, OpenQBMM";
+                style       points;
+
+                compare
+                {
+                    drops       0.01;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

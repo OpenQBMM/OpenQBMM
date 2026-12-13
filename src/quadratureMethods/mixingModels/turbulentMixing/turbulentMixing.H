@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,12 +27,12 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::mixingModels:turbulentMixing
+    Foam::PDFTransportModels::mixingModels::turbulentMixing
 
 Description
-    Solve a turbulent mixing model. Turbulence modeling is generic, with
-    support for both incompressible and compressible turbulence models, as long
-    as a k and epsilon field are provided by the model.
+    Turbulent mixing of a scalar: the moments of its distribution are
+    transported by the flow and mixed by the mixing kernel. The kernels read
+    k and epsilon of any incompressible or compressible turbulence model.
 
 SourceFiles
     turbulentMixing.C
@@ -71,12 +71,11 @@ class turbulentMixing
 
     // Private data
 
+        //- Name of the distribution
         const word name_;
 
-        //- Aggregation kernel model
-        //- The moment fields of the quadrature, as the kernels read them:
-        //  a distribution of any number of dimensions gives its moments
-        //  the same way, and the orders of this one are lists of one
+        //- The moment fields of the quadrature, as the kernels read them,
+        //  with orders that are lists of one
         UPtrList<const volScalarField> momentFields_;
 
         //- Mixing kernel
@@ -100,7 +99,7 @@ class turbulentMixing
         //- Are moments updated due to sources
         virtual bool solveMomentSources() const;
 
-        //- Is the realizable ode solver used to solve sources
+        //- Whether the realizable ODE solver integrates the sources
         virtual bool solveMomentOde() const;
 
         //- Update explicit source terms

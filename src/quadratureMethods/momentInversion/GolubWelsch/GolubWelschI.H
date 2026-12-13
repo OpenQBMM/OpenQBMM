@@ -249,14 +249,9 @@ inline void Foam::GolubWelsch::quadrature
             << exit(FatalError);
     }
 
-    // The coefficients of the recurrence relationship have to be finite, and
-    // the ones the sub-diagonal is built from positive as well. This is a
-    // condition on memory, and not only on the answer: the sweep measures its
-    // sub-diagonal against a norm accumulated from both the diagonal and the
-    // sub-diagonal, a NaN in either poisons that norm, no entry of the chain
-    // is then ever found small, and the search for a splitting point walks
-    // past the end of the chain and reads and writes outside the work arrays.
-    // A negative coefficient reaches the same place through its square root.
+    // The coefficients must be finite and those of the sub-diagonal
+    // positive: a NaN, or the square root of a negative coefficient, makes
+    // the sweep read and write outside the work arrays.
     for (label i = 0; i < nNodes; i++)
     {
         if (!std::isfinite(alpha[i]))
@@ -312,9 +307,8 @@ inline void Foam::GolubWelsch::quadrature
 
     e_[nNodes - 1] = 0.0;
 
-    // The Jacobi matrix is already tridiagonal, so the orthogonal matrix that
-    // brings a symmetric matrix to that form is the identity here, and the
-    // first row of the accumulated rotations starts as the first unit vector
+    // The matrix is already tridiagonal: the first row of the rotations
+    // starts as the first unit vector
     q_[0] = 1.0;
 
     symmTridiagonalQL(nNodes);

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2015 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2015 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -25,37 +28,37 @@ License
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-const Foam::fvMesh& Foam::twoPhaseSystem::mesh() const
+const Foam::fvMesh& Foam::denseAG::twoPhaseSystem::mesh() const
 {
     return mesh_;
 }
 
 
-const Foam::phaseModel& Foam::twoPhaseSystem::phase1() const
+const Foam::denseAG::phaseModel& Foam::denseAG::twoPhaseSystem::phase1() const
 {
     return phase1_();
 }
 
 
-Foam::phaseModel& Foam::twoPhaseSystem::phase1()
+Foam::denseAG::phaseModel& Foam::denseAG::twoPhaseSystem::phase1()
 {
     return phase1_();
 }
 
 
-const Foam::phaseModel& Foam::twoPhaseSystem::phase2() const
+const Foam::denseAG::phaseModel& Foam::denseAG::twoPhaseSystem::phase2() const
 {
     return phase2_();
 }
 
 
-Foam::phaseModel& Foam::twoPhaseSystem::phase2()
+Foam::denseAG::phaseModel& Foam::denseAG::twoPhaseSystem::phase2()
 {
     return phase2_();
 }
 
 
-const Foam::phaseModel& Foam::twoPhaseSystem::otherPhase
+const Foam::denseAG::phaseModel& Foam::denseAG::twoPhaseSystem::otherPhase
 (
     const phaseModel& phase
 ) const
@@ -70,49 +73,51 @@ const Foam::phaseModel& Foam::twoPhaseSystem::otherPhase
     }
 }
 
-const Foam::phasePair& Foam::twoPhaseSystem::pair() const
+const Foam::denseAG::phasePair& Foam::denseAG::twoPhaseSystem::pair() const
 {
     return pair_();
 }
 
 
-const Foam::orderedPhasePair& Foam::twoPhaseSystem::pair1In2() const
+const Foam::denseAG::orderedPhasePair&
+Foam::denseAG::twoPhaseSystem::pair1In2() const
 {
     return pair1In2_();
 }
 
 
-const Foam::orderedPhasePair& Foam::twoPhaseSystem::pair2In1() const
+const Foam::denseAG::orderedPhasePair&
+Foam::denseAG::twoPhaseSystem::pair2In1() const
 {
     return pair2In1_();
 }
 
 
-const Foam::surfaceScalarField& Foam::twoPhaseSystem::phi() const
+const Foam::surfaceScalarField& Foam::denseAG::twoPhaseSystem::phi() const
 {
     return phi_;
 }
 
 
-Foam::surfaceScalarField& Foam::twoPhaseSystem::phi()
+Foam::surfaceScalarField& Foam::denseAG::twoPhaseSystem::phi()
 {
     return phi_;
 }
 
 
-const Foam::volScalarField& Foam::twoPhaseSystem::dgdt() const
+const Foam::volScalarField& Foam::denseAG::twoPhaseSystem::dgdt() const
 {
     return dgdt_;
 }
 
 
-Foam::volScalarField& Foam::twoPhaseSystem::dgdt()
+Foam::volScalarField& Foam::denseAG::twoPhaseSystem::dgdt()
 {
     return dgdt_;
 }
 
 
-Foam::tmp<Foam::surfaceScalarField>& Foam::twoPhaseSystem::pPrimeByA()
+Foam::tmp<Foam::surfaceScalarField>& Foam::denseAG::twoPhaseSystem::pPrimeByA()
 {
     return pPrimeByA_;
 }

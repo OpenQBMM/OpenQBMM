@@ -23,7 +23,8 @@ boundaryField
 {
     boundary
     {
-        type    empty;
+        type            calculated;
+        value           $internalField;
     }
 }
 

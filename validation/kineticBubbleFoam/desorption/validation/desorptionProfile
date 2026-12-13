@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     desorptionProfile
+#
+# Description
+#     The oxygen that the decomposition of hydrogen peroxide makes in water
+#     at rest, and that leaves the water into bubbles of nitrogen, from the
+#     equations of the peroxide, of the oxygen dissolved and of the oxygen of
+#     a bubble, integrated together:
+#
+#         dc_A/dt = -k_r c_A
+#         dc_L/dt = nu k_r c_A - n j/alpha_L
+#         dm/dt   = j,    j = pi d^2 k_L (c_L - k m/v)
+#
+#     c_A and c_L the concentrations of the peroxide and of the oxygen in the
+#     water, k_r the rate constant of the reaction, nu = W_O2/(2 W_H2O2) the
+#     mass of oxygen per mass of peroxide, m the oxygen of a bubble and v its
+#     volume, that of the perfect gas of its nitrogen and oxygen, (m_N2/W_N2
+#     + m/W_O2) R T/p, of diameter d, k(T_L) the solubility of Henry's law
+#     after van 't Hoff and k_L = Sh D_L/d the coefficient of the side of the
+#     water, D_L = nu_L/Sc_L. n is the number of bubbles per unit volume of
+#     the cell, which stays: the top of the cell lets the water the bubbles
+#     push out as they grow leave, and not the bubbles, and the water that
+#     stays, of the volume fraction alpha_L = 1 - n v, leaves with its
+#     composition, which the concentrations per unit volume of the water do
+#     not see. (In a column of cells the bubbles lag the water they push up:
+#     the kinetic flux carries them across a face with the velocity of the
+#     centre of their cell, half that of the face next to the closed bottom,
+#     which left 0.2 % more of them in the bottom cell.) Integrated by the fourth-order
+#     Runge-Kutta scheme on steps a hundredth of the step of the run, with the
+#     temperatures and the pressure of the probes, from the bubbles
+#     generateMoments makes at the pressure and the temperature of 0/.
+#
+#     At the end the water is in equilibrium with the bubbles: the ratio
+#     rho_L Y_L/(k rho_G Y_G) of the run is one.
+#
+#     Writes peroxide.dat, oxygenWater.dat and oxygenGas.dat, the time and
+#     the mass fraction of the peroxide or of the oxygen in the water, or of
+#     the oxygen in the bubbles, diameter.dat, the time and the diameter of
+#     the bubbles, and equilibrium.dat, the time and one from 50 s on, with
+#     ratio.dat, the ratio of the run, at the times of the probes. Run it
+#     after the run.
+#
+#------------------------------------------------------------------------------
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# The gas (constant/thermophysicalProperties.gas), the water and its
+# solution (constant/thermo.water: perfectFluid), the reaction
+# (constant/reactions.water), the mass transfer and the solubility
+# (constant/phaseProperties), the bubbles and the water (system/
+# generateMomentsDict, 0/); the gas constant of OpenFOAM, N_A k of its
+# etc/controlDict
+W_N2 = 28.0134
+W_O2 = 31.9988
+W_A = 34.0147
+rho0 = 1027.0
+RL = 3000.0
+mu_L = 8.5e-4
+Sc_L = 435.0
+Sh = 300.0
+kr = 0.5
+k298 = 0.032
+CHenry = 1700.0
+Tref = 298.15
+d0 = 1e-3
+alpha0 = 0.05
+YA0 = 5e-5
+p0 = 1e5
+T0 = 300.0
+R = 8314.47006650545
+nu = 0.5*W_O2/W_A
+
+
+def henry(T):
+    return k298*(T/Tref)*math.exp(CHenry*(1.0/T - 1.0/Tref))
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+YG = series('O2.gas')
+YL = series('O2.water')
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+
+times = [t for t, _ in YG]
+
+# The bubbles at the start, of nitrogen at the pressure and the temperature
+# of 0/, and the peroxide of the water
+v0 = math.pi/6.0*d0**3
+m_N2 = v0*p0*W_N2/(R*T0)
+n = alpha0/v0
+rhoL0 = rho0 + p0/(RL*T0)
+
+
+def state(m, T, P):
+    v = (m_N2/W_N2 + m/W_O2)*R*T/P
+    d = (6.0*v/math.pi)**(1.0/3.0)
+    return v, d
+
+
+def rates(y, Tl, Tg, P):
+    cA, cL, m = y
+    v, d = state(m, Tg, P)
+    rhoL = rho0 + P/(RL*Tl)
+    kL = Sh*mu_L/(rhoL*Sc_L)/d
+    j = math.pi*d**2*kL*(cL - henry(Tl)*m/v)
+    return (-kr*cA, nu*kr*cA - n*j/(1 - n*v), j)
+
+
+y = (rhoL0*YA0, 0.0, 0.0)
+t = 0.0
+rows = []
+
+for i, tEnd in enumerate(times):
+    Tl, Tg, P = TL[i][1], TG[i][1], p[i][1]
+    h = (tEnd - t)/100.0
+
+    for _ in range(100):
+        k1 = rates(y, Tl, Tg, P)
+        k2 = rates([a + 0.5*h*b for a, b in zip(y, k1)], Tl, Tg, P)
+        k3 = rates([a + 0.5*h*b for a, b in zip(y, k2)], Tl, Tg, P)
+        k4 = rates([a + h*b for a, b in zip(y, k3)], Tl, Tg, P)
+        y = tuple(
+            a + h*(b1 + 2*b2 + 2*b3 + b4)/6.0
+            for a, b1, b2, b3, b4 in zip(y, k1, k2, k3, k4)
+        )
+
+    t = tEnd
+    cA, cL, m = y
+    v, d = state(m, Tg, P)
+    rhoL = rho0 + P/(RL*Tl)
+    rows.append((t, cA/rhoL, cL/rhoL, m/(m_N2 + m), d))
+
+
+def write(name, first, column):
+    with open(os.path.join(here, name), 'w') as f:
+        f.write('0 %.12g\n' % first)
+        for row in rows:
+            f.write('%.10g %.12g\n' % (row[0], row[column]))
+
+
+write('peroxide.dat', YA0, 1)
+write('oxygenWater.dat', 0.0, 2)
+write('oxygenGas.dat', 0.0, 3)
+write('diameter.dat', d0, 4)
+
+# The water over its equilibrium with the gas of the bubbles, whose density
+# is that of the perfect gas of their composition
+with open(os.path.join(here, 'ratio.dat'), 'w') as f:
+    for (t, Yg), (_, Yl), (_, Tl), (_, Tg), (_, P) in zip(YG, YL, TL, TG, p):
+        if Yg <= 0:
+            continue
+        Wmix = 1.0/((1 - Yg)/W_N2 + Yg/W_O2)
+        rhoG = P*Wmix/(R*Tg)
+        rhoL = rho0 + P/(RL*Tl)
+        f.write('%.10g %.12g\n' % (t, rhoL*Yl/(henry(Tl)*rhoG*Yg)))
+
+with open(os.path.join(here, 'equilibrium.dat'), 'w') as f:
+    for t in times:
+        if t >= 50.0:
+            f.write('%.10g 1\n' % t)
+
+print('desorptionProfile: the oxygen of the water and of the bubbles at %d '
+      'times' % len(times))

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,27 +24,38 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::aggregationKernels::shearRate
+    Foam::populationBalanceSubModels::aggregationKernels::
+    coalescenceFrequencyKernels::shearRate
 
 Description
-    Coalescence model for droplets of O'Rourke
+    Coalescence model for droplets of O'Rourke: the droplets a droplet
+    sweeps as it moves relative to them, over the cross-section of the
+    collision, pi (r_i + r_j)^2 in their radii
 
     \f[
-        \omega = \pi \left( d_i + d_j \right)^2 |U_i - U_j|
+        \omega = \frac{\pi}{4} \left( d_i + d_j \right)^2 |U_i - U_j|
     \f]
 
     where
 
     \vartable
-        d_i         |  Diameter of bubble i [m]
-        d_j         |  Diameter of bubble j [m]
-        U_i         |  Velocity of bubble i [m]
-        U_j         |  Velocity of bubble j [m]
+        d_i         |  Diameter of droplet i [m]
+        d_j         |  Diameter of droplet j [m]
+        U_i         |  Velocity of droplet i [m/s]
+        U_j         |  Velocity of droplet j [m/s]
     \endvartable
 
     References
     \verbatim
+        "Collective drop effects on vaporizing liquid sprays"
+        P J O'Rourke
+        PhD Thesis, Princeton University, 1981
 
+        "Numerical simulation of spray coalescence in an Eulerian framework:
+        Direct quadrature method of moments and multi-fluid method"
+        R O Fox, F Laurent, M Massot
+        Journal of Computational Physics
+        Volume 227, Pages 3058-3088, 2008
     \endverbatim
 
 SourceFiles
@@ -99,7 +110,13 @@ public:
 
     // Member Functions
 
-        //- Aggregation kernel
+        //- False: the kernel reads no field of the continuous phase
+        virtual bool requiresUpdate() const
+        {
+            return false;
+        }
+
+        //- The frequency of the collisions of two droplets
         virtual scalar omega
         (
             const scalar& abscissa1,

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -34,6 +37,8 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace turbulentDispersionModels
 {
     defineTypeNameAndDebug(constantTurbulentDispersionCoefficient, 0);
@@ -45,11 +50,12 @@ namespace turbulentDispersionModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
+Foam::vdf::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
 constantTurbulentDispersionCoefficient
 (
     const dictionary& dict,
@@ -63,7 +69,7 @@ constantTurbulentDispersionCoefficient
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
+Foam::vdf::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
 ~constantTurbulentDispersionCoefficient()
 {}
 
@@ -71,7 +77,7 @@ Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::constantTurbulentDispersionCoefficient::D
+Foam::vdf::turbulentDispersionModels::constantTurbulentDispersionCoefficient::D
 (
     const label nodei,
     const label nodej

@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,7 +30,21 @@ Class
     Foam::populationBalanceSubModels::breakupKernel
 
 Description
-    Abstract class for breakup kernels.
+    Abstract class of the breakup kernels. A kernel gives the breakup
+    frequency of a particle, and the daughter distribution of the kernel
+    the moments of the fragments it breaks into, both for a node of the
+    quadrature from its size abscissa, its diameter and its cell. The
+    source of the moment of order k in the size is
+
+    \f[
+        S = \sum_i \frac{w_i}{x_i^q} K_b(x_i, d_i)
+            \left[ \bar{b}_{k + q}(x_i) - x_i^{k + q} \right],
+    \f]
+
+    the number density times the change of the share c x^(k + q) of the
+    particles in the moment (quadratureNode): w/x^q is n c, the weight
+    over x^q, and q is zero for number densities, three for volume
+    fractions on a length and one on a volume or a mass.
 
 SourceFiles
     breakupKernel.C
@@ -114,6 +128,7 @@ public:
 
     // Selectors
 
+        //- Select the breakup kernel of the dictionary
         static autoPtr<breakupKernel> New
         (
             const dictionary& dict,
@@ -127,13 +142,14 @@ public:
 
     // Member Functions
 
-        //- Uodate sources before ode solve
+        //- Update the fields the kernel and its daughter distribution
+        //  read, once per time step before the sources are computed
         virtual void preUpdate()
         {
-            return;
+            daughterDistribution_->preUpdate();
         }
 
-        //- Breakup kernel
+        //- Breakup frequency of a particle of the given abscissa [1/s]
         virtual scalar Kb
         (
             const scalar& abscissa,
@@ -141,21 +157,42 @@ public:
             const label environment = 0
         ) const = 0;
 
-        //- Length based breakup source given two abscissae and an order
+        //- Breakup frequency of a node from its size abscissa, diameter and
+        //  density (zero where it has none) [1/s]; Kb of the abscissa unless
+        //  a kernel on the diameter overrides it
+        virtual scalar nodeKb
+        (
+            const scalar& abscissa,
+            const scalar& d,
+            const scalar& rho,
+            const label celli,
+            const label environment = 0
+        ) const
+        {
+            return Kb(abscissa, celli, environment);
+        }
+
+        //- Length based breakup source of a moment of a parent of the given
+        //  abscissa and diameter in a cell, per breakup
         scalar nodeSource
         (
             const scalar& abscissa,
+            const scalar& d,
+            const label celli,
             const label momentOrder
         ) const;
 
-        //- Mass based breakup source given two abscissae and an order
+        //- Mass based breakup source of a moment of a parent of the given
+        //  abscissa and diameter in a cell, per breakup
         scalar massNodeSource
         (
             const scalar& abscissa,
+            const scalar& d,
+            const label celli,
             const label momentOrder
         ) const;
 
-        //- Return Breakup source term
+        //- Breakup source of a moment of a scalar quadrature
         scalar breakupSource
         (
             const labelList& momentOrder,
@@ -163,7 +200,7 @@ public:
             const scalarQuadratureApproximation& quadrature
         );
 
-        //- Return Breakup source term
+        //- Breakup source of a moment of a quadrature with velocities
         scalar breakupSource
         (
             const labelList& momentOrder,

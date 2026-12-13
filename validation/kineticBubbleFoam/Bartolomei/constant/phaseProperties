@@ -1,0 +1,199 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (gas water);
+
+gas
+{
+    residualAlpha   1e-5;
+    minD            1e-5;
+    maxD            1e-2;
+}
+
+water
+{
+    residualAlpha   1e-6;
+    // The Schmidt number a solution needs; with its solvent alone nothing
+    // in it diffuses
+    Sc              1;
+    // The diameter of the water where it is dispersed in the vapour, the
+    // momentum device of the columns, and the one its heat crosses
+    d               5e-5;
+    dTransfer       1e-3;
+}
+
+pMin    1e5;
+pMax    1e8;
+
+blending
+{
+    default
+    {
+        type                            linear;
+        maxFullyDispersedAlpha.gas      0.7;
+        maxPartlyDispersedAlpha.gas     0.9;
+        maxFullyDispersedAlpha.water    0.1;
+        maxPartlyDispersedAlpha.water   0.3;
+    }
+}
+
+// The phase change in its thermal form: the bubbles the wall makes
+// condense in the subcooled water by the heat it conducts to their
+// interface, at the saturation temperature, through the correlation of
+// Ranz and Marshall on their slip
+evaporation
+{
+    type            thermal;
+    Sh              6.58;
+    Sc              1;
+
+    liquidSide
+    {
+        type        RanzMarshall;
+    }
+
+    gasSide
+    {
+        type        constantNusselt;
+        Nu          6.58;
+    }
+
+    // The vapour pressure of water between 200 and 300 C, fitted to the
+    // tables of IAPWS-IF97 (to 0.07 %), in pascals and kelvins
+    vapourPressure
+    {
+        type        Antoine;
+        A           10.30785;
+        B           1872.492;
+        C           -18.2156;
+    }
+}
+
+sigma
+(
+    (gas and water)   0.0243
+);
+
+aspectRatio
+(
+    (gas in water)
+    {
+        type            constant;
+        E0              1.0;
+    }
+    (water in gas)
+    {
+        type            constant;
+        E0              1.0;
+    }
+);
+
+drag
+(
+    (gas in water)
+    {
+        type            Tomiyama;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (water in gas)
+    {
+        type            SchillerNaumann;
+        residualRe      1e-3;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+
+    (gas and water)
+    {
+        type            segregated;
+        residualRe      1e-3;
+        residualAlpha   1e-4;
+        m               0.5;
+        n               8;
+        swarmCorrection
+        {
+            type        none;
+        }
+    }
+);
+
+lift
+(
+    (gas in water)
+    {
+        type            Tomiyama;
+    }
+);
+
+// The dispersion of the bubbles by the turbulence of the water, away from
+// the wall they are made at
+turbulentDispersion
+(
+    (gas in water)
+    {
+        type            Burns;
+    }
+);
+
+fluidMediatedStress
+(
+    (gas in water)
+    {
+        type            Panicker;
+    }
+);
+
+// The bubble pressure of the kinetic equation, a face term of the flux of
+// every node (none, FoxBatchelorSingleBubble)
+bubblePressure
+(
+    (gas in water)
+    {
+        type            none;
+    }
+);
+
+wallLubrication
+(
+    (gas in water)
+    {
+        type            Antal;
+        Cw1             -0.01;
+        Cw2             0.05;
+        Cwc             10.0;
+        Cwd             6.8;
+        p               1.7;
+    }
+);
+
+virtualMass
+(
+    (gas in water)
+    {
+        type            constantCoefficient;
+        Cvm             0.5;
+    }
+);
+
+// ************************************************************************* //

@@ -24,43 +24,32 @@
 #     qbmmCompareReference <caseDirectory>
 #
 # Description
-#     Compare what a case computes with the data it is validated against,
-#     and say by how much they differ.
+#     Compare the curves a case computes with the reference data they are
+#     validated against, and report the difference.
 #
-#     The figures a case draws put its result next to the data of an
-#     experiment or of another method, and are read by eye. This reads the
-#     same curves and puts a number on the distance between them, so that a
-#     case which stops agreeing says so.
+#     The comparisons are declared in <case>/validation/validationDict, with
+#     the figures (format in bin/python/qbmm/validation.py): a computed curve
+#     names the reference curves of its figure and the tolerance of each.
 #
-#     The comparisons to make are declared in <case>/validation/validationDict,
-#     with the figures: a curve the case computes names the reference curves
-#     of its figure it is compared with, and the tolerance of each. The
-#     format is described in bin/python/qbmm/validation.py.
+#     The computed curve is interpolated linearly at the abscissae of the
+#     reference points it covers. The difference at each point is divided by
+#     the scale of the reference, the larger of its span and its largest
+#     magnitude, so that a tolerance means the same for any quantity; the
+#     span alone would inflate the difference of a quantity that stays near
+#     one value. The tolerance applies to the root mean square of these
+#     relative differences. The largest of them is reported but not judged:
+#     a small shift of a steep curve along the abscissa gives a large
+#     difference at a point while the curves still lie on each other.
 #
-#     The reference is interpolated onto the abscissae of the case over the
-#     interval the two share, and the difference is reported as a fraction
-#     of the scale of the reference, so that a tolerance means the same
-#     thing for a temperature and for a moment of order five. That scale is
-#     the larger of the span of the reference and its largest value: the
-#     span alone would make a small difference look large wherever a
-#     quantity stays near one value, as a ratio near one does.
+#     The tolerance is the agreement with the reference the case is
+#     accepted to have, with room for the discretisation and the model to
+#     differ from the data. A tolerance written as report measures the
+#     curves and prints the result without judging it, for a case whose
+#     disagreement is known and not explained.
 #
-#     What the tolerance applies to is the root mean square of those
-#     fractions, over the points of the reference. The largest of them is
-#     reported next to it but not compared, because where a curve rises
-#     steeply a small shift along the abscissa is a large difference at a
-#     point while the two curves still lie on each other.
-#
-#     The tolerance is a judgement about physics, and belongs to whoever
-#     writes it: it says how far from the reference the case is accepted to
-#     be, and is not a claim that a closer answer is wrong. Set it from the
-#     agreement a case is known to have, with room for the discretisation
-#     and the model to differ from the data.
-#
-#     A tolerance written as report measures the curves and prints the
-#     result without judging it, for a case whose disagreement is known and
-#     has still to be understood. It keeps the numbers in front of whoever
-#     runs the case rather than leaving the case unchecked.
+#     The exit status is 0 when every comparison is measured and every
+#     judged one is within its tolerance, 1 otherwise, and 2 on an error of
+#     the arguments or of validationDict.
 #
 #------------------------------------------------------------------------------
 
@@ -74,8 +63,8 @@ from qbmm import validation                                   # noqa: E402
 
 
 def compare(comparison, base):
-    """Print how far a computed curve sits from its reference, and whether
-    that is within the tolerance"""
+    """Print the difference of a computed curve from its reference; return
+    whether it is within the tolerance, or not judged"""
     name = comparison.name
     tolerance = comparison.tolerance
 

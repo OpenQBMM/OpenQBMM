@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      monoKineticTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The group moving towards the left wall, which it reaches and leaves
+groups
+(
+    {
+        centre      0.3;
+        width       0.4;
+        weights     (6.3e7 7.88e6 2.33e6);
+        masses      (7.33e-10 5.864e-9 1.979e-8);
+        velocities  ((-0.15 0.01 -0.02) (-0.25 -0.01 0) (-0.3 0.02 0.01));
+    }
+);
+
+Co              0.5;
+
+checks          (wallConservation realizability);
+
+// ************************************************************************* //

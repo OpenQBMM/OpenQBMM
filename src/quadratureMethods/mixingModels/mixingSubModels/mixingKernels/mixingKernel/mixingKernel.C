@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -143,11 +143,9 @@ Foam::mixingSubModels::mixingKernel::~mixingKernel()
 
 void Foam::mixingSubModels::mixingKernel::updateTurbulence() const
 {
-    // The kernels used to bind a reference to what the turbulence model
-    // returned when they were built. A model that solves for k and epsilon
-    // returns its own fields, which the reference followed; one that does
-    // not, such as the k-omega family for epsilon, returns a field built for
-    // the call, which the reference outlived.
+    // The fields are copied once per time step, not referred to: a
+    // turbulence model that does not solve for one of them, as the k-omega
+    // family for epsilon, returns a field built for the call
     const label timeIndex = mesh_.time().timeIndex();
 
     if (timeIndex != turbulenceTimeIndex_)

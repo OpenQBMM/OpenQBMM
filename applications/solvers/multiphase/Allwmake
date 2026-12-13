@@ -9,7 +9,9 @@ wmakeLnIncludeStatus interfacialModels
 wmakeStatus $targetType twoPhaseSystem
 wmakeStatus $targetType interfacialModels
 wmakeStatus $targetType phaseCompressibleTurbulenceModels
-wmakeStatus $targetType polydisperseBubbleFoam
+wmakeStatus $targetType kineticBubbleFoam/bubblePhases
+wmakeStatus $targetType kineticBubbleFoam/bubbleSources
+wmakeStatus $targetType kineticBubbleFoam
 wmakeStatus $targetType denseAGFoam
 
 reportStatus

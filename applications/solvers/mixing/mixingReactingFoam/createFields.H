@@ -1,7 +1,7 @@
 Info<< "Reading thermophysical properties\n" << endl;
 
-// A thermo that holds its density, of whatever fluid and mixture the case
-// selects
+// Thermophysical model holding its density, of the fluid and mixture the
+// case selects
 autoPtr<rhoThermo> pThermo(rhoThermo::New(mesh));
 rhoThermo& thermo = pThermo();
 thermo.validate(args.executable(), "h", "e");
@@ -91,8 +91,8 @@ IOdictionary mixingProperties
     )
 );
 
-// The volume flux, which carries a mixing model of one coordinate. A
-// quadrature of conditional means takes the mass flux by its name.
+// Volume flux, which transports a mixing model of one coordinate; a
+// quadrature of conditional means looks up the mass flux phi by name
 surfaceScalarField phiByRho("phiByRho", phi/fvc::interpolate(rho));
 
 autoPtr<mixingModel> mixing

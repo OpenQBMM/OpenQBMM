@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,9 +30,12 @@ Class
     Foam::populationBalanceSubModels::breakupKernels::constantBreakup
 
 Description
-    Constant breakup kernel. The value of the kernel is read from dictionary
-    or assumed equal to 1. The minimum value of the abscissa after which the
-    model is applied can be defined by the user or it is assumed to be 1.
+    Constant breakup kernel,
+    \f[
+        K_b = C_b \quad \mathrm{for} \quad \xi \ge \xi_{min},
+    \f]
+    zero below, with \f$C_b\f$ the entry Cb, 1 1/s by default, and
+    \f$\xi_{min}\f$ the entry minAbscissa, 0 by default.
 
 SourceFiles
     constantBreakup.C

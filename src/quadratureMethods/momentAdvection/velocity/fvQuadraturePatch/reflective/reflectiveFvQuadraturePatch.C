@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2018-2023 Alberto Passalacqua
+    Copyright (C) 2018-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -143,12 +143,10 @@ void Foam::reflectiveFvQuadraturePatch::update()
         Gout -= min(scalar(0), bfUNei & bfSf)*bfwNei;
     }
 
-    //- Scale to ensure zero flux. Where nothing leaves the wall there is
-    //  nothing to balance, and the weights are left alone; dividing by the
-    //  floor instead gave such a face a scale factor of order 1/SMALL.
-    //  Leaving is any outgoing flux at all, not one above SMALL: a face
-    //  below that floor was skipped and its flux lost, a part in 1e-10 of
-    //  the population in a few hundred steps, growing as e falls.
+    // Scale to ensure zero flux. Where nothing leaves the wall there is
+    // nothing to balance, and the weights are left alone. Leaving is any
+    // outgoing flux at all, not one above SMALL, so that no flux below the
+    // floor is lost.
     if (this->ew_ < 1)
     {
         scalarField weightScale(Gin.size(), scalar(1));

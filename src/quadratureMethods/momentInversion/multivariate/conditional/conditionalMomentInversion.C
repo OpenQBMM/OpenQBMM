@@ -343,9 +343,8 @@ void Foam::multivariateMomentInversions::conditional::setNodeIndexes
     }
     else
     {
-        // The node indexes used to be packed into one label, a decimal
-        // digit to a direction, which a direction of ten nodes or more
-        // could not be. The mapped lists take the indexes as they are.
+        // The mapped lists take the indexes as they are, whatever the
+        // number of nodes of a direction
         indexes.append(pos);
     }
 }

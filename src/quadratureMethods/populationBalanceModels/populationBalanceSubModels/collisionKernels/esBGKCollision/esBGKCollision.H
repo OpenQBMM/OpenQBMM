@@ -8,7 +8,7 @@
     Code created 2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,7 +31,42 @@ Class
 
 Description
     Extension of the BGK collisional model that includes the coefficient
-    of restitution.
+    of restitution \f$e\f$ and a covariance of the equilibrium that keeps
+    part of that of the cell,
+
+    \f[
+        \boldsymbol{\lambda} = a_1 \Theta \mathbf{I}
+          + b_1 \boldsymbol{\sigma}, \quad
+        a_1 = \gamma \omega^2, \quad
+        b_1 = a_1 - 2 \gamma \omega + 1
+    \f]
+
+    with \f$\omega = (1 + e)/2\f$, \f$\gamma = 1 - b\f$,
+    \f$\boldsymbol{\sigma}\f$ the covariance of the velocity and
+    \f$\Theta\f$ the granular temperature. The entry b is such that
+    \f$\boldsymbol{\lambda}\f$ is not negative for any covariance:
+    \f$b \le 1\f$ and \f$a_1 + n_D b_1 \ge 0\f$, with \f$n_D\f$ the
+    number of velocity components. The radial distribution function of a
+    monodisperse system is that of collisionKernel, and the time scale
+
+    \f[
+        \tau = \frac{\zeta \sqrt{\pi} d}{12 g_0 \alpha \sqrt{\Theta}}
+    \f]
+
+    The implicit kernel relaxes the moments as BGK does. Here the
+    covariance of the equilibrium changes with the collisions, and is
+    taken at the end of the step: with \f$r = \Delta t/\tau\f$ and
+    \f$\tau\f$ on the transported moments,
+
+    \f[
+        \Theta^{n+1} = \frac{\Theta^*}{1 + r (1 - a_1 - b_1)}, \quad
+        \boldsymbol{\sigma}^{n+1} =
+        \frac{\boldsymbol{\sigma}^* + r a_1 \Theta^{n+1} \mathbf{I}}
+        {1 + r (1 - b_1)}
+    \f]
+
+    which is the implicit Euler step of the second moments, so that the
+    energy of inelastic collisions decays at any \f$r\f$.
 
 SourceFiles
     esBGKCollision.C
@@ -75,9 +110,6 @@ class esBGKCollision
         //- Granular temperature
         volScalarField Theta_;
 
-        //- Reference to radial distribution
-//         autoPtr<radialDistributionModel> radialModel_;
-
         //- Coefficient related to Prandtl number
         scalar zeta_;
 
@@ -86,8 +118,10 @@ protected:
 
     // Protected Functions
 
-        //- Return the covariance tensor using quadrature moments
-        virtual symmTensor covariance
+        //- Covariance tensor of the equilibrium of a cell, at the end of
+        //  the step where the moments are being relaxed. Sets the granular
+        //  temperature of the cell, which tau reads
+        virtual symmTensor equilibriumCovariance
         (
             const label celli,
             const scalar& u,
@@ -95,14 +129,8 @@ protected:
             const scalar& w
         );
 
-        //- Return the covariance tensor given a list of moments
-        virtual symmTensor covariance
-        (
-            const mappedScalarList& moments,
-            const scalar& u,
-            const scalar& v,
-            const scalar& w
-        );
+        //- Collisional time scale in a cell, at its granular temperature
+        virtual scalar tau(const label celli) const;
 
         //- Return the coefficient of restitution
         virtual scalar e() const
@@ -139,12 +167,6 @@ public:
         (
             const labelList& momentOrder,
             const label celli
-        ) const;
-
-        //- Return implicit collision source matrix
-        virtual tmp<fvScalarMatrix> implicitCollisionSource
-        (
-            const volVelocityMoment& m
         ) const;
 
 };

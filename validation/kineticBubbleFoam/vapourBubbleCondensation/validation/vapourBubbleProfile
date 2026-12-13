@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+# Script
+#     vapourBubbleProfile
+#
+# Description
+#     The growth, or the shrinking, of bubbles of pure water vapour at rest
+#     in water, from the equation of the mass of a bubble whose interface is
+#     at the saturation temperature of the pressure, the heat the water and
+#     the vapour conduct to it being what the vapour that crosses it takes:
+#         dm/dt = pi d^2 [h_L (T_L - T_sat) + h_G (T_G - T_sat)]/L(T_sat),
+#         h_L = Nu_L kappa_L/d,  h_G = Nu_G kappa_G/d,
+#     with the temperatures of the water and of the vapour and the pressure
+#     the run has, integrated with the Runge-Kutta scheme of order four
+#     over every step, and the diameter from the mass at the density of the
+#     vapour; the cooling of the water from the latent heat the vapour of
+#     the bubbles in the cell takes less the heat the gas gives, over the
+#     heat capacity of the water, the number of bubbles in the cell taken
+#     from the run (the water that enters the cell as the bubbles shrink
+#     carries bubbles in). The latent heat is the one of
+#     the thermos: the enthalpy of formation of the vapour with the sensible
+#     enthalpies of the vapour and the water.
+#
+#     Writes diameter.dat and cooling.dat (the heating, here), read by
+#     validationDict.
+#
+#------------------------------------------------------------------------------
+
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+probes = os.path.join(here, '..', 'postProcessing', 'probes', '0')
+
+# The vapour (constant/thermophysicalProperties.gas), the water
+# (constant/thermophysicalProperties.water: perfectFluid), the phase change
+# (constant/phaseProperties), the bubbles (system/generateMomentsDict,
+# 0/alpha.gas.orig); the gas constant of OpenFOAM, N_A k of its
+# etc/controlDict
+W_v = 18.015
+Cp_v = 1864.0
+mu_v = 1.0e-5
+Pr_v = 0.9
+dHc = 2.442e6
+Tstd = 298.15
+
+rho0 = 1027.0
+RL = 3000.0
+Cp_L = 4180.0
+mu_L = 8.5e-4
+Pr_L = 5.8
+
+Nu_L = 2.0
+Nu_G = 6.58
+A, B, C = 9.6543, 1435.264, -64.848
+d0 = 3e-3
+alpha0 = 0.02
+R = 8314.47006650545
+
+kappa_L = mu_L*Cp_L/Pr_L
+kappa_G = mu_v*Cp_v/Pr_v
+
+
+def TSat(p):
+    return B/(A - math.log10(p)) - C
+
+
+def latentHeat(T):
+    return dHc + (Cp_v - Cp_L)*(T - Tstd)
+
+
+def series(name):
+    rows = []
+    with open(os.path.join(probes, name)) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            t, value = line.split()[:2]
+            rows.append((float(t), float(value)))
+    return rows
+
+
+TL = series('T.water')
+TG = series('T.gas')
+p = series('p')
+alphaRun = series('alpha.gas')
+dRun = series('d.gas')
+
+times = [t for t, _ in TL]
+
+# The number of bubbles per unit volume, which the phase change keeps
+n = alpha0/(math.pi/6.0*d0**3)
+
+
+def diameter(M, Tg, P):
+    rho = P*W_v/(R*Tg)
+    return (6.0*M/(math.pi*n*rho))**(1.0/3.0)
+
+
+def rate(M, Tl, Tg, P):
+    d = diameter(M, Tg, P)
+    Ts = TSat(P)
+    hL = Nu_L*kappa_L/d
+    hG = Nu_G*kappa_G/d
+    return (
+        n*math.pi*d**2*(hL*(Tl - Ts) + hG*(Tg - Ts))/latentHeat(Ts),
+        n*math.pi*d**2*hG*(Tg - Ts)
+    )
+
+
+def bubblesInCell(i):
+    return alphaRun[i][1]/(math.pi/6.0*dRun[i][1]**3)
+
+
+# The vapour at the start, at saturation
+T0 = TL[0][1]
+P0 = p[0][1]
+M = alpha0*P0*W_v/(R*TSat(P0))
+t = 0.0
+Tw = T0
+rows = [(0.0, d0, 0.0)]
+
+for i, tEnd in enumerate(times):
+    Tl, Tg, P = TL[i][1], TG[i][1], p[i][1]
+    h = (tEnd - t)/100.0
+    MStart = M
+    qG = 0.0
+
+    for _ in range(100):
+        k1, q1 = rate(M, Tl, Tg, P)
+        k2, q2 = rate(M + 0.5*h*k1, Tl, Tg, P)
+        k3, q3 = rate(M + 0.5*h*k2, Tl, Tg, P)
+        k4, q4 = rate(M + h*k3, Tl, Tg, P)
+        M += h*(k1 + 2*k2 + 2*k3 + k4)/6.0
+        qG += h*(q1 + 2*q2 + 2*q3 + q4)/6.0
+
+    t = tEnd
+    d = diameter(M, Tg, P)
+    rhoL = rho0 + P/(RL*Tl)
+
+    # The heat the bubbles in the cell took over the step, those of the run
+    # for those of the equation
+    share = bubblesInCell(i)/n
+    Tw -= (
+        share*(latentHeat(TSat(P))*(M - MStart) - qG)
+       /((1 - alphaRun[i][1])*rhoL*Cp_L)
+    )
+    rows.append((t, d, Tw - T0))
+
+with open(os.path.join(here, 'diameter.dat'), 'w') as f:
+    for t, d, cooling in rows:
+        f.write('%.10g %.12g\n' % (t, d))
+
+with open(os.path.join(here, 'cooling.dat'), 'w') as f:
+    for t, d, cooling in rows:
+        f.write('%.10g %.12g\n' % (t, cooling))
+
+print('vapourBubbleProfile: the vapour of the bubbles at %d times'
+      % len(times))

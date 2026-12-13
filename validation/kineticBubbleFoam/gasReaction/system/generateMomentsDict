@@ -1,0 +1,104 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      generateMomentsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases
+(
+    air
+);
+
+boundaries
+{
+    bottom
+    {
+        type    zeroGradient;
+    }
+    defaultFaces
+    {
+        type    empty;
+    }
+    walls
+    {
+        type    zeroGradient;
+    }
+    outlet
+    {
+        type    zeroGradient;
+    }
+}
+
+air
+{
+    type                alphaAndDiameterVelocity;
+    Radau               false;
+    weightDimension     [0 -3 0 0 0 0 0];
+    abscissaDimension   [1 0 0 0 0 0 0];
+    abscissaDimension1  [0 2 -2 0 0 0 0];
+    abscissaDimension2  [0 0 0 0 0 0 0];
+    abscissaDimension3  [0 0 0 0 0 0 0];
+    abscissaDimension4  [0 0 0 0 0 0 0];
+    abscissaDimension5  [0 1 -1 0 0 0 0];
+    abscissaDimension6  [0 1 -1 0 0 0 0];
+    abscissaDimension7  [0 1 -1 0 0 0 0];
+
+    // Bubbles of 1, 2 and 3 mm, a third of the gas each, of pure A at
+    // 300 K, of half A, a fifth B and the rest nitrogen at 350 K, and of a
+    // tenth A, a tenth B and the rest nitrogen at 400 K, at rest
+    internal
+    {
+        node0
+        {
+            diameter    uniform 0.001;
+            alpha       uniform 0.3333333333333333;
+            T           uniform 300;
+            U           uniform (0 0 0);
+            Y
+            {
+                A       uniform 1;
+                B       uniform 0;
+                N2      uniform 0;
+            }
+        }
+        node1
+        {
+            diameter    uniform 0.002;
+            alpha       uniform 0.3333333333333333;
+            T           uniform 350;
+            U           uniform (0 0 0);
+            Y
+            {
+                A       uniform 0.5;
+                B       uniform 0.2;
+                N2      uniform 0.3;
+            }
+        }
+        node2
+        {
+            diameter    uniform 0.003;
+            alpha       uniform 0.3333333333333333;
+            T           uniform 400;
+            U           uniform (0 0 0);
+            Y
+            {
+                A       uniform 0.1;
+                B       uniform 0.1;
+                N2      uniform 0.8;
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

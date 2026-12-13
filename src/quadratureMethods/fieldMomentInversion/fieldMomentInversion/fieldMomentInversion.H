@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -63,10 +63,10 @@ protected:
         //- Const refrence to the mesh
         const fvMesh& mesh_;
 
-        //- Moment orders used to map moments
+        //- Moment orders, to map the moments
         const labelListList& momentOrders_;
 
-        //- Node indexes used to map nodes
+        //- Node indexes, to map the nodes
         const labelListList& nodeIndexes_;
 
         //- Whether the population of the domain has been reported as close
@@ -134,26 +134,22 @@ public:
 
     // Selectors
 
-        //- The type of field inversion a quadrature dictionary selects. The
-        //  one of several dimensions was named
-        //  basicVelocityFieldMomentInversion when its dimensions could only
-        //  be a size and velocities; the old name is read as the new one,
-        //  with a warning.
+        //- The type of field inversion a quadrature dictionary selects; the
+        //  legacy name basicVelocityFieldMomentInversion is read as
+        //  basicMultivariateFieldMomentInversion, with a warning
         static word fieldInversionType(const dictionary& dict);
 
         //- The dictionary of the inversion of a quadrature of several
-        //  dimensions, basicMultivariateMomentInversion, found under the
-        //  name it had, basicVelocityMomentInversion, with a warning
+        //  dimensions, basicMultivariateMomentInversion, or under its legacy
+        //  name basicVelocityMomentInversion, with a warning
         static const dictionary& multivariateInversionDict
         (
             const dictionary& dict
         );
 
-        //- The orders of the moments a case carries and the indexes of
-        //  its nodes, from the quadrature dictionary: the inversion it
-        //  selects owns them, and the case gives the counts its closure
-        //  leaves open. A case that lists its moments and nodes itself is
-        //  taken as it is.
+        //- The orders of the moments a case carries and the indexes of its
+        //  nodes, built by the inversion the quadrature dictionary selects
+        //  from its counts, or as the case lists them
         static void momentSet
         (
             const dictionary& dict,
@@ -161,11 +157,9 @@ public:
             labelListList& nodeIndexes
         );
 
-        //- The support of each dimension of the moments of a quadrature of
-        //  nDimensions dimensions: for a velocity quadrature, the size, if
-        //  it has one, on the positive reals and the velocity on the reals;
-        //  for a univariate one, the support the model gives, which its
-        //  physics fixes
+        //- The support of each of the nDimensions dimensions: a size on R+
+        //  and the velocities on R for a velocity quadrature, those of the
+        //  model for a univariate one and for conditional means
         static List<supportType> momentSupports
         (
             const dictionary& dict,
@@ -183,6 +177,7 @@ public:
             labelListList& nodeIndexes
         );
 
+        //- Select the field inversion the quadrature dictionary names
         static autoPtr<fieldMomentInversion> New
         (
             const dictionary& dict,

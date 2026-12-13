@@ -27,7 +27,7 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::noAdvection
+    Foam::univariateAdvection::noAdvection
 
 Description
     Empty scheme for cases without moment advection.

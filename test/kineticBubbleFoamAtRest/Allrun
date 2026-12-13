@@ -1,0 +1,50 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# A column at rest under a headspace stays at rest.
+#
+# The column of the restart test, 60 cm tall, water to 45 cm under air, its
+# sparger closed and its bubbles neither breaking nor coalescing, is run for
+# 5 s from rest, its pressure set in hydrostatic equilibrium with the
+# densities the solver computes (hydrostaticPressure.py: read at a uniform
+# pressure, the column contracts in its first steps and draws gas into the
+# cell of the surface). The water below the cell of the surface stays at
+# rest, the surface stays where it is and sharp, and the volume of the water
+# is conserved (checkAtRest.py, between 0.5 s and 5 s).
+#
+# The face of the surface is the one where the gas changes regime between
+# its two sides: bubbles dispersed in the water below, the gas the phase
+# itself above. What leaves each side does so in the regime of its own cell,
+# the pressure holding the gas above to the water through the one flux of
+# the gas on the side above. Taken in the regime of the water, the gas above
+# has no weight below, and the correction of the pressure on that face grows
+# every step until the surface breaks.
+#
+# The run is made in a directory of its own, removed at the end.
+#------------------------------------------------------------------------------
+
+here=$PWD
+run=$(mktemp -d "${TMPDIR:-/tmp}/kineticBubbleFoamAtRest.XXXXXX") \
+    || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+cp -r case "$run/column"
+
+(
+    cd "$run/column" \
+ && cp 0/alpha.air.orig 0/alpha.air \
+ && blockMesh \
+ && setFields \
+ && generateMoments \
+ && "${QBMM_PYTHON:-python3}" "$here/hydrostaticPressure.py" . \
+ && kineticBubbleFoam
+) > "$run/log.column" 2>&1 || {
+    echo "The column failed; the end of its log:"
+    tail -20 "$run/log.column"
+    exit 1
+}
+
+"${QBMM_PYTHON:-python3}" checkAtRest.py "$run/column/0.5" "$run/column/5"
+
+#------------------------------------------------------------------------------

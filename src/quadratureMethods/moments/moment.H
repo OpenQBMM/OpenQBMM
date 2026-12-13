@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-09 Alberto Passalacqua: Templated class on the type of field used to
                                 store the moment and on the type of quadrature
@@ -137,12 +137,18 @@ public:
         //  from Istream
         class iNew
         {
+            //- Name of the distribution
             const word& distributionName_;
+
+            //- Mesh of the moment fields
             const fvMesh& mesh_;
+
+            //- Quadrature nodes the moments are computed from
             const autoPtr<mappedPtrList<nodeType>>& nodes_;
 
         public:
 
+            //- Construct from the arguments of the moment constructor
             iNew
             (
                 const word& distributionName,
@@ -155,6 +161,7 @@ public:
                 nodes_(nodes)
             {}
 
+            //- A new moment of the orders read from the stream
             autoPtr<moment<fieldType, nodeType>> operator()(Istream& is) const
             {
                 labelList ent(is);
@@ -162,6 +169,7 @@ public:
                 return operator()(ent);
             }
 
+            //- A new moment of the given orders
             autoPtr<moment<fieldType, nodeType>>
             operator()(const labelList& ent) const
             {

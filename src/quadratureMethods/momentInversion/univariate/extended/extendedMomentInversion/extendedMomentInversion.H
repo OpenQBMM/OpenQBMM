@@ -127,14 +127,9 @@ protected:
         //- Number of moments
         label nMoments_;
 
-        //- Number of requested primary quadrature nodes
-        //  This is the desired maximum number of primary nodes. The actual
-        //  number of primary nodes is determined by checking for moment 
-        //  realizability. If the number of requested primary nodes is larger
-        //  than the number of nodes that can be computed, the node weights and
-        //  abscissae that cannot be calculated are set to zero. The secondary
-        //  weights and abscissae corresponding to the primary nodes that 
-        //  cannot be determined are also set to zero.
+        //- Number of requested primary quadrature nodes, the maximum: the
+        //  realizable moments decide how many are computed, and the weights
+        //  and abscissae of the others, primary and secondary, are zero
         label nPrimaryNodes_;
 
         //- Number of actual primary nodes found from the moment inversion
@@ -161,9 +156,8 @@ protected:
         scalarRectangularMatrix secondaryAbscissae_;
 
         //- Gaussian quadrature of the recurrence relationship of the kernel
-        //  density function. It holds the work arrays of the eigenvalue
-        //  problem, so that the secondary quadrature of each primary node
-        //  does not allocate.
+        //  density function, holding the work arrays of the eigenvalue
+        //  problem of the secondary quadratures
         GolubWelsch golubWelsch_;
 
         //- Alpha coefficients of the recurrence relationship of the kernel
@@ -267,10 +261,8 @@ protected:
             scalar sigma
         ) = 0;
 
-        //- Compute maximum value of sigma to ensure realizability
-        //  The value is exact for the two-node case. For cases with a larger
-        //  number of nodes, this provides an over-estimation of the maximum
-        //  value of the sigma parameter which ensures moment realizability.
+        //- Compute the maximum value of sigma that ensures realizability:
+        //  exact for two nodes, an over-estimate for more
         virtual scalar sigmaMax
         (
             univariateMomentSet& moments
@@ -318,6 +310,7 @@ public:
 
     // Selectors
 
+        //- Select the extended inversion the dictionary names
         static autoPtr<extendedMomentInversion> New
         (
             const dictionary& dict,

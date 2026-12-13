@@ -5,6 +5,8 @@ cd "${0%/*}" || exit                            # Run from this directory
 wclean libso twoPhaseSystem
 wclean libso interfacialModels
 wclean libso phaseCompressibleTurbulenceModels
-wclean libso polydisperseBubbleFoam
+wclean libso kineticBubbleFoam/bubblePhases
+wclean libso kineticBubbleFoam/bubbleSources
+wclean kineticBubbleFoam
 
 #------------------------------------------------------------------------------

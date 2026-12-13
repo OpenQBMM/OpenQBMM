@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -24,17 +27,16 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::dragModels::Stokes
+    Foam::vdf::dragModels::Stokes
 
 Description
-    Stokes drag model for use in regions with no obvious dispersed phase.
-
-    Reference:
-    \verbatim
-        "Towards the Numerical Simulation of Multi-scale Two-phase Flows",
-        Marschall, H.,
-        PhD Thesis, TU München, 2011
-    \endverbatim
+    Drag of particles with a constant relaxation time:
+    \f[
+        K = \frac{\rho_d}{\tau}
+    \f]
+    where \f$ \rho_d \f$ is the density of the dispersed phase and
+    \f$ \tau \f$ the keyword dragTime [s]. The drag coefficient CdRe is not
+    defined.
 
 SourceFiles
     Stokes.C
@@ -49,6 +51,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace vdf
 {
 
 class phasePair;
@@ -66,7 +70,7 @@ class Stokes
 {
     // Private data
 
-        //- M coefficient
+        //- Relaxation time of the drag [s]
         const dimensionedScalar dragTime_;
 
 
@@ -104,6 +108,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace dragModels
+} // End namespace vdf
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

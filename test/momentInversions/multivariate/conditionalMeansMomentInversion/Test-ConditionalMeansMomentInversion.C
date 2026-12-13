@@ -32,18 +32,27 @@ Description
 
     A distribution of that form, n nodes of the primary coordinate each
     carrying one value of every other coordinate, is its own quadrature, so
-    the inversion has to recover its nodes, and every moment of it, to
-    round-off. Each check builds one from known nodes, with the moment set
-    the inversion builds from counts, and inverts it:
+    the inversion recovers its nodes and every moment of it. Each check
+    builds one from known nodes, with the moment set the inversion builds
+    from counts, inverts it and compares the weights (to 1e-10 of the
+    largest), the primary abscissae and the conditioned values (to 1e-10,
+    relative above one, absolute below), and the number of clipped values:
 
     - a mixture fraction with two compositions, every coordinate on [0, 1];
     - a primary coordinate on the reals and on the positive reals;
-    - a size with a conditioned scalar and a conditioned velocity;
-    - a node carrying less than smallM0, which is not read back while the
-      others are still recovered exactly;
+    - a size with a conditioned scalar and a conditioned velocity, the
+      scalar carried from the zeroth order of the size and from the first,
+      as the enthalpy of bubbles is, shared out by mass;
+    - a node carrying less than smallM0, which takes the cell mean while
+      the others are recovered, with the lowest moment of the scalar kept;
     - conditioned values outside [0, 1] or below zero, which are clipped to
-      the support of their dimension, and counted, and left alone on the
-      reals;
+      the support of their dimension and counted, with the lowest moment
+      kept, and left alone on the reals;
+    - the generalized quadrature (GQMOM) on a mixture fraction, whose
+      additional nodes carry the conditioned scalars as the regular ones;
+    - one inversion on a cell whose generalized quadrature has all its
+      nodes and then on one that has fewer, which must keep no node of the
+      cell before it;
     - the selection of the inversion by both of its names.
 
     The test is self-contained and reads nothing from the disk.
@@ -59,9 +68,11 @@ using namespace Foam;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+//- Number of checks made, and of those that failed
 label nChecks = 0;
 label nFailed = 0;
 
+//- Count a check and report it; a failure stops the test at the end
 void check(const word& name, const bool ok, const string& detail = "")
 {
     nChecks++;
@@ -78,12 +89,14 @@ void check(const word& name, const bool ok, const string& detail = "")
 }
 
 
+//- Whether a and b agree to tol, relative above one and absolute below
 bool near(const scalar a, const scalar b, const scalar tol = 1e-10)
 {
     return mag(a - b) <= tol*max(1.0, max(mag(a), mag(b)));
 }
 
 
+//- The dictionary of the inversion, of the given type and univariate rule
 dictionary inversionDict
 (
     const word& type = "conditionalMeans",
@@ -156,7 +169,8 @@ void recover
     const label nScalars,
     const labelList& velocityIndexes,
     const List<scalarList>& expected,
-    const label expectedClipped = 0
+    const label expectedClipped = 0,
+    const label lowestScalarOrder = 0
 )
 {
     Info<< nl << name << nl;
@@ -175,6 +189,7 @@ void recover
         dist.ws.size(),
         nScalars,
         nVelocities,
+        lowestScalarOrder,
         orders,
         nodes
     );
@@ -274,10 +289,11 @@ scalarList betaMoments
 //  inverted with nRegular regular nodes and nAdditional additional ones
 //  of the generalized quadrature, with an inert scalar and a scalar
 //  linear in the mixture fraction conditioned on it. Every node is an
-//  environment: it has to carry the value of the two scalars at its
-//  mixture fraction, which it does exactly as long as the moments the
-//  scalars involve are transported, nRegular + nAdditional <= 2 nRegular
-//  - 1, and the quadrature has to reproduce the moments it was given.
+//  environment and carries the value of the two scalars at its mixture
+//  fraction, exactly (to 1e-9) as long as the moments the scalars involve
+//  are transported, nRegular + nAdditional <= 2 nRegular - 1. The nodes
+//  must lie inside (0, 1) with positive weights, and reproduce the moments
+//  they are built from to 1e-10.
 void generalized
 (
     const word& name,
@@ -303,7 +319,7 @@ void generalized
 
     multivariateMomentInversions::conditionalMeans::momentOrdersAndNodes
     (
-        nPrimary, nNodes, 2, 0, orders, nodes
+        nPrimary, nNodes, 2, 0, 0, orders, nodes
     );
 
     check
@@ -413,6 +429,162 @@ void generalized
 }
 
 
+//- One inversion on the cells of a mesh in turn, with the generalized
+//  quadrature of 2 + 1 nodes on a mixture fraction and two inert scalars:
+//  a cell whose recurrence relationship is continued, three nodes, and
+//  then a cell where it is not, which has fewer. The second cell must have
+//  the nodes of its own quadrature and no other: their number, the sum of
+//  their weights, m_0 to 1e-10, and the inert scalars at every node that
+//  carries more than 1e-6 of the cell, to 1e-8. The cells that are not
+//  continued are a mixture fraction beyond one, one node at one, and one
+//  whose mean is within boundaryTolerance of one, the two nodes of its
+//  Gauss rule.
+void generalizedAfterContinued()
+{
+    Info<< nl << "Beta-GQMOM, 2 + 1 nodes, a cell with fewer nodes after "
+        << "one with all" << nl;
+
+    const scalar inert = 0.37;
+    const scalar other = 0.5;
+
+    const label nPrimary = 4;
+    const label nNodes = 3;
+
+    labelListList orders;
+    labelListList nodes;
+
+    multivariateMomentInversions::conditionalMeans::momentOrdersAndNodes
+    (
+        nPrimary, nNodes, 2, 0, 0, orders, nodes
+    );
+
+    const List<supportType> supports
+    (
+        {supportType::ZeroOne, supportType::ZeroOne, supportType::ZeroOne}
+    );
+
+    multivariateMomentInversions::conditionalMeans inverter
+    (
+        inversionDict
+        (
+            "conditionalMeans",
+            "univariateMomentInversion GQMOM; nAdditionalQuadraturePoints 1;"
+        ),
+        orders,
+        nodes,
+        labelList({-1})
+    );
+
+    inverter.clipToSupports(false);
+
+    const scalar eps = pow(scalar(2), -43);
+
+    struct Cell
+    {
+        string name;
+        scalarList m;
+        label nExpectedNodes;
+    };
+
+    const scalarList continued
+    (
+        betaMoments
+        (
+            scalarList({0.3, 0.7}), scalarList({2.0, 6.0}),
+            scalarList({5.0, 2.0}), nPrimary
+        )
+    );
+
+    const List<Cell> cells
+    ({
+        {"continued", continued, 3},
+        {"beyond one", scalarList({1.0, 1.001, 1.0015, 1.002}), 1},
+        {"continued again", continued, 3},
+        {
+            "mean at one",
+            scalarList({1.0, 1.0 - eps, 1.0 - 1.5*eps, 1.0 - 1.8*eps}),
+            2
+        }
+    });
+
+    for (const Cell& cell : cells)
+    {
+        multivariateMomentSet moments
+        (
+            orders.size(), orders, supports, SMALL, 0
+        );
+
+        forAll(orders, mi)
+        {
+            const label k = orders[mi][0];
+
+            moments(orders[mi]) =
+                orders[mi][1] == 1 ? inert*cell.m[k]
+              : orders[mi][2] == 1 ? other*cell.m[k]
+              : cell.m[k];
+        }
+
+        check
+        (
+            cell.name + ": the inversion succeeds",
+            inverter.invert(moments)
+        );
+
+        const mappedScalarList& weights = inverter.weights();
+        const mappedList<scalarList>& abscissae = inverter.abscissae();
+
+        label nFound = 0;
+        scalar sumWeights = 0;
+        scalar scalarError = 0;
+
+        forAll(nodes, nodei)
+        {
+            if (weights[nodei] != 0)
+            {
+                nFound++;
+            }
+
+            sumWeights += weights[nodei];
+
+            if (weights[nodei] > 1e-6*cell.m[0])
+            {
+                scalarError =
+                    max
+                    (
+                        scalarError,
+                        max
+                        (
+                            mag(abscissae[nodei][1] - inert),
+                            mag(abscissae[nodei][2] - other)
+                        )
+                    );
+            }
+        }
+
+        check
+        (
+            cell.name + ": " + Foam::name(cell.nExpectedNodes) + " nodes",
+            nFound == cell.nExpectedNodes,
+            "(" + Foam::name(nFound) + ")"
+        );
+
+        check
+        (
+            cell.name + ": the weights sum to m_0",
+            mag(sumWeights - cell.m[0]) < 1e-10,
+            "(" + Foam::name(sumWeights) + ")"
+        );
+
+        check
+        (
+            cell.name + ": the inert scalars at the nodes",
+            scalarError < 1e-8,
+            "(largest difference " + Foam::name(scalarError) + ")"
+        );
+    }
+}
+
+
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 int main(int argc, char *argv[])
@@ -485,12 +657,25 @@ int main(int argc, char *argv[])
             dist, List<supportType>({RPlus, ZeroOne, R}), 1,
             labelList({2}), dist.phis
         );
+
+        // The scalar carried from the first order of the size, <x phi>,
+        // as the enthalpy of bubbles is: the same nodes come back, the
+        // velocity still from the zeroth order
+        recover
+        (
+            "The scalar carried from the first order of the size",
+            dist, List<supportType>({RPlus, R, R}), 1,
+            labelList({2}), dist.phis, 0, 1
+        );
     }
 
     // A node that carries less than smallM0 (SMALL, absolute) stays in the
-    // system, so that the others are recovered exactly, and is not read
-    // back. Its weight is small against smallM0 but not against the other
-    // nodes, so that the moments still resolve it.
+    // solve, so that the others are recovered exactly, and takes the mean
+    // of the cell, <phi>/m0 = 0.4610. The lowest moment of the scalar, the
+    // one the transport conserves, is kept by the nodes: what that node
+    // leaves of it goes to the others in proportion to their weights,
+    // 0.01098 on the value of each. Its weight is small against smallM0 but
+    // not against the other nodes, so the moments still resolve it.
     {
         Distribution dist;
         dist.ws = scalarList({1e-14, 5e-16, 1e-14});
@@ -501,12 +686,20 @@ int main(int argc, char *argv[])
         (
             "A node carrying less than smallM0",
             dist, List<supportType>({ZeroOne, ZeroOne}), 1, noVelocity,
-            List<scalarList>({scalarList({0.3, 0.0, 0.6})})
+            List<scalarList>
+            ({
+                scalarList({0.310975609756098, 0.460975609756098, 0.610975609756098})
+            })
         );
     }
 
-    // Conditioned values outside their support are clipped to it, and
-    // counted, and left alone on the reals
+    // Conditioned values outside their support are clipped to it and
+    // counted, and left alone on the reals. What the clipping takes from
+    // the lowest moment of the scalar goes to the nodes within their
+    // support in proportion to their weights: on [0, 1] the two clipped
+    // leave 0.03 of a moment of 0.53 to the middle node, of weight 0.4; on
+    // the positive reals the one clipped leaves -0.03 to the two others, of
+    // weight 0.7 together.
     {
         Distribution dist;
         dist.ws = scalarList({0.3, 0.4, 0.3});
@@ -517,14 +710,18 @@ int main(int argc, char *argv[])
         (
             "Values outside [0, 1] on [0, 1]",
             dist, List<supportType>({ZeroOne, ZeroOne}), 1, noVelocity,
-            List<scalarList>({scalarList({1.0, 0.5, 0.0})}), 2
+            List<scalarList>({scalarList({1.0, 0.575, 0.0})}), 2
         );
 
         recover
         (
             "The same values on the positive reals",
             dist, List<supportType>({ZeroOne, RPlus}), 1, noVelocity,
-            List<scalarList>({scalarList({1.2, 0.5, 0.0})}), 1
+            List<scalarList>
+            ({
+                scalarList({1.15714285714286, 0.457142857142857, 0.0})
+            }),
+            1
         );
 
         recover
@@ -558,13 +755,16 @@ int main(int argc, char *argv[])
     );
 
     // More nodes than the transported moments of the mixture fraction
-    // support: a warning, and scalars that are no longer exact
+    // support: a warning, and scalars that are not exact, so not checked
     generalized
     (
         "Beta-GQMOM, 3 + 5 nodes, two beta distributions (a warning)",
         scalarList({0.5, 0.5}), scalarList({2.0, 6.0}),
         scalarList({5.0, 2.0}), 3, 5, false
     );
+
+    // A cell with fewer nodes after one with all of them
+    generalizedAfterContinued();
 
     // Both names select the same inversion
     {
@@ -575,7 +775,7 @@ int main(int argc, char *argv[])
 
         multivariateMomentInversions::conditionalMeans::momentOrdersAndNodes
         (
-            4, 2, 0, 1, orders, nodes
+            4, 2, 0, 1, 0, orders, nodes
         );
 
         forAll(wordList({"conditionalMeans", "monoKinetic"}), i)

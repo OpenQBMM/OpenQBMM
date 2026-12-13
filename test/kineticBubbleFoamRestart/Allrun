@@ -1,0 +1,62 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# A restart of kineticBubbleFoam continues the run it is taken from.
+#
+# A column 60 cm tall, water to 45 cm under air, sparged through its bottom,
+# its bubbles breaking up at a constant rate, is run straight to 0.2 s and,
+# from the fields it wrote at 0.1 s, again to 0.2 s. The case writes to 17
+# digits, which every double is read back from exactly, so what the two runs
+# differ by at 0.2 s is the state a restart does not carry and the round-off
+# of what it rebuilds: the nodes from their moments and the densities from
+# their equations of state. The first step of the restart is held to the
+# step of the straight run at the same time, from the logs, and the fields
+# to 1e-4 of their span (compareRestart.py). A field the restart loses shows
+# at the first step, at the level of the state it loses. The fields then
+# depart from each other by more than round-off: the sides the pressure
+# counts the node fluxes on and the bounds on them are discrete choices a
+# round-off difference flips, each flip a finite change of a face flux for
+# a step, which the column keeps without amplifying.
+#
+# The runs are made in a directory of their own, removed at the end.
+#------------------------------------------------------------------------------
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/kineticBubbleFoamRestart.XXXXXX") \
+    || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+failStep()
+{
+    echo "$1 failed; the end of its log:"
+    tail -20 "$2"
+    exit 1
+}
+
+cp -r case "$run/straight"
+
+(
+    cd "$run/straight" \
+ && cp 0/alpha.air.orig 0/alpha.air \
+ && blockMesh \
+ && setFields \
+ && generateMoments \
+ && kineticBubbleFoam
+) > "$run/log.straight" 2>&1 || failStep "The straight run" "$run/log.straight"
+
+mkdir "$run/restarted"
+cp -r "$run/straight/constant" "$run/straight/system" "$run/straight/0.1" \
+    "$run/restarted/"
+
+sed -i 's/^startFrom .*/startFrom       latestTime;/' \
+    "$run/restarted/system/controlDict"
+
+(
+    cd "$run/restarted" && kineticBubbleFoam
+) > "$run/log.restarted" 2>&1 || failStep "The restart" "$run/log.restarted"
+
+"${QBMM_PYTHON:-python3}" compareRestart.py \
+    "$run/straight/0.2" "$run/restarted/0.2" 1e-4 \
+    "$run/log.straight" "$run/log.restarted"
+
+#------------------------------------------------------------------------------

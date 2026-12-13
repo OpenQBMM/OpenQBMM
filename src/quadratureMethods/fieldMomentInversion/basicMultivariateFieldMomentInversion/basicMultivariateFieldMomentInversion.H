@@ -37,9 +37,9 @@ Description
     (sizeCHyQMOM) and of conditional means (conditionalMeans, monoKinetic).
     The dimensions need not be velocities.
 
-    Selected as basicMultivariateFieldMomentInversion. The names it had,
-    basicVelocityFieldMomentInversion and basicVelocityMomentInversion for
-    its dictionary, are still read, with a warning.
+    Selected as basicMultivariateFieldMomentInversion. The legacy names
+    basicVelocityFieldMomentInversion and, for its dictionary,
+    basicVelocityMomentInversion are read with a warning.
 
     The cells that could not be inverted, those where a conditioned value
     was clipped to its support, and those whose moments are those of no
@@ -77,11 +77,12 @@ class basicMultivariateFieldMomentInversion
 {
     // Private data
 
-        //- Moment set used to invert the moments of a single cell or of a
-        //  single boundary face. It is allocated on first use and reused, so
-        //  that the inversion does not rebuild the lists and the index map of
-        //  a moment set for every cell of the mesh.
+        //- Moment set the moments of one cell or boundary face are inverted
+        //  in, allocated on first use and reused over the mesh
         autoPtr<multivariateMomentSet> momentsToInvert_;
+
+        //- The coordinates of the moments that are velocities
+        const labelList velocityIndexes_;
 
 
     // Private Member Functions

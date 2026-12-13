@@ -1,0 +1,66 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A plane of 16 x 16 parallelograms of unit side sheared by 0 degrees,
+// periodic in both directions
+
+scale   1;
+
+vertices
+(
+    (0 0 0) (1 0 0) (1.0 1 0) (0.0 1 0)
+    (0 0 0.1) (1 0 0.1) (1.0 1 0.1) (0.0 1 0.1)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (16 16 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    left
+    {
+        type cyclic;
+        neighbourPatch right;
+        faces ((0 4 7 3));
+    }
+    right
+    {
+        type cyclic;
+        neighbourPatch left;
+        faces ((1 2 6 5));
+    }
+    bottom
+    {
+        type cyclic;
+        neighbourPatch top;
+        faces ((0 1 5 4));
+    }
+    top
+    {
+        type cyclic;
+        neighbourPatch bottom;
+        faces ((3 7 6 2));
+    }
+    frontAndBack
+    {
+        type empty;
+        faces ((0 3 2 1) (4 5 6 7));
+    }
+);
+
+// ************************************************************************* //

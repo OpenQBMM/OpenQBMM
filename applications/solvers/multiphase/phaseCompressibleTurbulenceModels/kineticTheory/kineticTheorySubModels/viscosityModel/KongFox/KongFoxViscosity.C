@@ -2,7 +2,7 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2017 Alberto Passalacqua
+    \\  /    A nd           | Copyright (C) 2017-2026 Alberto Passalacqua
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
 License
@@ -32,16 +32,22 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace kineticTheoryModels
+{
+namespace viscosityModels
 {
     defineTypeNameAndDebug(KongFox, 0);
     addToRunTimeSelectionTable(viscosityModel, KongFox, dictionary);
 }
 }
+}
+}
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::KongFox::KongFox(const dictionary& dict)
+Foam::denseAG::kineticTheoryModels::viscosityModels::KongFox::KongFox(const dictionary& dict)
 :
     viscosityModel(dict)
 {}
@@ -49,13 +55,13 @@ Foam::kineticTheoryModels::KongFox::KongFox(const dictionary& dict)
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::kineticTheoryModels::KongFox::~KongFox()
+Foam::denseAG::kineticTheoryModels::viscosityModels::KongFox::~KongFox()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::kineticTheoryModels::KongFox::nu
+Foam::tmp<Foam::volScalarField> Foam::denseAG::kineticTheoryModels::viscosityModels::KongFox::nu
 (
     const phaseModel& alpha1,
     const volScalarField& Theta,

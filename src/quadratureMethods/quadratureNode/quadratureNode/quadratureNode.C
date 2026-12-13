@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -137,10 +137,8 @@ Foam::quadratureNode<scalarType, vectorType>::quadratureNode
                     massBased_ = true;
 
                     // The density belongs to the distribution, not to the
-                    // node, so it is the group of the name that selects it.
-                    // This constructor used the whole name, which carries
-                    // the node as well, and so looked for a field that
-                    // cannot exist.
+                    // node, so it is the group of the name that selects it:
+                    // the whole name carries the node as well
                     word rhoName =
                         IOobject::groupName
                         (
@@ -425,6 +423,48 @@ Foam::scalar Foam::quadratureNode<scalarType, vectorType>::d
 
 template<class scalarType, class vectorType>
 Foam::tmp<Foam::volScalarField>
+Foam::quadratureNode<scalarType, vectorType>::particleVolume
+(
+    const volScalarField& abscissa
+) const
+{
+    if (lengthBased_)
+    {
+        return Foam::constant::mathematical::pi/6.0*pow3(abscissa);
+    }
+
+    if (massBased_ && rhoPtr_)
+    {
+        return abscissa/(*rhoPtr_);
+    }
+
+    return abscissa;
+}
+
+
+template<class scalarType, class vectorType>
+Foam::scalar Foam::quadratureNode<scalarType, vectorType>::particleVolume
+(
+    const label celli,
+    const scalar& abscissa
+) const
+{
+    if (lengthBased_)
+    {
+        return Foam::constant::mathematical::pi/6.0*pow3(abscissa);
+    }
+
+    if (massBased_ && rhoPtr_)
+    {
+        return abscissa/(*rhoPtr_)[celli];
+    }
+
+    return abscissa;
+}
+
+
+template<class scalarType, class vectorType>
+Foam::tmp<Foam::volScalarField>
 Foam::quadratureNode<scalarType, vectorType>::numberDensity
 (
     const volScalarField& weight,
@@ -434,27 +474,14 @@ Foam::quadratureNode<scalarType, vectorType>::numberDensity
     if (!useVolumeFraction_)
     {
         return weight;
-
     }
 
-    tmp<volScalarField> v;
+    // The volume of an empty node is bounded below, as in the scalar form
+    tmp<volScalarField> v(particleVolume(abscissa));
 
-    if (massBased_ && rhoPtr_)
-    {
-        v = abscissa/(*rhoPtr_);
-    }
-    else if (lengthBased_)
-    {
-        v = pow3(abscissa);
-    }
-    else
-    {
-        v = abscissa;
-    }
-
-    v.ref().max(pow3(SMALL));
-
-    return weight/v;
+    return
+        weight
+       /max(v(), dimensionedScalar("vMin", v().dimensions(), pow3(SMALL)));
 }
 
 
@@ -471,22 +498,89 @@ Foam::scalar Foam::quadratureNode<scalarType, vectorType>::numberDensity
         return weight;
     }
 
-    scalar v = pow3(SMALL);
+    return weight/max(pow3(SMALL), particleVolume(celli, abscissa));
+}
+
+
+template<class scalarType, class vectorType>
+Foam::label Foam::quadratureNode<scalarType, vectorType>::shareOrder() const
+{
+    if (!useVolumeFraction_ || sizeIndex_ == -1)
+    {
+        return 0;
+    }
+
+    return lengthBased_ ? 3 : 1;
+}
+
+
+template<class scalarType, class vectorType>
+Foam::scalar Foam::quadratureNode<scalarType, vectorType>::shareCoefficient
+(
+    const label celli
+) const
+{
+    if (!useVolumeFraction_ || sizeIndex_ == -1)
+    {
+        return 1;
+    }
+
+    if (lengthBased_)
+    {
+        return Foam::constant::mathematical::pi/6.0;
+    }
 
     if (massBased_ && rhoPtr_)
     {
-        v = max(v, abscissa/(*rhoPtr_)[celli]);
-    }
-    else if (lengthBased_)
-    {
-        v = max(v, pow3(abscissa));
-    }
-    else
-    {
-        v = max(v, abscissa);
+        return 1.0/(*rhoPtr_)[celli];
     }
 
-    return weight/v;
+    return 1;
+}
+
+
+template<class scalarType, class vectorType>
+Foam::scalar Foam::quadratureNode<scalarType, vectorType>::shareSize
+(
+    const scalar& abscissa
+) const
+{
+    if (!useVolumeFraction_ || sizeIndex_ == -1)
+    {
+        return 1;
+    }
+
+    // Bounded below as the particle volume of numberDensity is
+    if (lengthBased_)
+    {
+        return max(pow3(abscissa), pow3(SMALL));
+    }
+
+    return max(abscissa, pow3(SMALL));
+}
+
+
+template<class scalarType, class vectorType>
+Foam::scalar Foam::quadratureNode<scalarType, vectorType>::dAbscissaDd
+(
+    const label celli,
+    const scalar& d
+) const
+{
+    if (lengthBased_)
+    {
+        return 1;
+    }
+
+    // dv/dd of a sphere, times the density for a mass
+    const scalar dVdd = 0.5*Foam::constant::mathematical::pi*sqr(d);
+
+    if (massBased_ && rhoPtr_)
+    {
+        return (*rhoPtr_)[celli]*dVdd;
+    }
+
+    return dVdd;
 }
 
 

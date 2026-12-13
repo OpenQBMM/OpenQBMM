@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +28,28 @@ Class
     Foam::ButcherTable
 
 Description
-    Basic class to return Butcher tables for ode solvers.
+    Abstract base class of the explicit Runge-Kutta schemes of the
+    compressible solvers, which give their coefficients in the form of Shu
+    and Osher (1988). With \f$ U^{(0)} = U^n \f$ and s stages:
+
+    \f[
+        U^{(i+1)} = \sum_{j \le i} c_{ij} U^{(j)}
+          + \Delta t \sum_{j \le i} f_{ij} L(U^{(j)}),
+        \qquad U^{n+1} = U^{(s)}
+    \f]
+
+    where L is the time derivative of the conserved variables. The rows of
+    c sum to one; conservedVariablesCoeffs returns c and fluxCoeffs f, row i
+    of each of length i + 1.
+
+    Reference
+    \verbatim
+        "Efficient implementation of essentially non-oscillatory
+        shock-capturing schemes"
+        C-W Shu, S Osher
+        Journal of Computational Physics
+        Volume 77, Pages 439-471, 1988
+    \endverbatim
 
 SourceFiles
     ButcherTable.C
@@ -45,7 +67,7 @@ namespace Foam
 {
 
 /*---------------------------------------------------------------------------*\
-                  Class fluxIntegrator Declaration
+                  Class ButcherTable Declaration
 \*---------------------------------------------------------------------------*/
 
 class ButcherTable

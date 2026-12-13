@@ -4,6 +4,7 @@ cd "${0%/*}" || exit                            # Run from this directory
 
 wclean populationBalanceModel
 wclean populationBalanceSubModels
+wclean BoltzmannEnskog
 wclean sizeVelocityNucleation
 wclean realizableOdeSolver
 wclean mixingKernels
@@ -19,6 +20,7 @@ wclean mappedList
 wclean mappedPtrList
 wclean univariateMomentAdvection/setMoments1D
 wclean univariateMomentAdvection/setMoments2D
+wclean compressibleFluxes
 
 # Cleaning logs in case tests were executed
 rm -f log.*

@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -86,7 +86,9 @@ coalescenceFrequencyKernels::shearRate::omega
     const label celli
 ) const
 {
-    return Foam::constant::mathematical::pi*sqr(d1 + d2)*mag(Ur);
+    // The cross-section of the collision is pi (r1 + r2)^2, a quarter of
+    // pi (d1 + d2)^2
+    return Foam::constant::mathematical::pi/4.0*sqr(d1 + d2)*mag(Ur);
 }
 
 // ************************************************************************* //

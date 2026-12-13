@@ -1,0 +1,161 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// A tolerance applies to the root mean square difference, as a fraction of
+// the scale of the reference, and was set from the agreement the case was
+// seen to have, with room for a change of the discretisation to move it. A
+// tolerance of report is a disagreement known and still to be understood.
+//
+// The Riemann problem of a dense gas of elastic hard spheres of diameter
+// 2 mm, at rest at Theta = 1 m^2/s^2, alpha 0.3 on the left of x = 0.5 m
+// and 0.1 on the right, at t = 0.04 s: a rarefaction runs into the dense
+// side and a shock into the dilute one. The Boltzmann collision kernel with
+// its terms of first order in the diameter (Enskog on; Marchisio and Fox,
+// 2013, section 6.5) is compared with the exact solution of the Euler
+// equations of the dense gas, p = alpha Theta (1 + 4 alpha g0), written by
+// exactRiemann.py. The exact solution of the ideal gas, p = alpha Theta,
+// the limit without the first-order terms, is drawn and not compared. The
+// first-order kinetic scheme smears the fan and the shock over a few cells.
+// The case run with Enskog off follows the ideal gas, at 0.072, 0.37 and
+// 0.13 of the scale from the dense gas in alpha, u and Theta, outside the
+// tolerances; with Enskog on it is at 0.034, 0.097 and 0.070.
+
+figures
+{
+    alpha
+    {
+        xLabel      "Position, $x$ [m]";
+        yLabel      "Volume fraction, $\alpha$";
+        xRange      (0 1);
+        legend      "lower left";
+
+        curves
+        {
+            exactDense
+            {
+                file        "validationData/exactDenseGas.csv";
+                label       "Exact, dense gas";
+            }
+
+            exactIdeal
+            {
+                file        "validationData/exactIdealGas.csv";
+                label       "Exact, without the first-order terms";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/centreLine*";
+                y           "c3";
+                label       "OpenQBMM";
+                style       points;
+                every       2;
+
+                compare
+                {
+                    exactDense  0.05;
+                }
+            }
+        }
+    }
+
+    U
+    {
+        xLabel      "Position, $x$ [m]";
+        yLabel      "Velocity, $u$ [m/s]";
+        xRange      (0 1);
+        yRange      (-0.05 1.5);
+        legend      "upper right";
+
+        curves
+        {
+            exactDense
+            {
+                file        "validationData/exactDenseGas.csv";
+                y           "c3";
+                label       "Exact, dense gas";
+            }
+
+            exactIdeal
+            {
+                file        "validationData/exactIdealGas.csv";
+                y           "c3";
+                label       "Exact, without the first-order terms";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/centreLine*";
+                y           "c4";
+                label       "OpenQBMM";
+                style       points;
+                every       2;
+
+                compare
+                {
+                    exactDense  0.15;
+                }
+            }
+        }
+    }
+
+    Theta
+    {
+        xLabel      "Position, $x$ [m]";
+        yLabel      "Granular temperature, $\Theta$ [m$^2$/s$^2$]";
+        xRange      (0 1);
+        legend      "upper left";
+
+        curves
+        {
+            exactDense
+            {
+                file        "validationData/exactDenseGas.csv";
+                y           "c4";
+                label       "Exact, dense gas";
+            }
+
+            exactIdeal
+            {
+                file        "validationData/exactIdealGas.csv";
+                y           "c4";
+                label       "Exact, without the first-order terms";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/sampleDict/*/centreLine*";
+                y           "c2";
+                label       "OpenQBMM";
+                style       points;
+                every       2;
+
+                compare
+                {
+                    exactDense  0.10;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

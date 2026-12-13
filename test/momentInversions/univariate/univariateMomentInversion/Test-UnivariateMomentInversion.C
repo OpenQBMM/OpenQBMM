@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,7 +30,34 @@ Application
     Test-UnivariateMomentInversion
 
 Description
-    Test univariateMomentInversion class and methods.
+    Checks the univariate moment inversions Gauss, Gauss-Radau,
+    Gauss-Lobatto and the generalized quadrature (GQMOM) on moment sets
+    whose quadrature is known:
+
+    - the quadratures of a Dirac delta, of the uniform distribution on
+      [0, 1] (Gauss, Gauss-Radau, Gauss-Lobatto), of the standard normal
+      distribution, of the uniform distribution and of a size distribution
+      continued with the gamma closure, and of half a beta(3, 2)
+      distribution continued with the beta closure (GQMOM), against
+      tabulated weights and abscissae;
+    - GQMOM on an odd number of moments, on the moments of its model
+      distributions, three of them included, on a moment set of null
+      variance, on sets with three realizable moments, and on a mean at
+      one of [0, 1];
+    - the invariance of every rule under a change of scale of the abscissa;
+    - the refusal of an empty interval by Gauss-Lobatto;
+    - moment sets on the boundary of the moment space of [0, 1] and beyond
+      it, and the effect of boundaryTolerance;
+    - zetaTolerance on R+: a population of one size to round-off comes back
+      as one node at its mean, whatever the scale of the abscissa, two
+      sizes as two nodes where a third would be of round-off, and a second
+      size as a node of its own only where its zeta_1 over the mean, the
+      squared coefficient of variation, exceeds the tolerance;
+    - GQMOM on an interior moment set after a boundary one.
+
+    Run from this directory, which holds quadraturePropertiesGauss,
+    quadraturePropertiesRadau, quadraturePropertiesLobatto and
+    quadraturePropertiesGQMOM.
 
 \*---------------------------------------------------------------------------*/
 
@@ -48,6 +75,8 @@ using namespace Foam;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+//- Compare weights and abscissae with the expected ones, entry by entry, to
+//  an absolute tolerance; a difference stops the test
 void compareQuadrature
 (
     scalarList& expectedWeights,
@@ -105,9 +134,9 @@ void compareQuadrature
                 << endl
                 << "  Position: " << weightsi
                 << endl
-                << "  Expected weight value " << expectedAbscissae[weightsi]
+                << "  Expected weight value " << expectedWeights[weightsi]
                 << endl
-                << "  Computed weight value " << computedAbscissae[weightsi]
+                << "  Computed weight value " << computedWeights[weightsi]
                 << endl
                 << "  Magnitude of the difference " << magDiff
                 << endl
@@ -160,6 +189,8 @@ void showInputMoments(univariateMomentSet& inputMoments, string quadratureName)
     Info<< "\n" << endl;
 }
 
+//- Invert m with the rule of dict and compare its quadrature with the
+//  expected weights and abscissae (compareQuadrature)
 void testQuadrature
 (
     univariateMomentSet& m,
@@ -206,25 +237,14 @@ void testQuadrature
     }
 }
 
-// A moment vector that is a Dirac delta to within round-off, taken from the
-// first time step of tutorials/pbeTransportFoam/TaylorDispersion, whose
-// initial condition is the unit moment vector.
-//
-// The model number density functions GQMOM uses to extend the recurrence
-// relationship to the additional nodes are singular for such a vector: the
-// gamma coefficient divides by m0 m2 - m1^2 and the lognormal one by
-// eta^(2n) - 1, both of which are null when the variance is null. The
-// realizability check reports four realizable moments, because the zeta chain
-// limps one step further on round-off, so the number of realizable moments
-// alone does not exclude the extension. GQMOM must fall back to Gauss.
+//- GQMOM on seven moments, an odd number: the exact moments of a gamma
+//  distribution of shape 2 and scale 1, m_n = (n + 1)!, strictly
+//  realizable. GQMOM takes the number of regular nodes, (nMoments - 1)/2 =
+//  3, from the number of realizable moments, asks for nMaxNodes - 3
+//  additional nodes and extends the recurrence to nMaxNodes = 5 nodes; the
+//  quadrature must reproduce all seven moments, to 1e-10 relative to each.
 void testOddMomentCountGQMOM(dictionary& dict)
 {
-    // Exact moments of a gamma distribution with shape 2 and scale 1, so
-    // m_n = (n + 1)!, which is a strictly realizable moment vector of odd
-    // size. GQMOM has no restriction on the parity of the moment count: it
-    // takes the number of regular quadrature nodes from the parity of the
-    // number of realizable moments, and extends the recurrence relationship
-    // in terms of that number alone.
     scalarList inputMoments({1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0});
 
     const label nMoments = inputMoments.size();
@@ -235,7 +255,7 @@ void testOddMomentCountGQMOM(dictionary& dict)
         univariateMomentInversion::New(dict, nMaxNodes)
     );
 
-    // The moment set has to reserve the room the quadrature asks for
+    // The moment set reserves the additional nodes the quadrature asks for
     const label nAdditionalPoints =
         inversion().nAdditionalQuadraturePoints(nMoments);
 
@@ -292,12 +312,10 @@ void testOddMomentCountGQMOM(dictionary& dict)
 
     Info<< "OK" << endl;
 
-    // The additional nodes leave every moment the quadrature is given
-    // untouched. An odd number of moments determines (nMoments - 1)/2
-    // regular nodes, which preserve the moments of order lower than
-    // nMoments - 1, and the last moment determines the coefficient the
-    // closure of the recurrence relationship starts from, so that it is
-    // preserved too.
+    // The (nMoments - 1)/2 regular nodes preserve the moments of order
+    // below nMoments - 1; the last moment fixes the first coefficient of
+    // the closure of the recurrence, so it is preserved too. The
+    // additional nodes change none of them.
     const scalarList& weights(inversion().weights());
     const scalarList& abscissae(inversion().abscissae());
 
@@ -339,14 +357,14 @@ void testOddMomentCountGQMOM(dictionary& dict)
 }
 
 
-//- The generalized quadrature continues the recurrence relationship of the
-//  moments with the one of the polynomials of a model distribution, so that
-//  given the moments of that distribution it has to return its quadrature:
-//  the moments it was given, and the ones of higher order the additional
-//  nodes reach, up to 2 nNodes - 1. This holds whether it is given 2n moments,
-//  as a case with the moments of n regular nodes does, or 2n + 1, which is
-//  the case the method is written for, and for any number of additional
-//  nodes.
+//- GQMOM continues the recurrence of the moments with that of the
+//  orthogonal polynomials of a model distribution, so given the moments of
+//  that distribution it returns its Gauss quadrature, which reproduces its
+//  moments up to order 2 nNodes - 1. Checked for the Gaussian, gamma,
+//  lognormal and beta models, with 3, 6 and 7 moments and 1 and 3
+//  additional nodes: every moment up to order 2 nNodes - 1 against the
+//  exact one, to 1e-9 relative. Three moments are the fewest the
+//  recurrence is continued from, the mean and the variance alone.
 void testModelDistributionsGQMOM()
 {
     Info<< "\nTesting that GQMOM reproduces its model distributions\n"
@@ -408,7 +426,7 @@ void testModelDistributionsGQMOM()
 
     for (const Model& model : models)
     {
-        for (const label nMoments : {6, 7})
+        for (const label nMoments : {3, 6, 7})
         {
             for (const label nAdditional : {1, 3})
             {
@@ -470,8 +488,8 @@ void testModelDistributionsGQMOM()
                             weights[nodei]*pow(abscissae[nodei], mi);
                     }
 
-                    // The first moment of the Gaussian is compared on the
-                    // scale of its standard deviation
+                    // Relative difference, absolute below 1e-3, where the
+                    // moments of high order of beta(2, 5) fall
                     const scalar difference =
                         mag(momentFromQuadrature - model.moments[mi])
                        /max(mag(model.moments[mi]), scalar(1e-3));
@@ -504,6 +522,483 @@ void testModelDistributionsGQMOM()
 }
 
 
+//- GQMOM on moment sets with three realizable moments, which determine the
+//  mean and the variance. Continued, with m_0, m_1 and m_2 reproduced to
+//  1e-12 relative:
+//  - four moments over R+ whose third-order one is below its bound, 3.9
+//    for m_2^2/m_1 = 4, with the gamma and with the lognormal closure: two
+//    nodes;
+//  - a variance 1e18 times the square of the mean over R+, with the gamma
+//    closure, whose 1 + alpha is below the round-off of alpha: two nodes.
+//  Not continued:
+//  - three moments with one node declared: one node at the mean;
+//  - two pure streams over [0, 1], m_1 = m_2, whose second canonical moment
+//    is one: the nodes at zero and at one of the inversion on the boundary,
+//    which reproduce the three moments;
+//  - a mean above one over [0, 1] with m_1 < m_2 < m_1^2, whose second
+//    canonical moment is the ratio of two negative numbers: one node at
+//    one;
+//  - a mean within boundaryTolerance of one over [0, 1]: one node at the
+//    mean;
+//  - a null variance over R+, and a variance at smallZeta of the set, which
+//    the set counts on the boundary of the moment space: one node at the
+//    mean.
+//  In every one of them the lists of weights and abscissae are of the size
+//  of the nodes returned.
+//  A set of three moments inverted after a boundary one by the same
+//  inversion gets the nodes a fresh inversion gives it, to 1e-14.
+//  The lognormal closure at a relative variance of 2^-27, near the square
+//  root of round-off, where the powers of eta less one keep half of their
+//  digits if they are formed from eta: with q = eta^2 = 1 + 2^-27,
+//  zeta_3/zeta_1 = q^2 and zeta_4/zeta_2 = q (q + 1), to 1e-12 relative.
+void testThreeRealizableMomentsGQMOM()
+{
+    Info<< "\nTesting GQMOM on three realizable moments\n" << endl;
+
+    struct Case
+    {
+        string name;
+        supportType support;
+        string entries;
+        scalarList moments;
+        scalar smallZeta;
+        label nMaxNodes;
+        label nExpectedNodes;
+        label nReproduced;
+
+        // The abscissa of the one node, where it is not the mean; negative
+        // where it is not checked
+        scalar onlyNode;
+    };
+
+    // 2^-10, so that the zeta_2 of the last set is smallZeta to the bit
+    const scalar twoToMinusTen = 0.0009765625;
+
+    List<Case> cases(9);
+
+    cases[0] =
+    {
+        "R+, third-order moment below its bound, gamma", supportType::RPlus,
+        "ndfTypeRPlus gamma;", scalarList({1.0, 1.0, 2.0, 3.9}),
+        0.0, 2, 2, 3, -1
+    };
+    cases[1] =
+    {
+        "R+, third-order moment below its bound, lognormal",
+        supportType::RPlus, "ndfTypeRPlus lognormal;",
+        scalarList({1.0, 1.0, 2.0, 3.9}), 0.0, 2, 2, 3, -1
+    };
+    cases[2] =
+    {
+        "R+, one node declared", supportType::RPlus, "",
+        scalarList({1.0, 1.0, 2.0}), 0.0, 1, 1, 2, -1
+    };
+    cases[3] =
+    {
+        "[0, 1], two pure streams", supportType::ZeroOne, "",
+        scalarList({1.0, 0.3, 0.3}), 0.0, 3, 2, 3, -1
+    };
+    cases[4] =
+    {
+        "[0, 1], mean above one", supportType::ZeroOne, "",
+        scalarList({1.0, 1.001, 1.0015}), 0.0, 3, 1, 1, 1.0
+    };
+    cases[5] =
+    {
+        "[0, 1], mean within boundaryTolerance of one", supportType::ZeroOne,
+        "", scalarList({1.0, 1.0 - 1e-13, 1.0 - 1.5e-13}), 0.0, 3, 1, 2, -1
+    };
+    cases[6] =
+    {
+        "R+, null variance", supportType::RPlus, "",
+        scalarList({1.0, 2.0, 4.0}), 0.0, 3, 1, 2, -1
+    };
+    cases[7] =
+    {
+        "R+, variance at smallZeta", supportType::RPlus, "",
+        scalarList({1.0, 1.0, 1.0 + twoToMinusTen}), twoToMinusTen,
+        3, 1, 2, -1
+    };
+
+    cases[8] =
+    {
+        "R+, variance far above the square of the mean, gamma",
+        supportType::RPlus, "ndfTypeRPlus gamma;",
+        scalarList({1.0, 1e-9, 1.0}), 0.0, 2, 2, 3, -1
+    };
+
+    for (const Case& c : cases)
+    {
+        dictionary dict
+        (
+            IStringStream("univariateMomentInversion GQMOM; " + c.entries)()
+        );
+
+        autoPtr<univariateMomentInversion> inversion
+        (
+            univariateMomentInversion::New(dict, c.nMaxNodes)
+        );
+
+        univariateMomentSet m
+        (
+            c.moments,
+            c.support,
+            SMALL,
+            c.smallZeta,
+            inversion().nAdditionalQuadraturePoints(c.moments.size())
+        );
+
+        const label nRealizableMoments = m.nRealizableMoments(false);
+
+        if (nRealizableMoments != 3)
+        {
+            FatalErrorInFunction
+                << "This test needs a moment vector with three realizable "
+                << "moments." << nl
+                << "    Moment set: " << c.name << nl
+                << "    Number of realizable moments: " << nRealizableMoments
+                << nl << exit(FatalError);
+        }
+
+        inversion().invert(m);
+
+        const scalarList& weights(inversion().weights());
+        const scalarList& abscissae(inversion().abscissae());
+
+        if (inversion().nNodes() != c.nExpectedNodes)
+        {
+            FatalErrorInFunction
+                << "GQMOM did not return the expected number of nodes." << nl
+                << "    Moment set: " << c.name << nl
+                << "    Number of quadrature nodes: " << inversion().nNodes()
+                << ", expected " << c.nExpectedNodes << nl
+                << exit(FatalError);
+        }
+
+        // The lists hold the nodes returned and no entry beyond them
+        if
+        (
+            weights.size() != inversion().nNodes()
+         || abscissae.size() != inversion().nNodes()
+        )
+        {
+            FatalErrorInFunction
+                << "The lists of GQMOM are not of the size of the nodes it "
+                << "returned." << nl
+                << "    Moment set: " << c.name << nl
+                << "    Number of quadrature nodes: " << inversion().nNodes()
+                << nl
+                << "    Size of the weights: " << weights.size() << nl
+                << "    Size of the abscissae: " << abscissae.size() << nl
+                << exit(FatalError);
+        }
+
+        if (c.onlyNode >= 0 && abscissae[0] != c.onlyNode)
+        {
+            FatalErrorInFunction
+                << "GQMOM did not hold the node in the support." << nl
+                << "    Moment set: " << c.name << nl
+                << "    Abscissa: " << abscissae[0] << ", expected "
+                << c.onlyNode << nl
+                << exit(FatalError);
+        }
+
+        scalar largest = 0;
+
+        for (label mi = 0; mi < c.nReproduced; mi++)
+        {
+            scalar momentFromQuadrature = 0.0;
+
+            for (label nodei = 0; nodei < inversion().nNodes(); nodei++)
+            {
+                momentFromQuadrature +=
+                    weights[nodei]*pow(abscissae[nodei], mi);
+            }
+
+            largest =
+                max
+                (
+                    largest,
+                    mag(momentFromQuadrature - c.moments[mi])
+                   /mag(c.moments[mi])
+                );
+        }
+
+        Info<< "  " << c.name.c_str() << ": " << inversion().nNodes()
+            << " nodes, moments up to order " << c.nReproduced - 1
+            << " within " << largest << endl;
+
+        if (largest > 1e-12)
+        {
+            FatalErrorInFunction
+                << "The quadrature does not reproduce the moments it is "
+                << "built from." << nl
+                << "    Moment set: " << c.name << nl
+                << "    Largest relative difference of a moment: " << largest
+                << nl << exit(FatalError);
+        }
+    }
+
+    // Three moments of beta(2, 5) after two pure streams, by one inversion
+    {
+        dictionary dict
+        (
+            IStringStream("univariateMomentInversion GQMOM;")()
+        );
+
+        const label nMaxNodes = 3;
+        const scalarList interior({1.0, 2.0/7.0, 3.0/28.0});
+
+        autoPtr<univariateMomentInversion> used
+        (
+            univariateMomentInversion::New(dict, nMaxNodes)
+        );
+
+        autoPtr<univariateMomentInversion> fresh
+        (
+            univariateMomentInversion::New(dict, nMaxNodes)
+        );
+
+        const label nAdditional = used().nAdditionalQuadraturePoints(3);
+
+        univariateMomentSet streams
+        (
+            scalarList({1.0, 0.3, 0.3}), supportType::ZeroOne, SMALL, 0.0,
+            nAdditional
+        );
+
+        univariateMomentSet mUsed
+        (
+            interior, supportType::ZeroOne, SMALL, 0.0, nAdditional
+        );
+
+        univariateMomentSet mFresh
+        (
+            interior, supportType::ZeroOne, SMALL, 0.0, nAdditional
+        );
+
+        used().invert(streams);
+        used().invert(mUsed);
+        fresh().invert(mFresh);
+
+        scalar largest = 0;
+
+        if (used().nNodes() == fresh().nNodes())
+        {
+            for (label nodei = 0; nodei < fresh().nNodes(); nodei++)
+            {
+                largest =
+                    max
+                    (
+                        largest,
+                        max
+                        (
+                            mag
+                            (
+                                used().weights()[nodei]
+                              - fresh().weights()[nodei]
+                            ),
+                            mag
+                            (
+                                used().abscissae()[nodei]
+                              - fresh().abscissae()[nodei]
+                            )
+                        )
+                    );
+            }
+        }
+
+        Info<< "  [0, 1], three moments after two pure streams: "
+            << used().nNodes() << " nodes, within " << largest
+            << " of a fresh inversion" << endl;
+
+        if
+        (
+            used().nNodes() != nMaxNodes
+         || fresh().nNodes() != nMaxNodes
+         || largest > 1e-14
+        )
+        {
+            FatalErrorInFunction
+                << "GQMOM does not give a set of three moments inverted "
+                << "after a boundary one the nodes of a fresh inversion."
+                << nl
+                << "    Number of quadrature nodes: " << used().nNodes()
+                << ", of a fresh inversion " << fresh().nNodes()
+                << ", expected " << nMaxNodes << nl
+                << "    Largest difference of a weight or an abscissa: "
+                << largest << nl
+                << exit(FatalError);
+        }
+    }
+
+    // The lognormal closure at a relative variance near the square root of
+    // round-off
+    {
+        dictionary dict
+        (
+            IStringStream
+            (
+                "univariateMomentInversion GQMOM; ndfTypeRPlus lognormal;"
+            )()
+        );
+
+        const label nMaxNodes = 3;
+        const scalar relativeVariance = pow(scalar(2), -27);
+        const scalar q = 1.0 + relativeVariance;
+
+        autoPtr<univariateMomentInversion> inversion
+        (
+            univariateMomentInversion::New(dict, nMaxNodes)
+        );
+
+        univariateMomentSet m
+        (
+            scalarList({1.0, 1.0, q}),
+            supportType::RPlus,
+            SMALL,
+            0.0,
+            inversion().nAdditionalQuadraturePoints(3)
+        );
+
+        inversion().invert(m);
+
+        const scalarList& zetas(m.zetas());
+
+        const scalar oddDifference = mag(zetas[2]/zetas[0]/sqr(q) - 1.0);
+        const scalar evenDifference =
+            mag(zetas[3]/zetas[1]/(q*(q + 1.0)) - 1.0);
+
+        Info<< "  R+, lognormal, relative variance " << relativeVariance
+            << ": " << inversion().nNodes() << " nodes, zeta_3/zeta_1 within "
+            << oddDifference << ", zeta_4/zeta_2 within " << evenDifference
+            << endl;
+
+        if
+        (
+            inversion().nNodes() != nMaxNodes
+         || oddDifference > 1e-12
+         || evenDifference > 1e-12
+        )
+        {
+            FatalErrorInFunction
+                << "GQMOM does not continue the zeta_k of a lognormal "
+                << "distribution of small variance with its law." << nl
+                << "    Number of quadrature nodes: " << inversion().nNodes()
+                << ", expected " << nMaxNodes << nl
+                << "    Relative difference of zeta_3/zeta_1: "
+                << oddDifference << nl
+                << "    Relative difference of zeta_4/zeta_2: "
+                << evenDifference << nl
+                << exit(FatalError);
+        }
+    }
+
+    Info<< endl;
+}
+
+
+//- GQMOM on four realizable moments over [0, 1] with the mean within
+//  boundaryTolerance of one: the measure 1 - Y, with the moments of Y
+//  2^-43 (1, 0.5, 0.3). The canonical moments beyond the first are ratios
+//  of numbers of that size, so the recurrence is not continued: the two
+//  nodes of the Gauss rule, in lists of two, which reproduce the four
+//  moments to 1e-12 relative.
+void testMeanAtOneGQMOM()
+{
+    Info<< "\nTesting GQMOM on a mean at one of [0, 1]\n" << endl;
+
+    const scalar eps = pow(scalar(2), -43);
+    const label nMaxNodes = 3;
+
+    const scalarList inputMoments
+    ({
+        1.0, 1.0 - eps, 1.0 - 1.5*eps, 1.0 - 1.8*eps
+    });
+
+    dictionary dict(IStringStream("univariateMomentInversion GQMOM;")());
+
+    autoPtr<univariateMomentInversion> inversion
+    (
+        univariateMomentInversion::New(dict, nMaxNodes)
+    );
+
+    univariateMomentSet m
+    (
+        inputMoments,
+        supportType::ZeroOne,
+        SMALL,
+        0.0,
+        inversion().nAdditionalQuadraturePoints(inputMoments.size())
+    );
+
+    const label nRealizableMoments = m.nRealizableMoments(false);
+
+    if (nRealizableMoments != 4)
+    {
+        FatalErrorInFunction
+            << "This test needs a moment vector with four realizable "
+            << "moments." << nl
+            << "    Number of realizable moments: " << nRealizableMoments
+            << nl << exit(FatalError);
+    }
+
+    inversion().invert(m);
+
+    const scalarList& weights(inversion().weights());
+    const scalarList& abscissae(inversion().abscissae());
+
+    scalar largest = 0;
+
+    forAll(inputMoments, mi)
+    {
+        scalar momentFromQuadrature = 0.0;
+
+        for (label nodei = 0; nodei < inversion().nNodes(); nodei++)
+        {
+            momentFromQuadrature += weights[nodei]*pow(abscissae[nodei], mi);
+        }
+
+        largest =
+            max
+            (
+                largest,
+                mag(momentFromQuadrature - inputMoments[mi])
+               /mag(inputMoments[mi])
+            );
+    }
+
+    Info<< "  " << inversion().nNodes() << " nodes, moments up to order 3 "
+        << "within " << largest << endl;
+
+    if
+    (
+        inversion().nNodes() != 2
+     || weights.size() != 2
+     || abscissae.size() != 2
+     || largest > 1e-12
+    )
+    {
+        FatalErrorInFunction
+            << "GQMOM did not keep the Gauss rule of a set over [0, 1] with "
+            << "its mean at one." << nl
+            << "    Number of quadrature nodes: " << inversion().nNodes()
+            << ", expected 2" << nl
+            << "    Largest relative difference of a moment: " << largest
+            << nl << exit(FatalError);
+    }
+
+    Info<< endl;
+}
+
+
+//- GQMOM on a moment vector that is a Dirac delta to within round-off, of
+//  null variance. The model distributions that extend the recurrence are
+//  singular there: the gamma coefficient divides by m0 m2 - m1^2 and the
+//  lognormal one by eta^(2n) - 1, both null at null variance. Round-off in
+//  the zeta_k leaves four realizable moments, so their number alone does
+//  not exclude the extension. GQMOM must fall back to Gauss: two nodes, no
+//  additional one, reproducing m0 and m1 to 1e-12 relative.
 void testDegenerateVarianceGQMOM
 (
     dictionary& dict,
@@ -518,8 +1013,8 @@ void testDegenerateVarianceGQMOM
         1.0303015020323618, 1.040606028719355,  1.0510151359381159
     });
 
-    // smallZeta is null by default, which is what lets the chain reach four
-    // realizable moments
+    // smallZeta is null, its default, so the zeta_k of round-off count and
+    // the set has four realizable moments
     univariateMomentSet m(inputMoments, supportType::RPlus, SMALL, 0.0, 1);
 
     showInputMoments(m, "GQMOM, " + ndfType + ", null variance");
@@ -543,8 +1038,7 @@ void testDegenerateVarianceGQMOM
 
     inversion().invert(m);
 
-    // Four realizable moments give two regular nodes. GQMOM must not have
-    // added any.
+    // Four realizable moments give two regular nodes, and no additional one
     Info<< "\nVerifying the fall back to Gauss...";
 
     if (inversion().nNodes() != 2)
@@ -559,7 +1053,7 @@ void testDegenerateVarianceGQMOM
 
     Info<< "OK" << endl;
 
-    // The quadrature has to reproduce the moments it is built from
+    // The quadrature reproduces the moments of order zero and one
     const scalarList& weights(inversion().weights());
     const scalarList& abscissae(inversion().abscissae());
 
@@ -591,24 +1085,20 @@ void testDegenerateVarianceGQMOM
 }
 
 
-// Invert one distribution written at several scales of its abscissa, and
-// require the quadrature to follow it. A population of droplets is the same
-// population whether its size is written in metres, in microns or as a
-// volume in cubic metres, so the weights have to come back unchanged and the
-// abscissae scaled by the same factor.
+//- Invert one distribution written at several scales of its abscissa,
+//  x -> s x with s = 1e-6, 1e-18 and 1e6: the weights must be those at
+//  s = 1 and the abscissae s times those at s = 1, to 1e-12 relative to the
+//  largest entry of each list.
 //
-// It holds because smallZeta, the threshold the zeta_k of the realizability
-// check are compared with, defaults to zero. The zeta_k carry the units of
-// the abscissa, so any positive value of it is a threshold on a size, and a
-// coordinate small enough in its own units would be called degenerate
-// however well spread it is. sizeCHyQMOM forced smallZeta to SMALL and had
-// to normalise its size moments for exactly that reason; this test is what
-// says the univariate inversion needs no such treatment.
-//  The abscissae a quadrature fixes a node at scale with the coordinate as
-//  every other abscissa does, so they are given here in the units of the
-//  unscaled one, and written into the dictionary the quadrature is built
-//  from at each scale. Gauss-Radau reads the lower one and Gauss-Lobatto
-//  both; Gauss and GQMOM read neither.
+//  It holds because smallZeta, the threshold on the zeta_k of the
+//  realizability check, defaults to zero: the zeta_k carry the units of the
+//  abscissa, and a positive threshold would call degenerate a distribution
+//  small enough in its own units however spread it is.
+//
+//  The abscissae at which a rule fixes a node scale with the coordinate:
+//  they are given in the units of s = 1 and scaled into the dictionary.
+//  Gauss-Radau reads the lower one, Gauss-Lobatto both, Gauss and GQMOM
+//  neither.
 void testScaleInvariance
 (
     dictionary& dict,
@@ -701,11 +1191,9 @@ void testScaleInvariance
                 << exit(FatalError);
         }
 
-        // Each list is measured against the largest of its own entries
-        // rather than against each entry on its own: a quadrature is free
-        // to place a node at zero, as Gauss-Lobatto does at the abscissa it
-        // is told to, and such a node would otherwise be asked to come back
-        // to no error at all.
+        // Each list is measured against its largest entry rather than entry
+        // by entry: a node at zero, as Gauss-Lobatto places, would otherwise
+        // be held to no error at all.
         scalar weightScale = 0;
         scalar abscissaScale = 0;
 
@@ -763,15 +1251,13 @@ void testScaleInvariance
 }
 
 
-// Gauss-Lobatto fixes a node at each of two abscissae, read from its
-// dictionary. Given an interval that is empty, the system that corrects the
-// last coefficients of the recurrence is singular, and the quadrature has to
-// refuse the dictionary when it is built rather than return the 0/0 it used
-// to, which surfaced later as a coefficient the Golub-Welsch algorithm found
-// not to be finite.
+//- Gauss-Lobatto fixes a node at each of two abscissae read from its
+//  dictionary. On an empty interval (both ends equal, or in the wrong
+//  order) the system for the last coefficients of the recurrence is
+//  singular, so the quadrature must refuse the dictionary at construction.
 //
-// With exceptions on, any fatal error is caught, so the refusal is required
-// to come from the Gauss-Lobatto quadrature itself.
+//  With exceptions on, any fatal error is caught, so the refusal must come
+//  from the source of the Gauss-Lobatto quadrature itself.
 void testLobattoRefusesAnEmptyInterval(dictionary& dict)
 {
     Info<< "\nTesting that Gauss-Lobatto refuses an empty interval\n" << endl;
@@ -848,16 +1334,13 @@ void testLobattoRefusesAnEmptyInterval(dictionary& dict)
 }
 
 
-// A moment set on the boundary of the moment space of [0, 1] has one measure,
-// so every rule has to return it. A mixture fraction is such a set wherever
-// a cell holds a pure stream, at zero or at one, beside anything else: two
-// pure streams have m_k = m_1 for every k, and a Gauss rule used to give
-// them one node at their mean, which is the two streams mixed, a Gauss-Radau
-// rule invented fluid at zero where the pure stream was at one, and a
-// Gauss-Lobatto rule stopped. The atoms are given, six moments are taken
-// from them, and the inversion has to give the atoms back: those at both
-// ends, at one end with interior ones, and interior ones only, which no
-// boundary is involved in.
+//- A moment set on the boundary of the moment space of [0, 1] has a single
+//  measure, which every rule must return. A mixture fraction has such a set
+//  wherever a cell holds a pure stream, at zero or at one: two pure streams
+//  have m_k = m_1 for every k > 0, and one node at their mean would mix
+//  them. Six moments are taken from given atoms, at both ends, at one end
+//  with interior ones, and interior only, and the inversion must return the
+//  atoms to 1e-14.
 void testBoundaryOfTheUnitInterval(dictionary& dict, const string& name)
 {
     Info<< "\nTesting " << name << " on the boundary of the moment space "
@@ -910,10 +1393,10 @@ void testBoundaryOfTheUnitInterval(dictionary& dict, const string& name)
 
 //- Two streams that are almost pure, a mixture fraction of 1e-6 and of
 //  1 - 1e-6, have a second canonical moment within 4e-6 of one. With the
-//  default boundaryTolerance they are not on the boundary of the moment
-//  space at that order, and come back where they are. With a
-//  boundaryTolerance of 1e-4 they are taken as pure: nodes at zero and at
-//  one, with the weights that keep the moments of order zero and one.
+//  default boundaryTolerance (1e-12) they are not on the boundary of the
+//  moment space at that order, and come back where they are, to 1e-9. With
+//  a boundaryTolerance of 1e-4 they are taken as pure: nodes at zero and at
+//  one, with the weights that keep m0 and m1, to 1e-14.
 void testBoundaryTolerance()
 {
     Info<< "\nTesting the boundaryTolerance entry on [0, 1]\n" << endl;
@@ -1011,15 +1494,192 @@ void testBoundaryTolerance()
 
 //- Moments on [0, 1] that no measure has: a canonical moment beyond an end
 //  of the interval, which transport or a source term gives a cell that is
-//  filling or emptying. The inversion returns what it can of them, the
-//  measure of the moments below the one that is beyond, and says that it
-//  did, so that a sweep over a mesh can count the cells.
+//  filling or emptying. The inversion returns the measure of the moments
+//  below the one beyond, and flags the set (boundaryBeyond).
 //
 //  Two pure streams, of weights 0.7 at zero and 0.3 at one, have m_k = 0.3
-//  for every k above zero and p_2 = 1: the upper end, and on it. Raising
-//  m_2 above m_1 asks for more spread than an interval of unit length has,
-//  and takes p_2 beyond one; lowering m_2 below the square of m_1 asks for
-//  a negative variance, and takes p_2 below zero.
+//  for every k > 0 and p_2 = 1, on the boundary. Raising m_2 above m_1 asks
+//  for more spread than the unit interval allows, p_2 > 1; lowering m_2
+//  below m_1^2 asks for a negative variance, p_2 < 0. For each set, the
+//  moment set and the inversion must agree on the flag, the boundary order
+//  (2) and the end, and the quadrature must have the expected number of
+//  nodes and reproduce m0 and m1 to 1e-14.
+//- The tolerance on zeta_k over the mean, on R+
+void testZetaTolerance(const dictionary& gaussDict)
+{
+    Info<< "\nTesting zetaTolerance on R+\n" << endl;
+
+    auto invert = [&]
+    (
+        const scalarList& moments,
+        const scalar tolerance,
+        scalarList& weights,
+        scalarList& abscissae
+    )
+    {
+        dictionary dict(gaussDict);
+        dict.set("zetaTolerance", tolerance);
+
+        autoPtr<univariateMomentInversion> inversion
+        (
+            univariateMomentInversion::New(dict, 3)
+        );
+
+        univariateMomentSet m(moments, supportType::RPlus, SMALL, 0.0, 0);
+
+        inversion().invert(m);
+
+        weights = inversion().weights();
+        abscissae = inversion().abscissae();
+
+        return inversion().nNodes();
+    };
+
+    auto momentsOf = []
+    (
+        const scalarList& weights,
+        const scalarList& abscissae,
+        const label nMoments
+    )
+    {
+        scalarList moments(nMoments, Zero);
+
+        forAll(moments, k)
+        {
+            forAll(weights, i)
+            {
+                moments[k] += weights[i]*pow(abscissae[i], k);
+            }
+        }
+
+        return moments;
+    };
+
+    scalarList w;
+    scalarList x;
+
+    // One size, its moments those of round-off: m_k = m_0 mean^k but for
+    // the last digits. Without the tolerance the zeta_k of round-off count,
+    // and at the first scale the inversion returns more than one node; at
+    // the second, the mass of a bubble of 2 mm in kilograms, round-off
+    // happens to leave one. With the tolerance it is one at any scale.
+    for (const scalar scale : {1.0, 5.9e-9})
+    {
+        const scalarList unscaled
+        ({
+            1.0000000019725894, 1.0100000019923152, 1.0201000020122384,
+            1.0303015020323618, 1.040606028719355,  1.0510151359381159
+        });
+
+        scalarList oneSize(unscaled);
+
+        forAll(oneSize, k)
+        {
+            oneSize[k] *= pow(scale, k);
+        }
+
+        const scalar mean = oneSize[1]/oneSize[0];
+
+        const label nWithout = invert(oneSize, 0, w, x);
+        const label nWith = invert(oneSize, 1e-9, w, x);
+
+        Info<< "  one size, mean " << mean << ": " << nWithout
+            << " nodes without the tolerance, " << nWith << " with 1e-9"
+            << endl;
+
+        if
+        (
+            (scale == 1.0 && nWithout < 2)
+         || nWith != 1
+         || mag(w[0] - oneSize[0]) > 1e-12*oneSize[0]
+         || mag(x[0] - mean) > 1e-12*mean
+        )
+        {
+            FatalErrorInFunction
+                << "A population of one size does not come back as one "
+                << "node at its mean with zetaTolerance = 1e-9." << nl
+                << "    Scale of the abscissa: " << scale << nl
+                << "    Nodes without the tolerance: " << nWithout << nl
+                << "    Nodes with it: " << nWith << nl
+                << "    Weights: " << w << nl
+                << "    Abscissae: " << x << nl
+                << exit(FatalError);
+        }
+    }
+
+    // Two sizes, the second a thousandth of the first by number: their six
+    // moments are those of two nodes, a third being of round-off
+    {
+        const scalarList wTwo({0.999, 0.001});
+        const scalarList xTwo({1.0, 3.375});
+        const scalarList twoSizes(momentsOf(wTwo, xTwo, 6));
+
+        const label nNodes = invert(twoSizes, 1e-9, w, x);
+
+        Info<< "  two sizes: " << nNodes << " nodes with 1e-9, weights "
+            << w << ", abscissae " << x << endl;
+
+        if (nNodes != 2)
+        {
+            FatalErrorInFunction
+                << "Two sizes do not come back as two nodes with "
+                << "zetaTolerance = 1e-9." << nl
+                << "    Nodes: " << nNodes << nl
+                << exit(FatalError);
+        }
+
+        forAll(wTwo, i)
+        {
+            if
+            (
+                mag(w[i] - wTwo[i]) > 1e-9
+             || mag(x[i] - xTwo[i]) > 1e-6
+            )
+            {
+                FatalErrorInFunction
+                    << "The two nodes are not those of the two sizes." << nl
+                    << "    Weights: " << w << ", expected " << wTwo << nl
+                    << "    Abscissae: " << x << ", expected " << xTwo << nl
+                    << exit(FatalError);
+            }
+        }
+
+        // zeta_1 over the mean is the variance over the square of the
+        // mean, 5.6e-3 here: a tolerance above it takes the two sizes for
+        // one, at their mean, a tolerance below it does not
+        const scalar mean = twoSizes[1]/twoSizes[0];
+        const scalar cv2 =
+            (twoSizes[2]/twoSizes[0] - sqr(mean))/sqr(mean);
+
+        const label nBelow = invert(twoSizes, 0.5*cv2, w, x);
+        const label nAbove = invert(twoSizes, 2*cv2, w, x);
+
+        Info<< "  variance over the square of the mean " << cv2 << ": "
+            << nBelow << " nodes with half of it as tolerance, " << nAbove
+            << " with twice" << endl;
+
+        if
+        (
+            nBelow != 2
+         || nAbove != 1
+         || mag(w[0] - twoSizes[0]) > 1e-12
+         || mag(x[0] - mean) > 1e-12*mean
+        )
+        {
+            FatalErrorInFunction
+                << "The second size is not a node of its own exactly where "
+                << "the variance over the square of the mean exceeds "
+                << "zetaTolerance." << nl
+                << "    Nodes with half of it: " << nBelow << nl
+                << "    Nodes with twice: " << nAbove << nl
+                << exit(FatalError);
+        }
+    }
+
+    Info<< "OK" << endl;
+}
+
+
 void testBeyondTheUnitInterval()
 {
     Info<< "\nTesting moments beyond the moment space of [0, 1]\n" << endl;
@@ -1133,12 +1793,11 @@ void testBeyondTheUnitInterval()
     }
 
     // A cell of one stream with a trace of the other, as transport leaves
-    // ahead of a front: these are the moments of such a cell of the
-    // twoStreams tutorial. The third canonical moment is the ratio of two
+    // ahead of a front. The third canonical moment is the ratio of two
     // numbers of 1e-34 and comes out at -0.07, beyond its end, while the
-    // third moment is outside what the ones below it allow by 1e-35. The
-    // inversion treats the set as on the boundary, as it must, and the set
-    // is not counted among the ones beyond the moment space.
+    // third moment exceeds the bound the lower ones set by 1e-35 only. The
+    // set must be on the boundary at order three, with an excess below
+    // 1e-30, and not counted as beyond the moment space.
     {
         const scalarList traceMoments
         ({
@@ -1148,8 +1807,8 @@ void testBeyondTheUnitInterval()
             2.953627231788662e-34
         });
 
-        // With the smallZeta of a case, which is zero: a larger one
-        // settles the set at its first zeta_k
+        // smallZeta is zero, its default: a positive one ends the set at
+        // its first zeta_k
         univariateMomentSet m
         (
             traceMoments, supportType::ZeroOne, SMALL, 0
@@ -1179,6 +1838,308 @@ void testBeyondTheUnitInterval()
     }
 
     Info<< endl;
+}
+
+
+//- One GQMOM inversion inverts the cells of a mesh one after the other, so
+//  its result for a cell must not depend on the cells before it. Two
+//  streams that mix give cells on the boundary of the moment space of
+//  [0, 1], atoms at zero and at one, beside interior cells. The inversion
+//  of an interior set after a boundary one must equal, to 1e-14, that of a
+//  fresh object. A set realizable to order zero only, an atom at one that
+//  round-off puts beyond it, must give at least one node, inside [0, 1],
+//  carrying m0 to 1e-14.
+void testGQMOMAfterTheBoundary(dictionary& dict)
+{
+    Info<< "\nTesting that a GQMOM inversion does not depend on the sets it "
+        << "inverted before\n" << endl;
+
+    const label nMoments = 6;
+    const label nAdditional = 1;
+    const label nMaxNodes = nMoments/2 + nAdditional;
+
+    auto momentsOf = [&](const scalarList& w, const scalarList& x)
+    {
+        scalarList m(nMoments, Zero);
+
+        forAll(m, mi)
+        {
+            forAll(w, nodei)
+            {
+                m[mi] += w[nodei]*Foam::pow(x[nodei], mi);
+            }
+        }
+
+        return m;
+    };
+
+    // The six moments of half a beta(3, 2) distribution
+    const scalarList interior
+    ({
+        1.0/2.0, 3.0/10.0, 1.0/5.0, 1.0/7.0, 3.0/28.0, 1.0/12.0
+    });
+
+    const scalarList boundary
+    (
+        momentsOf(scalarList({0.7, 0.3}), scalarList({0, 1}))
+    );
+
+    // An atom at one whose first moment round-off put 1e-10 beyond it
+    scalarList beyond(nMoments, 1.0);
+    beyond[1] = 1.0 + 1e-10;
+
+    auto newSet = [&](const scalarList& m)
+    {
+        return univariateMomentSet
+        (
+            m, supportType::ZeroOne, SMALL, SMALL, nAdditional
+        );
+    };
+
+    // What a fresh inversion gives for the interior set
+    autoPtr<univariateMomentInversion> fresh
+    (
+        univariateMomentInversion::New(dict, nMaxNodes)
+    );
+
+    univariateMomentSet mFresh(newSet(interior));
+    fresh().invert(mFresh);
+
+    scalarList expectedWeights(fresh().weights());
+    scalarList expectedAbscissae(fresh().abscissae());
+    const label nExpected = fresh().nNodes();
+
+    expectedWeights.setSize(nExpected);
+    expectedAbscissae.setSize(nExpected);
+
+    autoPtr<univariateMomentInversion> inversion
+    (
+        univariateMomentInversion::New(dict, nMaxNodes)
+    );
+
+    univariateMomentSet mBoundary(newSet(boundary));
+    inversion().invert(mBoundary);
+
+    univariateMomentSet mInterior(newSet(interior));
+    inversion().invert(mInterior);
+
+    if (inversion().nNodes() != nExpected)
+    {
+        FatalErrorInFunction
+            << "After a set on the boundary of the moment space GQMOM gives "
+            << inversion().nNodes() << " nodes to an interior set, for which "
+            << "a fresh inversion gives " << nExpected << "." << nl
+            << exit(FatalError);
+    }
+
+    scalarList weights(inversion().weights());
+    scalarList abscissae(inversion().abscissae());
+
+    weights.setSize(nExpected);
+    abscissae.setSize(nExpected);
+
+    compareQuadrature
+    (
+        expectedWeights, weights, expectedAbscissae, abscissae, 1e-14
+    );
+
+    // The set beyond the interval at order one, after both
+    univariateMomentSet mBeyond(newSet(beyond));
+    inversion().invert(mBeyond);
+
+    scalar w = 0;
+    bool inside = true;
+
+    for (label nodei = 0; nodei < inversion().nNodes(); nodei++)
+    {
+        w += inversion().weights()[nodei];
+
+        const scalar x = inversion().abscissae()[nodei];
+
+        inside = inside && x >= 0 && x <= 1;
+    }
+
+    Info<< "  Atom beyond one: " << inversion().nNodes() << " nodes, "
+        << "weight " << w << endl;
+
+    if (inversion().nNodes() < 1 || mag(w - beyond[0]) > 1e-14 || !inside)
+    {
+        FatalErrorInFunction
+            << "A set realizable to order zero only does not give a node "
+            << "that carries its zero-order moment inside [0, 1]." << nl
+            << "    Nodes: " << inversion().nNodes() << nl
+            << "    Total weight: " << w << nl
+            << exit(FatalError);
+    }
+
+    Info<< "\nThe inversion does not depend on the sets before it.\n" << endl;
+}
+
+
+//- An odd number of moments, 2k + 1, on [0, 1] with p_2k at one or beyond:
+//  the measure of the set has k + 1 nodes, at both ends, which a Gauss
+//  quadrature of k nodes does not hold. Gauss, and GQMOM with no additional
+//  node, return the k nodes of their ordinary path, which keep the moments
+//  of order 0 to 2k - 1 to 1e-12. The inversion reports a moment beyond its
+//  bound as the moment set does: for the sets with the last moment beyond
+//  it and not for those with it at one. Gauss-Radau, which holds k + 1
+//  nodes, keeps the measure of the set: the nodes at both ends.
+void testOddMomentCountOnTheBoundary()
+{
+    Info<< "\nTesting an odd number of moments on the boundary of [0, 1]\n"
+        << endl;
+
+    // Three moments of two pure streams, and five of atoms at 0, 0.5 and 1
+    scalarList streams({1.0, 0.3, 0.3});
+
+    scalarList atoms(5, Zero);
+    {
+        const scalarList w({0.3, 0.5, 0.2});
+        const scalarList x({0.0, 0.5, 1.0});
+
+        forAll(atoms, mi)
+        {
+            forAll(w, nodei)
+            {
+                atoms[mi] += w[nodei]*pow(x[nodei], mi);
+            }
+        }
+    }
+
+    // The same sets with the last moment beyond its bound
+    scalarList streamsBeyond(streams);
+    streamsBeyond.last() *= 1.0 + 1e-6;
+
+    scalarList atomsBeyond(atoms);
+    atomsBeyond.last() *= 1.0 + 1e-6;
+
+    const List<scalarList> sets({streams, streamsBeyond, atoms, atomsBeyond});
+    const boolList beyond({false, true, false, true});
+    const wordList types({"Gauss", "GQMOM"});
+
+    forAll(sets, seti)
+    {
+        const scalarList& inputMoments = sets[seti];
+        const label k = inputMoments.size()/2;
+
+        for (const word& type : types)
+        {
+            dictionary dict
+            (
+                IStringStream("univariateMomentInversion " + type + ";")()
+            );
+
+            autoPtr<univariateMomentInversion> inversion
+            (
+                univariateMomentInversion::New(dict, k)
+            );
+
+            univariateMomentSet m
+            (
+                inputMoments, supportType::ZeroOne, SMALL, SMALL
+            );
+
+            inversion().invert(m);
+
+            const scalarList& weights(inversion().weights());
+            const scalarList& abscissae(inversion().abscissae());
+
+            Info<< "  " << type << ", moments " << inputMoments << nl
+                << "    weights " << weights << ", abscissae " << abscissae
+                << ", beyond " << inversion().boundaryBeyond() << endl;
+
+            if
+            (
+                weights.size() != k
+             || inversion().boundaryBeyond() != m.boundaryBeyond()
+             || inversion().boundaryBeyond() != beyond[seti]
+             || (beyond[seti] && inversion().boundaryExcess() < 1e-8)
+            )
+            {
+                FatalErrorInFunction
+                    << type << " returned " << weights.size()
+                    << " nodes, expected " << k << ", or does not report "
+                    << "the moment beyond its bound as the moment set does"
+                    << nl << "    Moments: " << inputMoments << nl
+                    << "    Beyond: " << inversion().boundaryBeyond()
+                    << ", expected " << beyond[seti] << nl
+                    << exit(FatalError);
+            }
+
+            for (label mi = 0; mi < 2*k; mi++)
+            {
+                scalar moment = 0;
+
+                forAll(weights, nodei)
+                {
+                    moment += weights[nodei]*pow(abscissae[nodei], mi);
+                }
+
+                if (mag(moment - inputMoments[mi]) > 1e-12)
+                {
+                    FatalErrorInFunction
+                        << type << " does not keep the moment of order "
+                        << mi << ": " << moment << ", expected "
+                        << inputMoments[mi] << nl
+                        << "    Moments: " << inputMoments << nl
+                        << exit(FatalError);
+                }
+            }
+        }
+
+        // Gauss-Radau holds k + 1 nodes and keeps the measure at both ends
+        {
+            const scalarList expectedWeights
+            (
+                k == 1 ? scalarList({0.7, 0.3}) : scalarList({0.3, 0.5, 0.2})
+            );
+            const scalarList expectedAbscissae
+            (
+                k == 1 ? scalarList({0.0, 1.0}) : scalarList({0.0, 0.5, 1.0})
+            );
+
+            dictionary dict
+            (
+                IStringStream("univariateMomentInversion GaussRadau;")()
+            );
+
+            autoPtr<univariateMomentInversion> inversion
+            (
+                univariateMomentInversion::New(dict)
+            );
+
+            univariateMomentSet m
+            (
+                inputMoments, supportType::ZeroOne, SMALL, SMALL
+            );
+
+            inversion().invert(m);
+
+            const scalarList& weights(inversion().weights());
+            const scalarList& abscissae(inversion().abscissae());
+
+            Info<< "  GaussRadau, moments " << inputMoments << nl
+                << "    weights " << weights << ", abscissae " << abscissae
+                << endl;
+
+            bool measure = (weights.size() == k + 1);
+
+            for (label nodei = 0; measure && nodei < k + 1; nodei++)
+            {
+                measure =
+                    mag(abscissae[nodei] - expectedAbscissae[nodei]) < 1e-10
+                 && mag(weights[nodei] - expectedWeights[nodei]) < 1e-10;
+            }
+
+            if (!measure)
+            {
+                FatalErrorInFunction
+                    << "Gauss-Radau does not return the measure at both ends"
+                    << nl << "    Moments: " << inputMoments << nl
+                    << exit(FatalError);
+            }
+        }
+    }
 }
 
 
@@ -1215,7 +2176,9 @@ int main(int argc, char *argv[])
         IFstream("quadraturePropertiesGQMOM")()
     );
 
-    // Test 1 - m = (1, 1, 1, 1)
+    // The tabulated quadratures, compared to 1e-14 but where stated
+    // otherwise. Test 1 - m = (1, 1, 1, 1), a Dirac delta at one: one node
+    // of unit weight at one
     scalarList inputMoments1(4, 1.0);
 
     univariateMomentSet mGaussTest1
@@ -1235,7 +2198,9 @@ int main(int argc, char *argv[])
         "Gauss"
     );
 
-    // Test 2 - m_{i-1} = 1/m_i, with i = 1, ..., nMoments - 1
+    // Test 2 - Gauss, ten moments of the uniform distribution on [0, 1],
+    // m_k = 1/(k + 1). The expected values are those of the library, the
+    // five-point Gauss-Legendre rule on [0, 1] to within 1e-12
     scalarList inputMoments2(10);
 
     for (label mi = 1; mi < inputMoments2.size() + 1; mi++)
@@ -1273,7 +2238,9 @@ int main(int argc, char *argv[])
         "Gauss"
     );
 
-    // Test 3 - m_{i-1} = 1/m_i, with i = 1, ..., nMoments - 1, Gauss-Lobatto
+    // Test 3 - Gauss-Radau, eleven moments of the uniform distribution on
+    // [0, 1], six nodes, one fixed at zero. The expected values are those of
+    // the library, the Gauss-Radau rule on [0, 1] to within 1e-11
     scalarList inputMoments3(11);
 
     for (label mi = 1; mi < inputMoments3.size() + 1; mi++)
@@ -1313,7 +2280,9 @@ int main(int argc, char *argv[])
         "Gauss-Radau"
     );
 
-    // Test 4 - m_{i-1} = 1/m_i, with i = 1, ..., nMoments - 1, Gauss-Radau
+    // Test 4 - Gauss-Lobatto, twelve moments of the uniform distribution on
+    // [0, 1], seven nodes, two fixed at zero and one. The expected values are
+    // those of the library, the Gauss-Lobatto rule on [0, 1] to within 1e-10
     scalarList inputMoments4(12);
 
     for (label mi = 1; mi < inputMoments4.size() + 1; mi++)
@@ -1355,7 +2324,9 @@ int main(int argc, char *argv[])
         "Gauss-Lobatto"
     );
 
-    // Test 5 - GQMOM on R
+    // Test 5 - GQMOM on R, ten moments of the standard normal distribution
+    // continued with the Gaussian closure to ten nodes: the expected values
+    // are the ten-point Gauss-Hermite rule of that distribution, to 1e-14
     scalarList inputMoments5(10);
 
     inputMoments5[0] = 1.0;
@@ -1368,8 +2339,6 @@ int main(int argc, char *argv[])
     inputMoments5[7] = 0.0;
     inputMoments5[8] = 105.0;
     inputMoments5[9] = 0.0;
-    //inputMoments5[10] = 945.0;
-
     univariateMomentSet mGaussTest5
     (
         inputMoments5, supportType::R, SMALL, SMALL, 5
@@ -1469,8 +2438,8 @@ int main(int argc, char *argv[])
     // beta distribution with its own, so the ten nodes have to be the
     // Gauss-Jacobi quadrature of the distribution, which is what the
     // expected values are: the roots of its orthogonal polynomial of degree
-    // ten and their weights, found in 50-digit arithmetic. The quadrature
-    // goes through the ten moments, whose round-off allows 1e-10.
+    // ten and their weights, found in 50-digit arithmetic. The tolerance is
+    // 1e-10, the round-off of the inversion of the ten moments.
     scalarList inputMoments7(10);
 
     inputMoments7[0] = 1.0/2.0;
@@ -1526,10 +2495,10 @@ int main(int argc, char *argv[])
         1e-10
     );
 
-    // Test 8 - GQMOM on R+, the six moments case 8 of the aggregation and
-    // breakup validation starts from, continued with the gamma closure to
-    // ten nodes. As in test 6, the values are those of the library, which
-    // an independent implementation of the closure reproduces within 1e-13
+    // Test 8 - GQMOM on R+, six moments of a size distribution continued
+    // with the gamma closure to ten nodes. As in test 6, the values are
+    // those of the library, which an independent implementation of the
+    // closure reproduces within 1e-13
     scalarList inputMoments8(6);
 
     inputMoments8[0] = 1.0;
@@ -1582,6 +2551,8 @@ int main(int argc, char *argv[])
 
     testOddMomentCountGQMOM(quadraturePropertiesGQMOM);
     testModelDistributionsGQMOM();
+    testThreeRealizableMomentsGQMOM();
+    testMeanAtOneGQMOM();
 
     testDegenerateVarianceGQMOM(quadraturePropertiesGQMOM, "gamma");
     testDegenerateVarianceGQMOM(quadraturePropertiesGQMOM, "lognormal");
@@ -1598,7 +2569,11 @@ int main(int argc, char *argv[])
 
     testBoundaryTolerance();
 
+    testZetaTolerance(quadraturePropertiesGauss);
+
     testBeyondTheUnitInterval();
+
+    testOddMomentCountOnTheBoundary();
 
     testBoundaryOfTheUnitInterval(quadraturePropertiesGauss, "Gauss");
     testBoundaryOfTheUnitInterval(quadraturePropertiesRadau, "Gauss-Radau");
@@ -1606,6 +2581,8 @@ int main(int argc, char *argv[])
     (
         quadraturePropertiesLobatto, "Gauss-Lobatto"
     );
+
+    testGQMOMAfterTheBoundary(quadraturePropertiesGQMOM);
 
     Info<< "\nEnd\n" << endl;
 

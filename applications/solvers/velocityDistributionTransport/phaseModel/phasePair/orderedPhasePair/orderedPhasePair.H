@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -24,9 +27,11 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::orderedPhasePair
+    Foam::vdf::orderedPhasePair
 
 Description
+    A pair of phases in which phase 1 is dispersed in phase 2, with the aspect
+    ratio of the dispersed phase given by an aspect ratio model.
 
 SourceFiles
     orderedPhasePair.C
@@ -41,6 +46,8 @@ SourceFiles
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
+{
+namespace vdf
 {
 
 class aspectRatioModel;
@@ -63,8 +70,8 @@ public:
 
     // Constructors
 
-        //- Construct from two phases, gravity, surface tension and aspect
-        //  ratio tables
+        //- Construct from the dispersed and the continuous phase, gravity,
+        //  surface tension coefficient and aspect ratio dictionary
         orderedPhasePair
         (
             const phaseModel& dispersed,
@@ -90,7 +97,7 @@ public:
         //- Pair name
         virtual word name() const;
 
-        //- Aspect ratio
+        //- Aspect ratio of node nodei of the dispersed phase
         virtual tmp<volScalarField> E
         (
             const label nodei,
@@ -101,6 +108,7 @@ public:
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+} // End namespace vdf
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

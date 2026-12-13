@@ -27,21 +27,34 @@ Application
     Test-GolubWelsch
 
 Description
-    Test the Gaussian quadrature built from the coefficients of the three-term
-    recurrence relationship of the monic orthogonal polynomials.
+    Tests the Gaussian quadrature built by the Golub-Welsch algorithm from the
+    coefficients of the three-term recurrence relationship of the monic
+    orthogonal polynomials. Every expected value is exact; none is the output
+    of an earlier run.
 
-    Two checks carry the weight, and neither of them records a value of a
-    previous run:
+    1. Closed forms: one node at alpha_0 with weight m_0; the nodes and
+       weights of Gauss-Legendre with three nodes; the moments of the
+       standard normal distribution with five nodes, null of odd order and
+       (2k - 1)!! of order 2k.
 
-    1. The classical families of orthogonal polynomials, whose nodes and
-       weights are known in closed form.
+    2. Moments of the Jacobi matrix J. The quadrature diagonalises J, so
+       \f[
+           \sum_i w_i x_i^k = m_0 (J^k)_{00}
+       \f]
+       holds for every k and every recurrence relationship with non-negative
+       beta. It is checked for k < 2N on the Legendre, Hermite and Laguerre
+       recurrences with 2 to 10 nodes, on vanishing beta down to 1e-28 and on
+       a null beta. A wrong eigenvalue or a wrong first component of an
+       eigenvector breaks it. The weights are also checked non-negative
+       (positive where every beta is) and the abscissae sorted.
 
-    2. The moments of the Jacobi matrix. The quadrature diagonalises J, so
-       \f$ \sum_i w_i x_i^k = m_0 (J^k)_{00} \f$ holds exactly, for every k and
-       for any recurrence relationship with positive beta. That identity fails
-       for any corruption of the eigenvalues or of the first row of the
-       eigenvectors, and it covers the recurrence relationships no closed form
-       is available for.
+    3. Refusal: a negative, NaN or infinite coefficient, on the sub-diagonal
+       or on the diagonal, raises a FatalError.
+
+    A value is compared to a tolerance relative to the larger of its
+    magnitude and the scale of the sum it is built from,
+    \f$ \sum_i w_i |x_i|^k \f$, because a moment of odd order is null by
+    cancellation of terms that are not small.
 
 \*---------------------------------------------------------------------------*/
 
@@ -424,8 +437,10 @@ int main(int argc, char *argv[])
         }
     }
 
-    // The families of classical orthogonal polynomials, over the range of
-    // node counts the quadrature methods of moments use
+    // The moments of the Jacobi matrix for the classical families, over the
+    // range of node counts the quadrature methods of moments use. The
+    // tolerance is looser for Laguerre, whose moments k! grow fastest with
+    // the order.
     for (label nNodes = 2; nNodes <= 10; nNodes++)
     {
         scalarList alpha(nNodes, Zero);
@@ -469,10 +484,9 @@ int main(int argc, char *argv[])
         );
     }
 
-    // A recurrence relationship whose beta coefficients are at the scale the
-    // realizability check calls degenerate. The quadrature has to stay
-    // meaningful there, because that is where a population balance spends its
-    // time near a Dirac delta.
+    // The moments of the Jacobi matrix with every beta between 1e-8 and
+    // 1e-28, the scale the realizability check calls degenerate: a
+    // distribution close to a Dirac delta has such coefficients.
     for (label exponent = 8; exponent <= 28; exponent += 4)
     {
         const label nNodes = 4;
@@ -501,11 +515,11 @@ int main(int argc, char *argv[])
         );
     }
 
-    // A negative coefficient of the recurrence relationship, which
-    // gaussLobattoMomentInversion::correctRecurrence can produce because it
-    // builds the last one from a product of polynomial values whose sign is
-    // not constrained. Before it was refused here it walked the sweep off the
-    // end of the work arrays and returned a quadrature of NaN.
+    // A negative coefficient of the recurrence relationship is refused.
+    // gaussLobattoMomentInversion::correctRecurrence can produce one, since it
+    // builds the last coefficient from a product of polynomial values whose
+    // sign is not constrained. Accepted, it makes the sub-diagonal a NaN and
+    // the sweep reads outside its work arrays.
     {
         const label nNodes = 4;
 
@@ -545,12 +559,11 @@ int main(int argc, char *argv[])
         testRefused(alpha, beta, nNodes, "an infinite coefficient");
     }
 
-    // The diagonal reaches the same norm as the sub-diagonal, so a coefficient
-    // that is not a number there walks off the end of the chain in the same
-    // way, with the sub-diagonal perfectly well formed.
-    // gaussLobattoMomentInversion::correctRecurrence writes the last
-    // coefficient of both from expressions over one divisor, so a null divisor
-    // produces this and the case above together.
+    // A NaN or infinite entry of the diagonal is refused as well, with the
+    // sub-diagonal well formed: the diagonal enters the same norm that stops
+    // the search for a splitting point. A null divisor in
+    // gaussLobattoMomentInversion::correctRecurrence produces it together
+    // with the case above.
     {
         const label nNodes = 4;
 
@@ -575,10 +588,10 @@ int main(int argc, char *argv[])
         testRefused(alpha, beta, nNodes, "an infinite diagonal");
     }
 
-    // A null coefficient is not an error. It splits the chain, which is what
-    // the sweep does anyway once an entry is small enough, and the kernel
-    // density functions of the extended quadrature method of moments
-    // approach it as their parameter goes to zero.
+    // A null coefficient is accepted and the moments of the Jacobi matrix are
+    // reproduced: it splits the chain, as the sweep does for an entry small
+    // enough. The kernel density functions of the extended quadrature method
+    // of moments approach it as their parameter goes to zero.
     {
         const label nNodes = 4;
 

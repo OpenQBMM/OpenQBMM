@@ -742,13 +742,11 @@ void Foam::mixingSubModels::reactionModels::chemistry::react
         scalar wV = 0;
         meanY = Zero;
 
-        // The compositions the moments give the nodes, brought back along
-        // the reactions where they are outside what these allow. What is
-        // left outside after that is not a progress of the reactions: a
-        // species no reaction touches below zero, or mass fractions that
-        // do not sum to one. The moments do not give such nodes: the solve
-        // for the conditional means does, where mixing has drawn the nodes
-        // of the cell together and it has become ill-conditioned.
+        // The compositions of the nodes, projected along the reactions.
+        // What is left outside the compositions the reactions allow, a
+        // species no reaction touches below zero or a sum of the mass
+        // fractions other than one, comes from an ill-conditioned solve
+        // for the conditional means, where the nodes of the cell are close
         bool usable = true;
 
         forAll(nodes, nodei)
@@ -795,8 +793,8 @@ void Foam::mixingSubModels::reactionModels::chemistry::react
 
         // Every node of such a cell takes the mean composition of the
         // cell, and its mean enthalpy: the means are the moments, which
-        // are kept, the mass fractions sum to one, and what is given up
-        // is a conditional structure the nodes no longer resolve
+        // are kept, the mass fractions sum to one, and the conditional
+        // structure within the cell is lost
         if (!usable)
         {
             nMeaned++;
@@ -963,7 +961,13 @@ void Foam::mixingSubModels::reactionModels::chemistry::react
                 composition_.Y(j)[celli] = meanY[j]/wSum;
             }
 
-            meanT[celli] = wT/wSum;
+            // Isothermal environments are at the temperature of the cell,
+            // which is their mean without the round-off of the sum
+            if (temperature_ != temperatureClosure::isothermal)
+            {
+                meanT[celli] = wT/wSum;
+            }
+
             meanV[celli] = wV/wSum;
         }
     }
@@ -1018,11 +1022,17 @@ void Foam::mixingSubModels::reactionModels::chemistry::react
         T_[nodei].correctBoundaryConditions();
     }
 
-    if (temperature_ != temperatureClosure::isothermal)
-    {
-        thermo_.he().primitiveFieldRef() =
-            thermo_.he(p, meanT, identity(mesh_.nCells()));
-    }
+    // The thermo takes the mean temperature, which isothermal environments
+    // hold at the temperature of the cell, and its enthalpy at the mean
+    // composition. The conditions of the enthalpy on the boundaries are
+    // evaluated from the temperature of the cells, as the solution of an
+    // energy equation evaluates them, before the thermo computes its
+    // properties on the cells and on the boundaries
+    thermo_.T().primitiveFieldRef() = meanT;
+
+    volScalarField& he = thermo_.he();
+    he.primitiveFieldRef() = thermo_.he(p, meanT, identity(mesh_.nCells()));
+    he.correctBoundaryConditions();
 
     thermo_.correct();
 

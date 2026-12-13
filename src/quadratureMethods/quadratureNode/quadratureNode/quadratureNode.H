@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,8 +30,27 @@ Class
     Foam::quadratureNode
 
 Description
-    Quadrature node, which stores the fields of a quadrature weight and the
-    corresponding abscissa.
+    Quadrature node, which stores the fields of a quadrature weight and of
+    the corresponding abscissae.
+
+    A particle is a sphere. Its size abscissa x is its diameter d, its
+    volume v = pi d^3/6 or its mass m = rho v, rho the density
+    thermo:rho.\<distribution\>; a mass without it is taken as a volume. The
+    weight is the number density n of the particles of the node or, where
+    it is dimensionless, the volume fraction of the node, n v. The share of
+    a particle in the moment of order k in the size is x^k for number
+    densities and v x^k for volume fractions, written
+
+    \f[
+        s_k(x) = c \, x^{k + q},
+    \f]
+
+    with q = 0 and c = 1 for number densities; for volume fractions q = 3
+    and c = pi/6 on a length, q = 1 and c = 1/rho on a mass, q = 1 and
+    c = 1 on a volume. A source of a moment is the sum over the particles
+    of the rate of change of their share of it; the weight of a node over
+    x^q is n c, and a rate of the diameter is one of the abscissa through
+    dx/dd: 1 on a length, pi d^2/2 on a volume, rho pi d^2/2 on a mass.
 
 SourceFiles
     quadratureNode.C
@@ -132,12 +151,9 @@ public:
         //- Return clone
         autoPtr<quadratureNode<scalarType, vectorType>> clone() const;
 
-        //- The name of a node from its indexes: node followed by the index
-        //  in every dimension up to the last one that has more than one
-        //  node, joined by underscores, so that a dimension carrying one
-        //  node adds nothing to the names of the nodes after it; node0
-        //  when every dimension carries one node. Without the number of
-        //  nodes of the dimensions, every index is named.
+        //- The name of a node from its indexes: node followed by the index in
+        //  every dimension up to the last with more than one node, joined by
+        //  underscores; node0 where every dimension carries one node
         static word nodeName
         (
             const labelList& indexes,
@@ -148,15 +164,27 @@ public:
         //  from Istream
         class iNew
         {
+            //- Name of the distribution
             const word distributionName_;
+
+            //- Mesh of the node fields
             const fvMesh& mesh_;
+
+            //- Dimensions of the weight
             const dimensionSet& weightDimensions_;
+
+            //- Dimensions of the abscissae
             const PtrList<dimensionSet>& abscissaeDimensions_;
+
+            //- Boundary types of the node fields
             const wordList& boundaryTypes_;
+
+            //- Number of nodes in every dimension, which names the nodes
             const labelList nNodes_;
 
         public:
 
+            //- Construct from the arguments of the node constructor
             iNew
             (
                 const word& distributionName,
@@ -175,6 +203,7 @@ public:
                 nNodes_(nNodes)
             {}
 
+            //- A new node of the indexes read from the stream
             autoPtr<quadratureNode<scalarType, vectorType>>
             operator()(Istream& is) const
             {
@@ -183,6 +212,7 @@ public:
                 return operator()(ent);
             }
 
+            //- A new node of the given indexes
             autoPtr<quadratureNode<scalarType, vectorType>>
             operator()(const labelList& ent) const
             {
@@ -246,28 +276,83 @@ public:
             //- Non-const access to the velcity abscissa of the node
             virtual velocityAbscissaeType& velocityAbscissae();
 
-            //- Return the diameter given an abscissa
+            //- Take the density of a mass coordinate from the field given,
+            //  which has to outlive the node, rather than from the thermo:
+            //  the density of a node with a temperature of its own
+            void setDensity(const volScalarField& rho)
+            {
+                rhoPtr_ = &rho;
+            }
+
+            //- Whether the node has a density, that of a mass coordinate
+            bool hasDensity() const
+            {
+                return rhoPtr_ != nullptr;
+            }
+
+            //- The density of the node in a cell, that of its mass
+            //  coordinate: the field given to setDensity or read from the
+            //  thermo of the distribution (hasDensity)
+            scalar rho(const label celli) const
+            {
+                return (*rhoPtr_)[celli];
+            }
+
+            //- Return the diameter of the sphere of the given size abscissa
             tmp<volScalarField> d(const volScalarField& abscissa) const;
 
-            //- Return the diameter given a cell index and an abscissa
+            //- Return the diameter of the sphere of the given size abscissa
+            //  in a cell
             scalar d(const label celli, const scalar& abscissa) const;
 
+            //- Return the volume of a particle of the given size abscissa:
+            //  pi d^3/6, m/rho, or the abscissa of a volume
+            tmp<volScalarField> particleVolume
+            (
+                const volScalarField& abscissa
+            ) const;
+
+            //- Return the volume of a particle of the given size abscissa in
+            //  a cell
+            scalar particleVolume
+            (
+                const label celli,
+                const scalar& abscissa
+            ) const;
+
             //- Return the number density field given a node weight and
-            //  abscissa
+            //  abscissa: the weight, or the weight over the particle volume
+            //  for volume fractions
             tmp<volScalarField> numberDensity
             (
                 const volScalarField& weight,
                 const volScalarField& abscissa
             ) const;
 
-            //- Return the number density value in a cell given a cell index and
-            //  a node weight and abscissa
+            //- Return the number density in a cell given a node weight and
+            //  abscissa
             scalar numberDensity
             (
                 const label celli,
                 const scalar& weight,
                 const scalar& abscissa
             ) const;
+
+            //- Return the order q of the share c x^(k + q) of a particle in
+            //  the moment of order k in the size
+            label shareOrder() const;
+
+            //- Return the coefficient c of the share c x^(k + q) of a
+            //  particle in the moment of order k in the size, in a cell
+            scalar shareCoefficient(const label celli) const;
+
+            //- Return x^q of the given size abscissa, bounded below by
+            //  SMALL^3 for volume fractions: the weight over it is n c
+            scalar shareSize(const scalar& abscissa) const;
+
+            //- Return the derivative of the size abscissa with respect to the
+            //  diameter of a particle of diameter d, in a cell
+            scalar dAbscissaDd(const label celli, const scalar& d) const;
 };
 
 

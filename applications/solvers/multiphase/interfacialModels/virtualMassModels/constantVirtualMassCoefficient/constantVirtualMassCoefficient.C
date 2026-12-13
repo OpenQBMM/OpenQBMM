@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,6 +36,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace virtualMassModels
 {
     defineTypeNameAndDebug(constantVirtualMassCoefficient, 0);
@@ -44,11 +49,12 @@ namespace virtualMassModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::virtualMassModels::constantVirtualMassCoefficient::
+Foam::denseAG::virtualMassModels::constantVirtualMassCoefficient::
 constantVirtualMassCoefficient
 (
     const dictionary& dict,
@@ -63,7 +69,7 @@ constantVirtualMassCoefficient
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::virtualMassModels::constantVirtualMassCoefficient::
+Foam::denseAG::virtualMassModels::constantVirtualMassCoefficient::
 ~constantVirtualMassCoefficient()
 {}
 
@@ -71,7 +77,7 @@ Foam::virtualMassModels::constantVirtualMassCoefficient::
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::virtualMassModels::constantVirtualMassCoefficient::Cvm
+Foam::denseAG::virtualMassModels::constantVirtualMassCoefficient::Cvm
 (
     const label nodei,
     const label nodej
@@ -82,7 +88,7 @@ Foam::virtualMassModels::constantVirtualMassCoefficient::Cvm
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::virtualMassModels::constantVirtualMassCoefficient::Cvm() const
+Foam::denseAG::virtualMassModels::constantVirtualMassCoefficient::Cvm() const
 {
     const fvMesh& mesh(this->pair_.phase1().mesh());
 

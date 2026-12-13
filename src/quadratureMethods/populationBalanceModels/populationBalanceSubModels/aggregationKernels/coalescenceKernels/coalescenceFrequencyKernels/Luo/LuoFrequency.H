@@ -5,7 +5,9 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2019 OpenFOAM Foundation
+    Copyright (C) 2020 OpenCFD Ltd.
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,32 +26,36 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::aggregationKernels::Luo
+    Foam::populationBalanceSubModels::aggregationKernels::
+    coalescenceFrequencyKernels::Luo
 
 Description
-    Coalesence frequency kernel based on turbulence, buoyancy, and
-    laminar shear.
+    Frequency of the collisions of bubbles by the turbulence of the liquid
+    of Luo (1993): the cross-section of the collision times the mean
+    approach velocity of the two,
 
     \f[
-        \omega = \frac{\pi}{4}(d_i + d_j)^2 u_{rel}
-
-        u_{rel} =  2 \epsilon_f^{1/3}(d_i^{2/3} + d_j^{2/3})^{1/2}
+        \omega = \frac{\pi}{4}(d_i + d_j)^2 u_{rel},
+        \quad
+        u_{rel} = \sqrt{\beta} \epsilon_f^{1/3}(d_i^{2/3} + d_j^{2/3})^{1/2}
     \f]
 
-    where
+    the velocity of an eddy of the size d of a bubble being
+    \f$\sqrt{\beta} (\epsilon_f d)^{1/3}\f$.
 
     \vartable
-        \epsilon_f  |  Turbulent dissipation rate of liquid phase [m2/s3]
-        \d_i        |  Diameter of bubble i [m]
-        \d_j        |  Diameter of bubble j [m]
+        \epsilon_f  |  Turbulent dissipation rate of the liquid [m2/s3]
+        d_i         |  Diameter of bubble i [m]
+        d_j         |  Diameter of bubble j [m]
+        \beta       |  Coefficient, 2.05 by default [-]
     \endvartable
 
-    References
+    Reference
     \verbatim
-        "Coalescence, breakup and liquid circulation in bubble column reactors"
-         Luo, H.,
-         PhD Theses,
-         The Norwegian Institute of Technology, 1993
+        "Coalescence, breakup and liquid circulation in bubble column
+        reactors"
+        H Luo
+        PhD Thesis, The Norwegian Institute of Technology, Trondheim, 1993
     \endverbatim
 
 SourceFiles
@@ -83,7 +89,10 @@ class Luo
 {
     // Private data
 
-        //- Turbulent dissipation
+        //- Coefficient of the velocity of the eddies
+        const scalar beta_;
+
+        //- Turbulent dissipation rate of the liquid
         volScalarField epsilonf_;
 
 
@@ -110,14 +119,14 @@ public:
 
     // Member Functions
 
-        //- Update fields
+        //- Take the dissipation rate of the step
         virtual void update
         (
             const fluidThermo& thermo,
             const turbulenceModel& turb
         );
 
-        //- Aggregation kernel
+        //- The frequency of the collisions of two bubbles
         virtual scalar omega
         (
             const scalar& d1,

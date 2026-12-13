@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+# Script
+#     voidProfile
+#
+# Description
+#     The void fraction and the subcooling of the water averaged over the
+#     width of the channel at every height sampled (system/sampleDict), from
+#     the sets of the last time (raw sets list their fields by name, the
+#     temperature before the void), against the measurements of Bartolomei and
+#     Chanturiya (1967) along their pipe.
+#
+#     Writes void.dat and subcooling.dat, read by validationDict.
+#
+#------------------------------------------------------------------------------
+
+import glob
+import math
+import os
+
+here = os.path.dirname(os.path.abspath(__file__))
+sampled = os.path.join(here, '..', 'postProcessing', 'sampleDict')
+
+# The vapour pressure of the case (constant/phaseProperties)
+A, B, C = 10.30785, 1872.492, -18.2156
+
+
+def TSat(p):
+    return B/(A - math.log10(p)) - C
+
+
+times = sorted(os.listdir(sampled), key=float)
+latest = os.path.join(sampled, times[-1])
+
+rows = []
+
+for name in glob.glob(os.path.join(latest, 'z*_T.water_alpha.gas.xy')):
+    z = float(os.path.basename(name)[1:].split('_')[0])
+    alphas = []
+    temperatures = []
+
+    with open(name) as f:
+        for line in f:
+            if line.startswith('#') or not line.strip():
+                continue
+            x, T, alpha = (float(v) for v in line.split()[:3])
+            alphas.append(alpha)
+            temperatures.append(T)
+
+    rows.append((z, sum(alphas)/len(alphas), sum(temperatures)/len(temperatures)))
+
+rows.sort()
+
+Tsat = TSat(4.5e6)
+
+with open(os.path.join(here, 'void.dat'), 'w') as f:
+    for z, alpha, T in rows:
+        f.write('%.4g %.12g\n' % (z, alpha))
+
+with open(os.path.join(here, 'subcooling.dat'), 'w') as f:
+    for z, alpha, T in rows:
+        f.write('%.4g %.12g\n' % (z, T - Tsat))
+
+print('voidProfile: the void fraction at %d heights at %s s, %.3f at the last'
+      % (len(rows), times[-1], rows[-1][1]))

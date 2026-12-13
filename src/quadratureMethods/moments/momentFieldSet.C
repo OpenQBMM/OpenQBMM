@@ -8,7 +8,7 @@
     Code created 2012-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2015-03-10 Alberto Passalacqua: Templated class on the type of moment and of
                                 quadrature node.
@@ -90,6 +90,43 @@ Foam::momentFieldSet<momentType, nodeType>::~momentFieldSet()
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
+
+template <class momentType, class nodeType>
+Foam::dimensionSet
+Foam::momentFieldSet<momentType, nodeType>::abscissaDimensions
+(
+    const label dimi
+) const
+{
+    forAll(*this, momenti)
+    {
+        const labelList& order = this->operator[](momenti).cmptOrders();
+
+        if (order[dimi] != 1)
+        {
+            continue;
+        }
+
+        labelList weightOrder(order);
+        weightOrder[dimi] = 0;
+
+        if (this->found(weightOrder))
+        {
+            return
+                this->operator[](momenti).dimensions()
+               /this->operator()(weightOrder).dimensions();
+        }
+    }
+
+    FatalErrorInFunction
+        << "No moment of the set " << name_ << " is of first order in "
+        << "dimension " << dimi << nl
+        << "    with the moment of its other orders in the set."
+        << abort(FatalError);
+
+    return dimless;
+}
+
 
 template <class momentType, class nodeType>
 void Foam::momentFieldSet<momentType, nodeType>::update()

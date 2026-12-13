@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2017-2019 Jeffrey Heylmun
-    Copyright (C) 2021 Alberto Passalacqua
+    Copyright (C) 2021-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -28,7 +28,30 @@ Class
     Foam::ButcherTables::RK45
 
 Description
-    Fourth order Runge-Kutta ode time integrater
+    Classical Runge-Kutta scheme of four stages and fourth order, each stage
+    taken from the state of the start of the step:
+
+    \f[
+        U^{(1)} = U^n + \frac{\Delta t}{2} L(U^n),
+        \quad
+        U^{(2)} = U^n + \frac{\Delta t}{2} L(U^{(1)}),
+        \quad
+        U^{(3)} = U^n + \Delta t L(U^{(2)})
+    \f]
+
+    \f[
+        U^{n+1} = U^n + \frac{\Delta t}{6}
+        \left[
+            L(U^n) + 2 L(U^{(1)}) + 2 L(U^{(2)}) + L(U^{(3)})
+        \right]
+    \f]
+
+    Reference
+    \verbatim
+        "Numerical methods for ordinary differential equations"
+        J C Butcher
+        John Wiley & Sons, Third edition, 2016
+    \endverbatim
 
 SourceFiles
     RK45.C

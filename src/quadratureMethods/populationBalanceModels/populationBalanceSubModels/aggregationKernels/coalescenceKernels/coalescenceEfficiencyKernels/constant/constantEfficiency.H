@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,8 +24,8 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::coalescenceEfficiencyKernels::
-    constant
+    Foam::populationBalanceSubModels::aggregationKernels::
+    coalescenceEfficiencyKernels::constant
 
 Description
     Constant coalescence efficiency
@@ -87,6 +87,13 @@ public:
 
 
     // Member Functions
+
+        //- Nothing to update: the kernel reads no field of the
+        //  continuous phase through update
+        virtual bool requiresUpdate() const
+        {
+            return false;
+        }
 
         //- Aggregation kernel
         virtual scalar Pc

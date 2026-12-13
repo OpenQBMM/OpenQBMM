@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -43,11 +43,11 @@ Description
     where
 
     \vartable
-        T           |  Absolute Temperature [K]
+        T           |  Absolute temperature [K]
         \varepsilon |  Turbulent dissipation rate [m2/s3]
         \kappa      |  Boltzmann's constant [J/K]
-        \mu         |  Molecular dynamic iscosity [Pa s]
-        \nu         |  Turbulent Kinematic viscosity [m2/s]
+        \mu         |  Molecular dynamic viscosity [Pa s]
+        \nu         |  Molecular kinematic viscosity, mu/rho [m2/s]
         \xi_i       |  Abscissa of particle i [m]
         \xi_j       |  Abscissa of particle j [m]
     \endvartable
@@ -114,10 +114,8 @@ class turbulentBrownian
         //- Dynamic viscosity field
         const volScalarField& mu_;
 
-        //- Turbulent dissipation rate, as the turbulence model returned it
-        //  at the time step it was last asked for. A model that does not
-        //  solve for it builds it anew each time, so it is held, not
-        //  referred to.
+        //- Turbulent dissipation rate of the time step turbulenceTimeIndex_,
+        //  a copy of the field of the turbulence model
         mutable tmp<volScalarField> epsilon_;
 
         //- Time step epsilon_ was taken at

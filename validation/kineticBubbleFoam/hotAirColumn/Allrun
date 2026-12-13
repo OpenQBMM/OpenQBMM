@@ -1,0 +1,26 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.air.orig 0/alpha.air
+
+runStep blockMesh
+
+# The water to 45 cm, the air above it, and the moments of the bubbles in
+# the volume of air, at the temperature of the water, and of those the
+# sparger lets in, 50 K hotter
+runStep setFields
+runStep generateMoments
+
+runStep kineticBubbleFoam
+runStep postProcess -func sampleDict -latestTime
+
+# The temperature of the bubbles along the column from the equation of
+# their energy, on the fields the run has, and its figure
+validation/relaxationProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-25 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
 namespace liftModels
 {
     defineTypeNameAndDebug(wallDamped, 0);
     addToRunTimeSelectionTable(liftModel, wallDamped, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::liftModels::wallDamped::wallDamped
+Foam::vdf::liftModels::wallDamped::wallDamped
 (
     const dictionary& dict,
     const phasePair& pair
@@ -60,13 +66,13 @@ Foam::liftModels::wallDamped::wallDamped
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::liftModels::wallDamped::~wallDamped()
+Foam::vdf::liftModels::wallDamped::~wallDamped()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::liftModels::wallDamped::Cl
+Foam::tmp<Foam::volScalarField> Foam::vdf::liftModels::wallDamped::Cl
 (
     const label nodei,
     const label nodej
@@ -76,7 +82,7 @@ Foam::tmp<Foam::volScalarField> Foam::liftModels::wallDamped::Cl
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::liftModels::wallDamped::Fi
+Foam::tmp<Foam::volVectorField> Foam::vdf::liftModels::wallDamped::Fi
 (
     const label nodei,
     const label nodej
@@ -86,7 +92,7 @@ Foam::tmp<Foam::volVectorField> Foam::liftModels::wallDamped::Fi
 }
 
 
-Foam::tmp<Foam::volVectorField> Foam::liftModels::wallDamped::F
+Foam::tmp<Foam::volVectorField> Foam::vdf::liftModels::wallDamped::F
 (
     const label nodei,
     const label nodej
@@ -96,7 +102,7 @@ Foam::tmp<Foam::volVectorField> Foam::liftModels::wallDamped::F
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::liftModels::wallDamped::Ff
+Foam::tmp<Foam::surfaceScalarField> Foam::vdf::liftModels::wallDamped::Ff
 (
     const label nodei,
     const label nodej

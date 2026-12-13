@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         reactingMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectFluid;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+// Water at 300 K with a little hydrogen peroxide, which decomposes into
+// water and oxygen: the oxygen dissolved, beyond what is in equilibrium with
+// the bubbles, leaves the water into them. The solutes are given the
+// properties of the solvent, as a dilute solution has them, and every
+// species the same enthalpy of formation, so that the reaction releases no
+// heat and nothing but the oxygen follows it
+inertSpecie             H2O;
+
+chemistryReader         foamChemistryReader;
+foamChemistryFile       "<constant>/reactions.water";
+foamChemistryThermoFile "<constant>/thermo.water";
+
+// ************************************************************************* //

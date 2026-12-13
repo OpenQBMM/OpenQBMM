@@ -1,0 +1,40 @@
+--- a/src/TurbulenceModels/turbulenceModels/RAS/LRR/LRR.C	2026-06-19 05:52:21.000000000 -0500
++++ b/src/TurbulenceModels/turbulenceModels/RAS/LRR/LRR.C	2026-10-16 21:33:02.876165313 -0500
+@@ -182,7 +182,7 @@
+     (
+         IOobject
+         (
+-            "k",
++            IOobject::groupName("k", alphaRhoPhi.group()),
+             this->runTime_.timeName(),
+             this->mesh_,
+             IOobject::NO_READ,
+@@ -194,7 +194,7 @@
+     (
+         IOobject
+         (
+-            "epsilon",
++            IOobject::groupName("epsilon", alphaRhoPhi.group()),
+             this->runTime_.timeName(),
+             this->mesh_,
+             IOobject::MUST_READ,
+--- a/src/TurbulenceModels/turbulenceModels/RAS/SSG/SSG.C	2026-06-19 05:52:21.000000000 -0500
++++ b/src/TurbulenceModels/turbulenceModels/RAS/SSG/SSG.C	2026-10-16 21:33:04.936161248 -0500
+@@ -191,7 +191,7 @@
+     (
+         IOobject
+         (
+-            "k",
++            IOobject::groupName("k", alphaRhoPhi.group()),
+             this->runTime_.timeName(),
+             this->mesh_,
+             IOobject::NO_READ,
+@@ -203,7 +203,7 @@
+     (
+         IOobject
+         (
+-            "epsilon",
++            IOobject::groupName("epsilon", alphaRhoPhi.group()),
+             this->runTime_.timeName(),
+             this->mesh_,
+             IOobject::MUST_READ,

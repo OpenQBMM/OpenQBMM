@@ -1,0 +1,117 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  dev
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     kineticBubbleFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         30;
+
+deltaT          1e-4;
+
+writeControl    adjustableRunTime;
+
+writeInterval   5;
+
+purgeWrite      2;
+
+writeFormat     ascii;
+
+writePrecision  10;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   10;
+
+runTimeModifiable yes;
+
+adjustTimeStep  yes;
+
+maxCo           0.2;
+
+maxDeltaT       1;
+
+// Every 0.1 s: the oxygen dissolved at the probe of the experiment, 6 cm
+// above the orifice at two thirds of the radius, where the mean velocity of
+// the water is about zero; and over the water, below its surface, the mean
+// oxygen dissolved, weighted by the water, and the holdup of the air
+functions
+{
+    // The time averages the PIV profiles are compared with, from 10 s on,
+    // once the starting jet has become the plume
+    average
+    {
+        type            fieldAverage;
+        libs            (fieldFunctionObjects);
+        timeStart       10;
+        writeControl    writeTime;
+        fields
+        (
+            U.water     { mean on; prime2Mean on; base time; }
+            alpha.gas   { mean on; prime2Mean off; base time; }
+        );
+    }
+
+    probes
+    {
+        type            probes;
+        libs            (sampling);
+        writeControl    adjustableRunTime;
+        writeInterval   0.1;
+        fields          (O2.water O2.gas T.water p);
+        probeLocations
+        (
+            (0.02117 0.06 0)
+        );
+    }
+
+    oxygen
+    {
+        type            volFieldValue;
+        libs            (fieldFunctionObjects);
+        writeControl    adjustableRunTime;
+        writeInterval   0.1;
+        writeFields     false;
+        regionType      cellZone;
+        name            liquid;
+        operation       weightedVolAverage;
+        weightField     alpha.water;
+        fields          (O2.water);
+    }
+
+    holdup
+    {
+        type            volFieldValue;
+        libs            (fieldFunctionObjects);
+        writeControl    adjustableRunTime;
+        writeInterval   0.1;
+        writeFields     false;
+        regionType      cellZone;
+        name            liquid;
+        operation       volAverage;
+        fields          (alpha.gas);
+    }
+}
+
+
+// ************************************************************************* //

@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Water at 4.5 MPa between its inlet, 472 K, and saturation, 531 K: its
+// density 868 to 788 kg/m^3 and its heat capacity 4470 to 4950 J/kg/K in
+// the tables, taken as their means; its own solvent, which boils into the
+// bubbles
+thermoType
+{
+    type            heRhoThermo;
+    mixture         multiComponentMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState perfectFluid;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+inertSpecie H2O;
+
+species (H2O);
+
+H2O
+{
+    specie
+    {
+        molWeight   18.015;
+    }
+    equationOfState
+    {
+        R           3000;
+        rho0        825;
+    }
+    thermodynamics
+    {
+        Cp          4660;
+        Hf          0;
+    }
+    transport
+    {
+        mu          1.2e-4;
+        Pr          0.89;
+    }
+}
+
+// ************************************************************************* //

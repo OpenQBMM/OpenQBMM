@@ -1,0 +1,80 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      T.water;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Water entering 58.2 K below the saturation temperature of 4.5 MPa,
+// 530.58 K, heated through the wall by the wallBoiling condition of the
+// heater patch, below
+dimensions      [0 0 0 1 0 0 0];
+
+internalField   uniform 472.39;
+
+boundaryField
+{
+    inlet
+    {
+        type            fixedValue;
+        value           $internalField;
+    }
+
+    outlet
+    {
+        type            inletOutlet;
+        phi             phi.water;
+        inletValue      $internalField;
+        value           $internalField;
+    }
+
+    // The boiling at the heated wall: 570 kW/m^2 partitioned after Kurul
+    // and Podowski, with the site density of Lemmert and Chawla, the
+    // departure diameter of Tolubinski and Kostanchuk and the frequency of
+    // Cole; the heat enters the cells next to the wall as sources, the
+    // boundary of the temperature is adiabatic
+    heater
+    {
+        type            wallBoiling;
+        q               570000;
+
+        siteDensity
+        {
+            type        LemmertChawla;
+        }
+
+        departureDiameter
+        {
+            type        TolubinskiKostanchuk;
+        }
+
+        departureFrequency
+        {
+            type        Cole;
+        }
+
+        relax           0.5;
+    }
+
+    centre
+    {
+        type            symmetry;
+    }
+
+    frontAndBack
+    {
+        type            empty;
+    }
+}
+
+// ************************************************************************* //

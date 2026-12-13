@@ -7,7 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2019 OpenFOAM Foundation
     Copyright (C) 2019 Jeffrey Heylmun
-    Copyright (C) 2020-2021 Alberto Passalacqua
+    Copyright (C) 2020-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 02-09-2019 Jeffrey Heylmun: Added Solution of moment trasporport as well as the
                             coupling of the continuous phase with the velocity
@@ -33,9 +33,19 @@ Application
     diluteVdfTransportFoam
 
 Description
-    Transient solver which couples a continuous phase with a dilute dispersed
-    phase through force terms. Particle advection is done using quadrature based
-    method of moments.
+    Transient solver for a continuous phase coupled to a dilute dispersed
+    phase through the interfacial momentum exchange: drag and, where the
+    case selects them, lift, wall lubrication and turbulent dispersion.
+
+    The dispersed phase is described by its velocity distribution, whose
+    moments are transported by a quadrature-based moment method. The
+    continuous phase, of volume fraction one minus that of the dispersed
+    phase, is solved in a PIMPLE loop; the velocities of the quadrature
+    nodes are then updated by the interfacial forces.
+
+    No energy equation is solved and the virtual mass is not modelled: the
+    solver stops at its start where phaseProperties sets solveEnergy on, or
+    selects a heatTransfer or a virtualMass model other than none.
 
 \*---------------------------------------------------------------------------*/
 
@@ -48,11 +58,19 @@ Description
 #include "vdfPhaseModel.H"
 #include "orderedPhasePair.H"
 #include "dragModel.H"
-#include "virtualMassModel.H"
 #include "liftModel.H"
 #include "wallLubricationModel.H"
 #include "turbulentDispersionModel.H"
-#include "heatTransferModel.H"
+
+// The phases and the models of the private libraries of the vdf solvers
+using Foam::vdf::phaseModel;
+using Foam::vdf::vdfPhaseModel;
+using Foam::vdf::phasePair;
+using Foam::vdf::orderedPhasePair;
+using Foam::vdf::dragModel;
+using Foam::vdf::liftModel;
+using Foam::vdf::wallLubricationModel;
+using Foam::vdf::turbulentDispersionModel;
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -71,12 +89,11 @@ int main(int argc, char *argv[])
     #include "createMesh.H"
     #include "createControl.H"
     #include "createFields.H"
+    #include "createFieldRefs.H"
     #include "createTimeControls.H"
     #include "contErrs.H"
     #include "CourantNos.H"
     #include "setInitialDeltaT.H"
-
-    Switch solveEnergy(phaseProperties.lookupOrDefault("solveEnergy", false));
 
     // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -96,14 +113,12 @@ int main(int argc, char *argv[])
         alpha1 = 1.0 - alpha2;
         alphaPhi1 = fvc::interpolate(alpha1)*phi1;
         alphaRhoPhi1 = fvc::interpolate(rho1)*alphaPhi1;
-        K2 = 0.5*magSqr(U2);
 
         #include "momentumSources.H"
 
         while (pimple.loop())
         {
             #include "UEqn.H"
-            #include "EEqn.H"
 
             // --- Pressure corrector loop
             while (pimple.correct())

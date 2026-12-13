@@ -16,12 +16,6 @@ dragModels/WenYu/WenYu.C
 dragModels/IshiiZuber/IshiiZuber.C
 dragModels/CunninghamSchillerNaumann/CunninghamSchillerNaumann.C
 
-heatTransferModels/heatTransferModel/heatTransferModel.C
-heatTransferModels/heatTransferModel/newHeatTransferModel.C
-heatTransferModels/constantNu/constantNuHeatTransfer.C
-heatTransferModels/sphericalHeatTransfer/sphericalHeatTransfer.C
-heatTransferModels/RanzMarshall/RanzMarshall.C
-
 swarmCorrections/swarmCorrection/swarmCorrection.C
 swarmCorrections/swarmCorrection/newSwarmCorrection.C
 swarmCorrections/noSwarm/noSwarm.C
@@ -34,13 +28,6 @@ liftModels/constantLiftCoefficient/constantLiftCoefficient.C
 liftModels/Moraga/Moraga.C
 liftModels/LegendreMagnaudet/LegendreMagnaudet.C
 liftModels/TomiyamaLift/TomiyamaLift.C
-
-virtualMassModels/virtualMassModel/virtualMassModel.C
-virtualMassModels/virtualMassModel/newVirtualMassModel.C
-virtualMassModels/noVirtualMass/noVirtualMass.C
-virtualMassModels/constantVirtualMassCoefficient/constantVirtualMassCoefficient.C
-virtualMassModels/Lamb/Lamb.C
-virtualMassModels/Zuber/Zuber.C
 
 wallLubricationModels/wallLubricationModel/wallLubricationModel.C
 wallLubricationModels/wallLubricationModel/newWallLubricationModel.C

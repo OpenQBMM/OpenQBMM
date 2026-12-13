@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2019 OpenFOAM Foundation
-    Copyright (C) 2020 Alberto Passalacqua - Implemented Cunningham correction.
+    Copyright (C) 2020-2026 Alberto Passalacqua - Implemented Cunningham correction.
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -25,10 +25,10 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::dragModels::CunninghamSchillerNaumann
+    Foam::vdf::dragModels::CunninghamSchillerNaumann
 
 Description
-    Schiller and Naumann drag model for isolated particles with Cunnigham
+    Schiller and Naumann drag model for isolated particles with Cunningham
     correction factor.
 
     References
@@ -68,6 +68,8 @@ SourceFiles
 
 namespace Foam
 {
+namespace vdf
+{
 
 class phasePair;
 
@@ -84,7 +86,7 @@ class CunninghamSchillerNaumann : public dragModel
 {
     // Private data
 
-        //- Ergun drag model
+        //- Schiller-Naumann drag model
         autoPtr<SchillerNaumann> SchillerNaumann_;
 
         //- Residual Reynolds Number
@@ -134,6 +136,7 @@ public:
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace dragModels
+} // End namespace vdf
 } // End namespace Foam
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

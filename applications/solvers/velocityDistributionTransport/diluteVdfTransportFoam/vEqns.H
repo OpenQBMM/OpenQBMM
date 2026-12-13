@@ -1,12 +1,12 @@
 for (label nodei = 0; nodei < phase2->nNodes(); nodei++)
 {
-    volScalarField alphaRho(phase2->volumeFraction(nodei)*rho2);
     const volVectorField& Ui = phase2->U(nodei);
 
+    // Per unit volume of the particles of the node, as its sources
     fvVectorMatrix UEqn
     (
-        alphaRho*fvm::ddt(Ui)
-      - alphaRho*fvc::ddt(Ui)
+        rho2*fvm::ddt(Ui)
+      - rho2*fvc::ddt(Ui)
      ==
         AEqns[nodei]
     );
@@ -16,4 +16,3 @@ for (label nodei = 0; nodei < phase2->nNodes(); nodei++)
 }
 
 phase2->correct();
-K2 = 0.5*magSqr(U2);

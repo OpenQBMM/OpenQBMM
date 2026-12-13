@@ -30,6 +30,18 @@ sumAggregation
     Ca                  Ca [0 0 -1 0 0 0 0] 2.0e3;
 }
 
+// Smoluchowski's kernel of Brownian motion, alone and with the turbulent
+// shear of Saffman and Turner, on the T, mu and rho of the fluid
+Brownian
+{
+    aggregationKernel   Brownian;
+}
+
+turbulentBrownian
+{
+    aggregationKernel   turbulentBrownian;
+}
+
 // Every daughter distribution, with a constant kernel and no smallest size
 breakup
 {
@@ -142,8 +154,7 @@ gatedGrowth
     minAbscissa     1.5e-5;
 }
 
-// Only the sizes of 10 and 20 um evaporate: a model that used to ignore
-// its bounds
+// Only the sizes of 10 and 20 um evaporate
 boundedEvaporation
 {
     growthModel     linearEvaporation;
@@ -158,6 +169,160 @@ legacyGrowth
     minAbscissa     minAbscissa [0 -2 0 0 0 0 0] 0.0;
     maxAbscissa     maxAbscissa [0 -2 0 0 0 0 0] 1.0;
     Cg              Cg [0 3 -1 0 0 0 0] 1.0;
+}
+
+// Nuclei of 15 um, formed at a constant rate
+constantNucleation
+{
+    nucleationModel constant;
+    nucleationRate  nucleationRate [0 -3 -1 0 0 0 0] 2.0e6;
+    nucleationSize  nucleationSize [0 1 0 0 0 0 0] 1.5e-5;
+}
+
+// The size of a nucleus as a mass, the abscissa of other cases
+massNucleation
+{
+    nucleationModel constant;
+    nucleationRate  nucleationRate [0 -3 -1 0 0 0 0] 2.0e6;
+    nucleationSize  nucleationSize [1 0 0 0 0 0 0] 1.4e-12;
+}
+
+// Written without names and dimensions
+plainNucleation
+{
+    nucleationModel constant;
+    nucleationRate  3.0;
+    nucleationSize  0.5;
+}
+
+noNucleation
+{
+    nucleationModel none;
+}
+
+// The three the model refuses
+negativeRateNucleation
+{
+    nucleationModel constant;
+    nucleationRate  -1.0;
+    nucleationSize  0.5;
+}
+
+zeroSizeNucleation
+{
+    nucleationModel constant;
+    nucleationRate  1.0;
+    nucleationSize  0.0;
+}
+
+negativeSizeNucleation
+{
+    nucleationModel constant;
+    nucleationRate  1.0;
+    nucleationSize  -0.5;
+}
+
+// The models of the quadratures of 1, 2 and 4 mm on a length, a volume and
+// a mass
+millimetre
+{
+    // Kernels of the diameter
+    powerLawBreakup
+    {
+        breakupKernel   powerLaw;
+        Cb              Cb [0 0 -1 0 0 0 0] 3.0e9;
+        abscissaExponent 3;
+
+        daughterDistribution
+        {
+            daughterDistribution symmetricFragmentation;
+        }
+    }
+
+    exponentialBreakup
+    {
+        breakupKernel   exponential;
+        Cb              Cb [0 0 -1 0 0 0 0] 3.0;
+        expCoeff        expCoeff [0 -3 0 0 0 0 0] 1.0e7;
+
+        daughterDistribution
+        {
+            daughterDistribution symmetricFragmentation;
+        }
+    }
+
+    // A primary particle of 1.5 mm, which the particles of 1 mm are no
+    // larger than
+    erosion
+    {
+        breakupKernel   constant;
+        Cb              Cb [0 0 -1 0 0 0 0] 3.0;
+
+        daughterDistribution
+        {
+            daughterDistribution erosion;
+            primarySize     primarySize [0 1 0 0 0 0 0] 1.5e-3;
+        }
+    }
+
+    fullFragmentation
+    {
+        breakupKernel   constant;
+        Cb              Cb [0 0 -1 0 0 0 0] 3.0;
+
+        daughterDistribution
+        {
+            daughterDistribution fullFragmentation;
+            primarySize     primarySize [0 1 0 0 0 0 0] 0.5e-3;
+        }
+    }
+
+    // A primary particle of 1.5 mm, which the particles of 1 mm are no
+    // larger than: they do not break
+    fullFragmentationCoarse
+    {
+        breakupKernel   constant;
+        Cb              Cb [0 0 -1 0 0 0 0] 3.0;
+
+        daughterDistribution
+        {
+            daughterDistribution fullFragmentation;
+            primarySize     primarySize [0 1 0 0 0 0 0] 1.5e-3;
+        }
+    }
+
+    // dd/dt = Cg/d
+    diffusionControlledGrowth
+    {
+        growthModel     diffusionControlledGrowth;
+        Cg              Cg [0 2 -1 0 0 0 0] 2.0e-6;
+    }
+
+    // dv/dt = -Cg d/4, dd/dt = -Cg/(2 pi d)
+    nonLinearEvaporation
+    {
+        growthModel     nonLinearEvaporation;
+        Cg              Cg [0 2 -1 0 0 0 0] 1.0e-6;
+    }
+
+    // dd/dt = Cg d, with the default Cg of 0.5 1/s and with one of 2 1/s
+    LageCondensation
+    {
+        growthModel     LageCondensation;
+    }
+
+    LageCondensationCg
+    {
+        growthModel     LageCondensation;
+        Cg              Cg [0 0 -1 0 0 0 0] 2.0;
+    }
+
+    // dv/dt = -Cg v
+    linearEvaporation
+    {
+        growthModel     linearEvaporation;
+        Cg              Cg [0 0 -1 0 0 0 0] 0.3;
+    }
 }
 
 // ************************************************************************* //

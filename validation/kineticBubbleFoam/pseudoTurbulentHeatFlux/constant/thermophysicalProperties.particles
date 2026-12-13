@@ -1,0 +1,58 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      thermophysicalProperties.particles;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The particles of the fixed assembly of the PR-DNS, with a density and a
+// heat capacity no particle has: forty times glass, so that the drag of
+// the air moves them a tenth of a cell over the run (at the density of
+// glass they moved four cells and the first ones emptied), and a heat
+// capacity that lets the air heat them a part in ten thousand: a fixed,
+// isothermal assembly, as the particle-resolved simulations the closures
+// come from
+thermoType
+{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+mixture
+{
+    specie
+    {
+        molWeight   60;
+    }
+    equationOfState
+    {
+        rho         1e5;
+    }
+    thermodynamics
+    {
+        Cp          1e4;
+        Hf          0;
+    }
+    transport
+    {
+        mu          1e-3;
+        Pr          1;
+    }
+}
+
+// ************************************************************************* //

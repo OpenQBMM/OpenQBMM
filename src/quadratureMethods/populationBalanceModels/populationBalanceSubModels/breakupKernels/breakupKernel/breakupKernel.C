@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -65,7 +65,8 @@ Foam::populationBalanceSubModels::breakupKernel::breakupKernel
     (
         Foam::populationBalanceSubModels::daughterDistribution::New
         (
-            dict.subDict("daughterDistribution")
+            dict.subDict("daughterDistribution"),
+            mesh
         )
     )
 {}
@@ -81,11 +82,13 @@ Foam::scalar
 Foam::populationBalanceSubModels::breakupKernel::nodeSource
 (
     const scalar& abscissa,
+    const scalar& d,
+    const label celli,
     const label momentOrder
 ) const
 {
     return
-         daughterDistribution_->mD(momentOrder, abscissa)//Birth
+         daughterDistribution_->cellMD(momentOrder, abscissa, d, celli)
        - pow(abscissa, momentOrder);
 }
 
@@ -94,11 +97,13 @@ Foam::scalar
 Foam::populationBalanceSubModels::breakupKernel::massNodeSource
 (
     const scalar& abscissa,
+    const scalar& d,
+    const label celli,
     const label momentOrder
 ) const
 {
     return
-        daughterDistribution_->mDMass(momentOrder, abscissa)//Birth
+        daughterDistribution_->cellMDMass(momentOrder, abscissa, d, celli)
       - pow(abscissa, momentOrder);
 }
 
@@ -122,20 +127,9 @@ Foam::populationBalanceSubModels::breakupKernel::breakupSource
         return bSource;
     }
 
-    label sizeOrder = momentOrder[sizeIndex];
-    bool volumeFraction = nodes[0].useVolumeFraction();
-
-    if (volumeFraction)
-    {
-        if (lengthBased)
-        {
-            sizeOrder += 3;
-        }
-        else
-        {
-            sizeOrder += 1;
-        }
-    }
+    // The share of a particle in the moment, c x^(k + q) (quadratureNode),
+    // whose c cancels against that of n c, the weight over x^q
+    const label sizeOrder = momentOrder[sizeIndex] + nodes[0].shareOrder();
 
     const labelList& scalarIndexes = nodes[0].scalarIndexes();
 
@@ -146,30 +140,30 @@ Foam::populationBalanceSubModels::breakupKernel::breakupSource
         scalar bAbscissa =
             max(node.abscissae()[sizeIndex][celli], scalar(0));
 
+        const scalar d = node.d(celli, bAbscissa);
+
         scalar bSourcei = 0.0;
 
         if (lengthBased)
         {
-            bSourcei = nodeSource(bAbscissa, sizeOrder);
+            bSourcei = nodeSource(bAbscissa, d, celli, sizeOrder);
         }
         else
         {
-            bSourcei = massNodeSource(bAbscissa, sizeOrder);
+            bSourcei = massNodeSource(bAbscissa, d, celli, sizeOrder);
         }
 
-        bSourcei *= node.weight()[celli] * Kb(bAbscissa, celli);
+        bSourcei *=
+            node.weight()[celli]
+           *nodeKb
+            (
+                bAbscissa,
+                d,
+                node.hasDensity() ? node.rho(celli) : scalar(0),
+                celli
+            );
 
-        if (volumeFraction)
-        {
-            if (lengthBased)
-            {
-                bSourcei /= pow3(max(bAbscissa, SMALL));
-            }
-            else
-            {
-                bSourcei /= max(bAbscissa, SMALL);
-            }
-        }
+        bSourcei /= node.shareSize(bAbscissa);
 
         forAll(scalarIndexes, nodei)
         {
@@ -206,20 +200,9 @@ Foam::populationBalanceSubModels::breakupKernel::breakupSource
         return bSource;
     }
 
-    label sizeOrder = momentOrder[sizeIndex];
-    bool volumeFraction = nodes[0].useVolumeFraction();
-
-    if (volumeFraction)
-    {
-        if (lengthBased)
-        {
-            sizeOrder += 3;
-        }
-        else
-        {
-            sizeOrder += 1;
-        }
-    }
+    // The share of a particle in the moment, c x^(k + q) (quadratureNode),
+    // whose c cancels against that of n c, the weight over x^q
+    const label sizeOrder = momentOrder[sizeIndex] + nodes[0].shareOrder();
 
     label nSizes = quadrature.nNodes()[sizeIndex];
     const labelList& scalarIndexes = nodes[0].scalarIndexes();
@@ -234,28 +217,27 @@ Foam::populationBalanceSubModels::breakupKernel::breakupSource
         scalar bAbscissa =
             max(node.abscissae()[sizeIndex][celli], scalar(0));
 
+        const scalar d = node.d(celli, bAbscissa);
+
         if (lengthBased)
         {
-            bSources[sizei] = nodeSource(bAbscissa, sizeOrder);
+            bSources[sizei] = nodeSource(bAbscissa, d, celli, sizeOrder);
         }
         else
         {
-            bSources[sizei] = massNodeSource(bAbscissa, sizeOrder);
+            bSources[sizei] = massNodeSource(bAbscissa, d, celli, sizeOrder);
         }
 
-        bSources[sizei] *= Kb(bAbscissa, celli);
+        bSources[sizei] *=
+            nodeKb
+            (
+                bAbscissa,
+                d,
+                node.hasDensity() ? node.rho(celli) : scalar(0),
+                celli
+            );
 
-        if (volumeFraction)
-        {
-            if (lengthBased)
-            {
-                bSources[sizei] /= pow3(max(bAbscissa, SMALL));
-            }
-            else
-            {
-                bSources[sizei] /= max(bAbscissa, SMALL);
-            }
-        }
+        bSources[sizei] /= node.shareSize(bAbscissa);
     }
 
     forAll(nodes, nodei)

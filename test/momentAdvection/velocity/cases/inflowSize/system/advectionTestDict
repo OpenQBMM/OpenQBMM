@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      advectionTestDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// An empty domain filled through the inlet, left, an inflow patch (outflow
+// no) with fixed-value moments of particles of one size, every node entering
+beams           ();
+
+inlet
+{
+    patch       left;
+    alpha       1e-3;
+    U           (0.5 0.1 0);
+    Theta       (0.01 0.01 0);
+}
+
+size            3e-4;
+
+Co              0.25;
+
+steps           40;
+
+checks          (inletSize);
+
+// ************************************************************************* //

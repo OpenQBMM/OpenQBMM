@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      phaseProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (air water);
+
+air
+{
+    residualAlpha   1e-3;
+    minD            1e-4;
+    maxD            1e-2;
+
+    // Every node with the viscosity and the conductivity of its own
+    // composition and temperature
+    nodeTransport   yes;
+
+    // The temperature range of the JANAF coefficients of the thermo
+    TMin            200;
+    TMax            3000;
+}
+
+water
+{
+    residualAlpha   1e-4;
+}
+
+// ************************************************************************* //

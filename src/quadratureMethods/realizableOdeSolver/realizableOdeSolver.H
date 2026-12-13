@@ -5,7 +5,7 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
-    Copyright (C) 2015-2023 Alberto Passalacqua
+    Copyright (C) 2015-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -39,8 +39,15 @@ Description
     units of its coordinates raised to its order, so the moments of a set
     span as many orders of magnitude as the coordinates do: a single
     absolute tolerance is far above the small moments, whose error it then
-    ignores entirely, and far below the large ones. Scaled by the state of
-    the cell, ATol is the same fraction of every moment, and both
+    ignores entirely, and far below the large ones. The scale of a
+    coordinate is its root mean square in the cell, the magnitude of its
+    mean where the set stops at the first order, and one on the unit
+    interval; the components of the
+    velocity, which the sources exchange energy between, share one, the
+    root mean square of a component over all of them, so that the scale
+    does not depend on the orientation of the axes and a component the
+    population is at rest in keeps that of the others. Scaled by the state
+    of the cell, ATol is the same fraction of every moment, and both
     tolerances are dimensionless, as is minLocalDt, the floor of the local
     step as a fraction of the global one: below it, a cell that has found no
     realizable moment set or cannot meet the tolerances ends the run rather
@@ -49,17 +56,18 @@ Description
     Every stage evaluates the sources of all the moments at one state, and
     advances the moments only once it has them all. This matters to a source
     that is closed in the moments and reads them, as the mixing kernels are
-    (IEM: the source of m_k is k omega (<x> m_(k-1) - m_k)), which would
+    (IEM: the source of m_k is k omega (\<x\> m_(k-1) - m_k)), which would
     otherwise find part of the moments already advanced; a source that reads
     the nodes of the quadrature, as the population balance kernels do, sees
     the state the nodes were last updated to, between the stages.
 
-    Reference:
+    Reference
     \verbatim
         "Solution of population balance equations in applications with 
         fine particles: Mathematical modeling and numerical schemes"
-        Nguyen, T.T., Laurent, F., Fox, R.O., Massot, M.
-        Issue 325, 2016, pp. 129-156.
+        T T Nguyen, F Laurent, R O Fox, M Massot
+        Journal of Computational Physics
+        Volume 325, Pages 129-156, 2016
     \endverbatim
 
 SourceFiles
@@ -114,7 +122,9 @@ class realizableOdeSolver
         //  moment set or to meet the tolerances, stops the run
         scalar minLocalDt_;
 
-        //- Stored time step values
+        //- The step each cell integrated its sources with last, written as
+        //  realizableOdeLocalDt.\<dictionary of the model\> and read back on
+        //  a restart
         volScalarField localDt_;
 
         //- Number of times localDt has been adjusted
@@ -133,18 +143,17 @@ protected:
 
     // Protected member functions
 
-        //- The natural scale of every moment of a cell, from its own
-        //  moments: the weight of the population, times the scale of each
-        //  of its coordinates raised to the order of the moment in that
-        //  coordinate. Where the moments give no scale for a coordinate,
-        //  or the cell holds no population, the moments that need it are
-        //  scaled by one, leaving ATol the absolute tolerance it was.
+        //- The natural scale of every moment of a cell: the weight of the
+        //  population times the scale of each coordinate raised to its
+        //  order; one where the moments give no scale (ATol absolute there)
         void updateMomentScales
         (
             const labelListList& momentOrders,
             const labelList& scaleMoments,
+            const labelList& scaleWeights,
             const label zerothMoment,
             const List<supportType>& supports,
+            const labelList& velocityIndexes,
             const scalarList& cellMoments,
             scalarList& coordinateScales,
             scalarList& momentScales
@@ -169,7 +178,7 @@ protected:
             const labelList& momentOrder,
             const label celli,
             const quadratureType& nodes,
-            const label enviroment
+            const label environment
         ) = 0;
 
 
@@ -192,7 +201,7 @@ public:
     // Member Functions
 
         //- Solve univariate PDF transport equation
-        void solve(quadratureType& quadrature, const label enviroment);
+        void solve(quadratureType& quadrature, const label environment);
 
         //- Read coefficients from dictionary
         void read(const dictionary& dict);

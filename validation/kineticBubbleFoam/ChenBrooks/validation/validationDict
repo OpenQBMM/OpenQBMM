@@ -1,0 +1,126 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// Water at rest with 5e-5 of hydrogen peroxide, which decomposes into water
+// and oxygen at 0.5 1/s, and bubbles of 1 mm of nitrogen: the oxygen the
+// reaction makes leaves the water into the bubbles, which grow, until the
+// water is in equilibrium with them; held against the equations of the
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// The column of Chen and Brooks (2021), 63.5 mm across, water to 166.4 mm,
+// 1 SCFH of air (2.48 mm/s) through one orifice of 3 mm at the centre of the
+// bottom, charging deoxygenated water with oxygen: the deficit of the
+// dissolved oxygen, the volumetric mass transfer coefficient and the
+// holdup, against the measurements (kLaProfile). The comparison reports: a
+// first validation of the mass transfer of the solver, Higbie's penetration
+// on the hydrodynamics of the run, which the simulation of Chen and Brooks
+// put at 1.5 times their measurement.
+figures
+{
+    deficit
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Deficit of the dissolved oxygen, $(Y^* - Y)/(Y^* - Y_0)$";
+        legend      "upper right";
+
+        curves
+        {
+            ChenBrooks2021
+            {
+                file        "deficitExperiment.dat";
+                label       "fit of the experiment (Chen and Brooks, 2021)";
+                color       "#1d1f20";
+            }
+
+            OpenQBMM
+            {
+                file        "deficit.dat";
+                label       "OpenQBMM, mean over the water";
+                style       points;
+                every       50;
+
+                compare
+                {
+                    ChenBrooks2021  report;
+                }
+            }
+
+            probe
+            {
+                file        "probeDeficit.dat";
+                label       "OpenQBMM, at the probe, through its response";
+                computed    yes;
+            }
+        }
+    }
+
+    kLa
+    {
+        xLabel      "Superficial gas velocity, $J_g$ [mm/s]";
+        yLabel      "$k_L a$ [1/s]";
+        xRange      (0 10);
+        yRange      (0 0.01);
+        legend      "lower right";
+
+        curves
+        {
+            ChenBrooks2021
+            {
+                file        "kLaExperiment.dat";
+                label       "experiments (Chen and Brooks, 2021)";
+                style       points;
+                marker      o;
+                color       "#1d1f20";
+            }
+
+            OpenQBMM
+            {
+                file        "kLa.dat";
+                label       "OpenQBMM";
+                style       points;
+                computed    yes;
+            }
+        }
+    }
+
+    holdup
+    {
+        xLabel      "Superficial gas velocity, $J_g$ [mm/s]";
+        yLabel      "Holdup of the air";
+        xRange      (0 10);
+        yRange      (0 0.03);
+        legend      "lower right";
+
+        curves
+        {
+            ChenBrooks2021
+            {
+                file        "holdupExperiment.dat";
+                label       "visualisation (Chen and Brooks, 2021)";
+                style       points;
+                marker      o;
+                color       "#1d1f20";
+            }
+
+            OpenQBMM
+            {
+                file        "holdup.dat";
+                label       "OpenQBMM";
+                style       points;
+                computed    yes;
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

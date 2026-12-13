@@ -1,0 +1,22 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+cp 0/alpha.gas.orig 0/alpha.gas
+
+runStep blockMesh
+
+# Bubbles of nitrogen at rest in the water
+runStep generateMoments
+
+runStep kineticBubbleFoam
+
+# The peroxide, the oxygen of the water and of the bubbles from their
+# equations, and the figures
+validation/desorptionProfile
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

@@ -59,7 +59,8 @@ Foam::univariateMomentSet::univariateMomentSet
     canonicalMoments_(),
     zRecurrence_(),
     status_(),
-    boundaryTolerance_(1e-12)
+    boundaryTolerance_(1e-12),
+    zetaTolerance_(0)
 {
     if (nAdditionalQuadraturePoints < 0)
     {
@@ -110,7 +111,8 @@ Foam::univariateMomentSet::univariateMomentSet
     canonicalMoments_(),
     zRecurrence_(),
     status_(),
-    boundaryTolerance_(1e-12)
+    boundaryTolerance_(1e-12),
+    zetaTolerance_(0)
 {
     if (nAdditionalQuadraturePoints < 0)
     {
@@ -220,6 +222,27 @@ void Foam::univariateMomentSet::boundaryTolerance(const scalar tolerance)
 
         // Where the set meets the boundary of the moment space is part of
         // the outcome of the realizability check
+        resetStatus();
+    }
+}
+
+
+void Foam::univariateMomentSet::zetaTolerance(const scalar tolerance)
+{
+    if (tolerance < 0 || tolerance >= 1)
+    {
+        FatalErrorInFunction
+            << "The tolerance on zeta_k over the mean must be in [0, 1)."
+            << nl
+            << "    Tolerance: " << tolerance << nl
+            << exit(FatalError);
+    }
+
+    if (tolerance != zetaTolerance_)
+    {
+        zetaTolerance_ = tolerance;
+
+        // How many moments are realizable depends on it
         resetStatus();
     }
 }

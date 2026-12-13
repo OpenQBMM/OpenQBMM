@@ -27,7 +27,12 @@ Application
     Test-MappedPtrList
 
 Description
-    Test the mappedPtrList class.
+    Tests the mappedPtrList class: construction from a size and the orders,
+    set() with a pointer and with an autoPtr, access by orders through the
+    variadic and the labelList overloads of operator(), found(), setMap()
+    with new orders and with those of another list, and setSize(). Scalars
+    are written exactly and compared within SMALL, so any difference is a
+    wrong element.
 
 \*---------------------------------------------------------------------------*/
 
@@ -73,9 +78,9 @@ void checkBool
 }
 
 
-// Tests construction from (size, indexes), population through the
-// raw-pointer set() overload, and access through the variadic and
-// labelList overloads of operator(), both const and non-const.
+// Construction from a size and the orders, elements set by pointer, and
+// access through the variadic and labelList overloads of operator(), const
+// and not: each returns the value set at its orders.
 void testConstructAndAccess()
 {
     Info<< "Testing construction and access" << endl;
@@ -119,10 +124,7 @@ void testConstructAndAccess()
 }
 
 
-// Tests the autoPtr overload of set(). This previously bound OpenFOAM's
-// deprecated set(label, autoPtr<T>&) overload instead of the intended
-// set(label, autoPtr<T>&&) one, because the named autoPtr parameter was
-// passed on as an lvalue.
+// The autoPtr overload of set(): the element is set and holds the value.
 void testSetAutoPtr()
 {
     Info<< "Testing set() with autoPtr" << endl;
@@ -143,7 +145,8 @@ void testSetAutoPtr()
 }
 
 
-// Tests found(), analogous to mappedList's.
+// found() is true for the orders declared, false for orders not declared,
+// and false for orders of more components than the list has dimensions.
 void testFound()
 {
     Info<< "Testing found()" << endl;
@@ -164,10 +167,8 @@ void testFound()
 }
 
 
-// Tests setMap(const labelListList&), the path quadratureApproximation
-// uses to key its node list after building it from a dictionary Istream:
-// re-keys an existing list with a differently-shaped set of orders and
-// confirms the new map, not the old one, is what found() sees.
+// setMap(const labelListList&) keys an existing list with orders of
+// another number of dimensions: found() sees the new orders, not the old.
 void testSetMapFromIndexes()
 {
     Info<< "Testing setMap(const labelListList&)" << endl;
@@ -195,11 +196,10 @@ void testSetMapFromIndexes()
 }
 
 
-// Tests keying a list with the orders of another, the path used when a new
-// mappedPtrList shares the elements of one already built (e.g. moment
-// advection keying its node lists with the node indexes of the quadrature).
-// Also confirms that keying it again with orders of fewer dimensions does
-// not retain the dimensionality of the first.
+// setMap() with the orders of another list, as a list that shares the
+// nodes of a quadrature is keyed with its node indexes. Keyed again with
+// orders of fewer dimensions, the list does not keep the dimensions of the
+// first orders.
 void testSetMapFromAnotherList()
 {
     Info<< "Testing setMap with the orders of another list" << endl;
@@ -243,7 +243,8 @@ void testSetMapFromAnotherList()
 }
 
 
-// Tests setSize()/resize().
+// setSize() keeps the elements at the positions the old and the new list
+// share, and the new element is set at its orders.
 void testSetSizeResize()
 {
     Info<< "Testing setSize()/resize()" << endl;

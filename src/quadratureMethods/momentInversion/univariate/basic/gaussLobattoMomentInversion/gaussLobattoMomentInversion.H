@@ -79,7 +79,7 @@ class gaussLobattoMomentInversion
         //- Abscissa the quadrature fixes its upper node at
         scalar maxKnownAbscissa_;
 
-        // Bool to check if Radau quadrature must be performed
+        //- Bool to check if Radau quadrature must be performed
         bool forceRadau_;
 
 

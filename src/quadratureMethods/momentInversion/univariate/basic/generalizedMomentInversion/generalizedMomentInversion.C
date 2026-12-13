@@ -111,11 +111,12 @@ bool Foam::generalizedMomentInversion::canExtendRecurrence
     // The model number density functions that extend the recurrence
     // relationship to the additional nodes are singular for a moment vector
     // without spread: the gamma coefficient divides by m0 m2 - m1^2, the
-    // lognormal one by eta^(2n) - 1 with eta^2 = m0 m2/m1^2, which underflows
-    // to zero for the same reason, and the Jacobi one by the second canonical
+    // lognormal one by eta^(2n) - 1 with eta^2 = m0 m2/m1^2, which is null
+    // for the same reason, and the Jacobi one by the second canonical
     // moment. A moment vector of that kind is a Dirac delta, which the
     // regular quadrature nodes already represent exactly, so there is nothing
-    // for the additional nodes to add and Gauss is used instead.
+    // for the additional nodes to add and Gauss is used instead. The Jacobi
+    // one is singular for two pure streams as well.
     const supportType& support = moments.support();
 
     if (support == supportType::RPlus)
@@ -128,12 +129,17 @@ bool Foam::generalizedMomentInversion::canExtendRecurrence
 
     if (support == supportType::ZeroOne)
     {
-        return moments.canonicalMoments()[1] > SMALL;
+        // The coefficients of the Jacobi law are both -1 where the second
+        // canonical moment is one, two pure streams, and its first
+        // canonical moment is then undefined
+        const scalar p2 = moments.canonicalMoments()[1];
+
+        return p2 > SMALL && p2 < 1.0 - SMALL;
     }
 
     // Over R the recurrence relationship is extended from the mean of the
     // alpha coefficients and a power law on the beta ones, which is regular
-    // for every moment vector with more than three realizable moments
+    // for every moment vector with three realizable moments or more
     return true;
 }
 
@@ -183,16 +189,41 @@ void Foam::generalizedMomentInversion::calcNQuadratureNodes
 
     nRealizableMoments_ = nRealizableMoments;
 
-    nRegularQuadratureNodes_
-        = (nRealizableMoments % 2 != 0)
-        ? label((nRealizableMoments - 1)/2.0)
-        : label(nRealizableMoments/2.0);
+    // The regular nodes are those of the Gauss rule of the realizable
+    // moments; a set realizable to order zero only, which round-off can
+    // leave of an atom on the end of a bounded support, has one, at its
+    // mean held in the support
+    nRegularQuadratureNodes_ = max(nRealizableMoments/2, label(1));
+
+    // Over [0, 1] a set with its mean at one within boundaryTolerance, or
+    // beyond it, is taken with all of its measure at one. At the default
+    // tolerance its second canonical moment is the ratio of a variance and
+    // of 1 - p_1 that are both round-off, or both negative, and is nothing
+    // to continue from, whatever the number of realizable moments. A mean
+    // at zero is not concerned: the second canonical moment divides by
+    // p_1, with no difference of numbers near one.
+    const bool meanAtOne =
+        moments.support() == supportType::ZeroOne
+     && moments.boundaryOrder(false) == 1;
+
+    // Three realizable moments determine the mean and the variance, a_0
+    // and b_1, or zeta_1 and zeta_2, which is what the closure of every
+    // support continues from. A set counted with three that lies on the
+    // boundary of the moment space has its second zeta_k or canonical
+    // moment at an end, to the smallZeta of the set, and no spread to
+    // continue.
+    const bool spread =
+        !meanAtOne
+     && (
+            nRealizableMoments > 3
+         || (nRealizableMoments == 3 && !moments.isOnMomentSpaceBoundary())
+        );
 
     // Note: nRegularQuadratureNodes_ is at most nMoments/2, because the
     //       realizable moments are at most all of them, and the owner of the
     //       moment set has checked that nMaxNodes_ is not smaller than that,
     //       so the number of additional nodes below cannot be negative.
-    if (nRealizableMoments > 3 && canExtendRecurrence(moments))
+    if (spread && canExtendRecurrence(moments))
     {
         nAdditionalQuadratureNodes_ = nMaxNodes_ - nRegularQuadratureNodes_;
         nNodes_ = nMaxNodes_;
@@ -203,13 +234,28 @@ void Foam::generalizedMomentInversion::calcNQuadratureNodes
         nNodes_ = nRegularQuadratureNodes_;
     }
 
-    // Resize list of weights and abscissae.
+    // The moments the quadrature inverts: the realizable ones where the
+    // recurrence relationship is continued, the variance of a set with
+    // three among them, and those of the regular nodes otherwise. The
+    // inversion branches on it (one node at the mean for two), and the path
+    // of a set on the boundary of [0, 1] sets it for its own set, so it is
+    // set for every set here: left as it is, an interior set inverted after
+    // a boundary one would get one node at its mean and the other nodes
+    // from memory never written.
+    nInvertibleMoments_ =
+        (nAdditionalQuadratureNodes_ > 0)
+      ? nRealizableMoments
+      : 2*nRegularQuadratureNodes_;
+
+    // The lists of weights and abscissae hold the nodes returned, as those
+    // of every inversion do: their size is the number of nodes to whoever
+    // reads it, the inversion of conditional means among them.
     // Note: the lists for the alpha and beta coefficients of the recurrence
     //       relationship, and those for the zeta_k and the canonical moments,
     //       do NOT need to be resized: univariateMomentSet allocates them
     //       with room for the additional quadrature nodes.
-    weights_.setSize(nMaxNodes_);
-    abscissae_.setSize(nMaxNodes_);
+    weights_.setSize(nNodes_);
+    abscissae_.setSize(nNodes_);
 
     if
     (
@@ -334,33 +380,54 @@ void Foam::generalizedMomentInversion::correctRecurrenceRPlus
 
     if (ndfTypeRPlus_ == "gamma")
     {
-        // The moments are read through the const accessor, so that the
-        // realizability check, and with it the zeta chain extended below, is
-        // not invalidated
-        const scalar m1sqr = sqr(moments.moment(1));
+        // The coefficient alpha of the law, which the odd chain needs from
+        // four moments on. The moments are read through the const accessor,
+        // so that the realizability check, and with it the zeta chain
+        // extended below, is not invalidated.
+        scalar alphaCoeff = 0;
 
-        const scalar alphaCoeff =
-            m1sqr/(moments.moment(0)*moments.moment(2) - m1sqr) - 1.0;
+        if (kOdd > 1)
+        {
+            const scalar m1sqr = sqr(moments.moment(1));
+
+            alphaCoeff =
+                m1sqr/(moments.moment(0)*moments.moment(2) - m1sqr) - 1.0;
+        }
 
         // Generalized Laguerre polynomials:
         //     zeta_(2k-1) = (k + alpha)/beta, zeta_(2k) = k/beta
+        //
+        // From three moments the odd chain starts at zeta_1 = (1 + alpha)/beta
+        // and zeta_2 = 1/beta, so that zeta_(2k-1) = zeta_1 + (k - 1) zeta_2.
+        // The ratio (k + alpha)/(1 + alpha) is not formed there: 1 + alpha,
+        // the square of the mean over the variance, is lost to round-off in
+        // alpha for a variance far above the square of the mean.
         for (label j = nKnown + 1; j <= 2*nMaxNodes_ - 1; j++)
         {
             const label k = (j + 1)/2;
 
-            zetas[j - 1] =
-                (j % 2 == 1)
-              ? lastOdd*(k + alphaCoeff)/(kOdd + alphaCoeff)
-              : lastEven*scalar(k)/scalar(kEven);
+            if (j % 2 == 0)
+            {
+                zetas[j - 1] = lastEven*scalar(k)/scalar(kEven);
+            }
+            else if (kOdd == 1)
+            {
+                zetas[j - 1] = lastOdd + (k - 1)*lastEven;
+            }
+            else
+            {
+                zetas[j - 1] = lastOdd*(k + alphaCoeff)/(kOdd + alphaCoeff);
+            }
         }
     }
     else if (ndfTypeRPlus_ == "lognormal")
     {
-        const scalar eta =
-            sqrt
-            (
-                moments.moment(0)*moments.moment(2)/sqr(moments.moment(1))
-            );
+        // The logarithm of eta^2 = m_0 m_2/m_1^2 = 1 + zeta_2/zeta_1, from
+        // the relative variance zeta_2/zeta_1 itself: the powers of eta
+        // less one below are of its size, and lose to round-off the digits
+        // a small relative variance has below one where they are formed
+        // from eta
+        const scalar logEtaSqr = std::log1p(zetas[1]/zetas[0]);
 
         // Stieltjes-Wigert polynomials:
         //     zeta_(2k-1) = exp(mu) eta^(4k-3),
@@ -371,10 +438,9 @@ void Foam::generalizedMomentInversion::correctRecurrenceRPlus
 
             zetas[j - 1] =
                 (j % 2 == 1)
-              ? lastOdd*pow(eta, scalar(4*(k - kOdd)))
-              : lastEven*pow(eta, scalar(2*(k - kEven)))
-               *(pow(eta, scalar(2*k)) - 1.0)
-               /(pow(eta, scalar(2*kEven)) - 1.0);
+              ? lastOdd*exp(2*(k - kOdd)*logEtaSqr)
+              : lastEven*exp((k - kEven)*logEtaSqr)
+               *std::expm1(k*logEtaSqr)/std::expm1(kEven*logEtaSqr);
         }
     }
 

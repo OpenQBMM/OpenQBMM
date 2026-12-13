@@ -67,6 +67,7 @@ basicMultivariateFieldMomentInversion
         velocityIndexes
     ),
     momentsToInvert_(nullptr),
+    velocityIndexes_(velocityIndexes),
     momentInverter_
     (
         multivariateMomentInversion::New
@@ -171,9 +172,74 @@ void Foam::basicMultivariateFieldMomentInversion::invert
     label firstBeyondCell = -1;
     scalar worstExcess = 0;
 
+    // The first moment of the size, where the set has one (the first
+    // coordinate that is not a velocity): what the nodes of a cell carry
+    // of it against what its moments hold, summed over the volumes of the
+    // cells. A cell the nodes carry none of it in is one whose set was
+    // degenerate, at the origin within smallZeta, or could not be inverted
+    // and was emptied: its mass, where the size is a mass, and all that is
+    // conditioned on it, is lost there, and the loss is reported.
+    label sizeIndex = -1;
+    const volScalarField* sizeMomentPtr = nullptr;
+
+    if (momentOrders_.size())
+    {
+        const label nDims = momentOrders_[0].size();
+
+        for (label dimi = 0; dimi < nDims && sizeIndex < 0; dimi++)
+        {
+            if (!velocityIndexes_.found(dimi))
+            {
+                sizeIndex = dimi;
+            }
+        }
+
+        if (sizeIndex >= 0)
+        {
+            labelList order(nDims, 0);
+            order[sizeIndex] = 1;
+
+            if (moments.found(order))
+            {
+                sizeMomentPtr = &moments(order);
+            }
+        }
+    }
+
+    label nEmptiedCells = 0;
+    scalar lostSizeMoment = 0;
+    scalar heldSizeMoment = 0;
+
     forAll(m0, celli)
     {
-        if (!invertLocalMoments(moments, nodes, celli))
+        const bool inverted = invertLocalMoments(moments, nodes, celli);
+
+        if (sizeMomentPtr)
+        {
+            const scalar held = (*sizeMomentPtr)[celli];
+
+            scalar carried = 0;
+
+            forAll(nodes, nodei)
+            {
+                const volVelocityNode& node = nodes[nodei];
+
+                carried +=
+                    node.weight()[celli]*node.abscissae()[sizeIndex][celli];
+            }
+
+            const scalar V = mesh_.V()[celli];
+
+            heldSizeMoment += held*V;
+
+            if (mag(held - carried) > 1e-12*mag(held) && held != 0)
+            {
+                nEmptiedCells++;
+                lostSizeMoment += (held - carried)*V;
+            }
+        }
+
+        if (!inverted)
         {
             if (nFailedCells == 0)
             {
@@ -215,6 +281,21 @@ void Foam::basicMultivariateFieldMomentInversion::invert
     reduce(worstExcess, maxOp<scalar>());
     reduce(nClippedCells, sumOp<label>());
     reduce(nFailedCells, sumOp<label>());
+    reduce(nEmptiedCells, sumOp<label>());
+    reduce(lostSizeMoment, sumOp<scalar>());
+    reduce(heldSizeMoment, sumOp<scalar>());
+
+    // Said where the loss is above the round-off of the moments over the
+    // mesh: a cell of residues the inversion empties holds 1e-16 of the
+    // mesh and less, and is no loss
+    if (nEmptiedCells > 0 && mag(lostSizeMoment) > 1e-12*mag(heldSizeMoment))
+    {
+        Info<< "The nodes of " << nEmptiedCells << " of the " << nCells
+            << " cells of the mesh do not carry the first moment of the "
+            << "size their moments hold: " << lostSizeMoment << " of "
+            << heldSizeMoment << " over the mesh is lost in them" << nl
+            << endl;
+    }
 
     if (nBeyondCells > 0)
     {
@@ -397,7 +478,21 @@ bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
         // for the vanishing moment sets this happens on means the cell has
         // been emptied, so the quadrature is set to zero rather than left
         // carrying the one the previous update wrote. The sweep counts the
-        // cells and reports them.
+        // cells and reports them, each with its moments when debugging.
+        if (debug)
+        {
+            Pout<< "The moments of cell " << celli << " at "
+                << mesh_.C()[celli] << " could not be inverted:" << nl;
+
+            forAll(momentsToInvert, momenti)
+            {
+                Pout<< "    " << moments[momenti].name() << " "
+                    << moments[momenti][celli] << nl;
+            }
+
+            Pout<< endl;
+        }
+
         forAll(nodes, nodei)
         {
             volVelocityNode& node(nodes[nodei]);

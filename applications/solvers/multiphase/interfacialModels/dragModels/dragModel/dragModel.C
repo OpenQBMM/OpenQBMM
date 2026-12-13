@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 2017-05-24 Jeff Heylmun:    Added return functions for acceleration
@@ -36,16 +39,19 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
     defineTypeNameAndDebug(dragModel, 0);
     defineRunTimeSelectionTable(dragModel, dictionary);
 }
+}
 
-const Foam::dimensionSet Foam::dragModel::dimK(1, -3, -1, 0, 0);
+const Foam::dimensionSet Foam::denseAG::dragModel::dimK(1, -3, -1, 0, 0);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModel::dragModel
+Foam::denseAG::dragModel::dragModel
 (
     const phasePair& pair,
     const bool registerObject
@@ -67,7 +73,7 @@ Foam::dragModel::dragModel
 {}
 
 
-Foam::dragModel::dragModel
+Foam::denseAG::dragModel::dragModel
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -100,13 +106,13 @@ Foam::dragModel::dragModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModel::~dragModel()
+Foam::denseAG::dragModel::~dragModel()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::tmp<Foam::volScalarField> Foam::dragModel::Ki
+Foam::tmp<Foam::volScalarField> Foam::denseAG::dragModel::Ki
 (
     const label nodei,
     const label nodej
@@ -122,7 +128,7 @@ Foam::tmp<Foam::volScalarField> Foam::dragModel::Ki
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::dragModel::Ki() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::dragModel::Ki() const
 {
     return
         0.75
@@ -134,7 +140,7 @@ Foam::tmp<Foam::volScalarField> Foam::dragModel::Ki() const
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::dragModel::K
+Foam::tmp<Foam::volScalarField> Foam::denseAG::dragModel::K
 (
     const label nodei,
     const label nodej
@@ -172,7 +178,7 @@ Foam::tmp<Foam::volScalarField> Foam::dragModel::K
 }
 
 
-Foam::tmp<Foam::volScalarField> Foam::dragModel::K() const
+Foam::tmp<Foam::volScalarField> Foam::denseAG::dragModel::K() const
 {
     return
         max
@@ -183,7 +189,7 @@ Foam::tmp<Foam::volScalarField> Foam::dragModel::K() const
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::dragModel::Kf
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::dragModel::Kf
 (
     const label nodei,
     const label nodej
@@ -203,7 +209,7 @@ Foam::tmp<Foam::surfaceScalarField> Foam::dragModel::Kf
 }
 
 
-Foam::tmp<Foam::surfaceScalarField> Foam::dragModel::Kf() const
+Foam::tmp<Foam::surfaceScalarField> Foam::denseAG::dragModel::Kf() const
 {
     return
         max
@@ -214,7 +220,7 @@ Foam::tmp<Foam::surfaceScalarField> Foam::dragModel::Kf() const
 }
 
 
-bool Foam::dragModel::writeData(Ostream& os) const
+bool Foam::denseAG::dragModel::writeData(Ostream& os) const
 {
     return os.good();
 }

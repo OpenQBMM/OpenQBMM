@@ -1,7 +1,7 @@
     runTime.write();
 
-    // The zero-order moment of the distribution, whatever the number of
-    // its dimensions
+    // Moment of order zero of the distribution, whatever the number of its
+    // dimensions
     const wordList moment0Names
     (
         mesh.sortedNames<volScalarField>

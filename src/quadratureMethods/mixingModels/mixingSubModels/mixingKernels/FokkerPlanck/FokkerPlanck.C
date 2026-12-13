@@ -8,7 +8,7 @@
     Code created 2016-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2024 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -106,10 +106,9 @@ Foam::mixingSubModels::mixingKernels::FokkerPlanck::mixingSource
     }
     
     // The drift relaxes each value to the mean at (1 + Cmixing) Cphi/2
-    // epsilon/k and the diffusion puts back Cmixing Cphi epsilon/k of the
-    // variance, so the variance decays at Cphi epsilon/k whatever Cmixing
-    // is, as with IEM. The half was missing from the drift, which made the
-    // decay (2 + Cmixing) Cphi epsilon/k.
+    // epsilon/k and the diffusion, proportional to phi (1 - phi), restores
+    // Cmixing Cphi epsilon/k of the variance: the variance decays at
+    // Cphi epsilon/k for any Cmixing, as with IEM.
     const scalar omega = Cphi_.value()*epsilon()[celli]/k()[celli];
 
     const scalar m1 = moment(labelList(1, 1), celli);

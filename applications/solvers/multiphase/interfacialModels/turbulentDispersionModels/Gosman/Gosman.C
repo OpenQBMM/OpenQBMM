@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -36,6 +39,8 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace turbulentDispersionModels
 {
     defineTypeNameAndDebug(Gosman, 0);
@@ -47,11 +52,12 @@ namespace turbulentDispersionModels
     );
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::Gosman::Gosman
+Foam::denseAG::turbulentDispersionModels::Gosman::Gosman
 (
     const dictionary& dict,
     const phasePair& pair
@@ -64,14 +70,14 @@ Foam::turbulentDispersionModels::Gosman::Gosman
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::turbulentDispersionModels::Gosman::~Gosman()
+Foam::denseAG::turbulentDispersionModels::Gosman::~Gosman()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::Gosman::D
+Foam::denseAG::turbulentDispersionModels::Gosman::D
 (
     const label nodei,
     const label nodej
@@ -102,7 +108,7 @@ Foam::turbulentDispersionModels::Gosman::D
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::turbulentDispersionModels::Gosman::D() const
+Foam::denseAG::turbulentDispersionModels::Gosman::D() const
 {
     const fvMesh& mesh(pair_.phase1().mesh());
     const dragModel&

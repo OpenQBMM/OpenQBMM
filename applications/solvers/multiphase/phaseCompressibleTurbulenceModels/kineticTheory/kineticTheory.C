@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2011-2016 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2011-2016 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-06-05  Jeff Heylmun:   Modified to allow for use of anisotropic Gaussian
                             model.
@@ -33,7 +36,7 @@ License
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::RASModels::kineticTheory::kineticTheory
+Foam::denseAG::RASModels::kineticTheory::kineticTheory
 (
     const volScalarField& alpha,
     const volScalarField& rho,
@@ -80,13 +83,13 @@ Foam::RASModels::kineticTheory::kineticTheory
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::RASModels::kineticTheory::~kineticTheory()
+Foam::denseAG::RASModels::kineticTheory::~kineticTheory()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-bool Foam::RASModels::kineticTheory::read()
+bool Foam::denseAG::RASModels::kineticTheory::read()
 {
     if
     (
@@ -107,7 +110,7 @@ bool Foam::RASModels::kineticTheory::read()
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::kineticTheory::k() const
+Foam::denseAG::RASModels::kineticTheory::k() const
 {
     return tmp<Foam::volScalarField>
     (
@@ -134,7 +137,7 @@ Foam::RASModels::kineticTheory::k() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::kineticTheory::epsilon() const
+Foam::denseAG::RASModels::kineticTheory::epsilon() const
 {
     return tmp<Foam::volScalarField>
     (
@@ -161,7 +164,7 @@ Foam::RASModels::kineticTheory::epsilon() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::kineticTheory::omega() const
+Foam::denseAG::RASModels::kineticTheory::omega() const
 {
     return tmp<Foam::volScalarField>
     (
@@ -188,7 +191,7 @@ Foam::RASModels::kineticTheory::omega() const
 
 
 Foam::tmp<Foam::volSymmTensorField>
-Foam::RASModels::kineticTheory::R() const
+Foam::denseAG::RASModels::kineticTheory::R() const
 {
     return tmp<volSymmTensorField>
     (
@@ -210,21 +213,21 @@ Foam::RASModels::kineticTheory::R() const
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::RASModels::kineticTheory::pPrime() const
+Foam::denseAG::RASModels::kineticTheory::pPrime() const
 {
     return kineticTheoryModel_->pPrime();
 }
 
 
 Foam::tmp<Foam::surfaceScalarField>
-Foam::RASModels::kineticTheory::pPrimef() const
+Foam::denseAG::RASModels::kineticTheory::pPrimef() const
 {
     return fvc::interpolate(pPrime());
 }
 
 
 Foam::tmp<Foam::volSymmTensorField>
-Foam::RASModels::kineticTheory::devRhoReff() const
+Foam::denseAG::RASModels::kineticTheory::devRhoReff() const
 {
     return tmp<volSymmTensorField>
     (
@@ -248,7 +251,7 @@ Foam::RASModels::kineticTheory::devRhoReff() const
 
 
 Foam::tmp<Foam::fvVectorMatrix>
-Foam::RASModels::kineticTheory::divDevRhoReff
+Foam::denseAG::RASModels::kineticTheory::divDevRhoReff
 (
     volVectorField& U
 ) const
@@ -266,7 +269,7 @@ Foam::RASModels::kineticTheory::divDevRhoReff
 }
 
 
-void Foam::RASModels::kineticTheory::correct()
+void Foam::denseAG::RASModels::kineticTheory::correct()
 {
     kineticTheoryModel_->update();
 

@@ -90,9 +90,8 @@ Foam::basicFieldMomentInversion::basicFieldMomentInversion
         momentInverter_().nAdditionalQuadraturePoints(momentOrders.size());
 
     // The abscissae a quadrature fixes a node at belong to that quadrature,
-    // and are read from its own dictionary. They used to be read here and
-    // passed to every inversion, so an entry left here would now be ignored
-    // without a word, and the quadrature would fix its nodes at its defaults.
+    // and are read from its own dictionary: an entry here would be ignored,
+    // and the quadrature would fix its nodes at its defaults.
     for (const word& key : {word("minKnownAbscissa"), word("maxKnownAbscissa")})
     {
         if (dict.found(key))
@@ -167,8 +166,8 @@ bool Foam::basicFieldMomentInversion::keepsWeight
     // zero-order moment stays consistent where a growth rate is negative.
     // That is a property of a size. On [0, 1] a node at zero is a population
     // like any other, the pure second stream of a mixture fraction, and
-    // dropping it took the zero-order moment of a mixing case below one,
-    // on which the mixing kernels then destroyed the mean.
+    // dropping it would take the zero-order moment of a mixing case below
+    // one.
     return support != supportType::RPlus || abscissa > smallAbscissa_;
 }
 
@@ -273,6 +272,18 @@ void Foam::basicFieldMomentInversion::invertBoundaryMoments
             label maxNodes = nodes.size();
             label actualNodes = momentInverter_().nNodes();
 
+            // A node the list does not hold would be lost with its weight
+            if (actualNodes > maxNodes)
+            {
+                FatalErrorInFunction
+                    << "The inversion returned " << actualNodes
+                    << " nodes, more than the " << maxNodes
+                    << " the quadrature holds, on face " << facei
+                    << " of patch " << m0Patch.patch().name() << nl
+                    << "    Moment set: " << momentsToInvert
+                    << abort(FatalError);
+            }
+
             // Copy quadrature data to boundary face
             for (label nodei = 0; nodei < maxNodes; nodei++)
             {
@@ -340,6 +351,17 @@ bool Foam::basicFieldMomentInversion::invertLocalMoments
 
     label maxNodes = nodes.size();
     label actualNodes = momentInverter_().nNodes();
+
+    // A node the list does not hold would be lost with its weight
+    if (actualNodes > maxNodes)
+    {
+        FatalErrorInFunction
+            << "The inversion returned " << actualNodes
+            << " nodes, more than the " << maxNodes
+            << " the quadrature holds, in cell " << celli << nl
+            << "    Moment set: " << momentsToInvert
+            << abort(FatalError);
+    }
 
     // Recovering quadrature
     const scalarList& weights(momentInverter_().weights());

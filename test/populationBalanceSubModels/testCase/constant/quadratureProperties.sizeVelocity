@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.sizeVelocity;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Three sizes, each with its velocity: the size, a length, is the first
+// coordinate, the velocity the second
+
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+basicMultivariateMomentInversion
+{
+    type                monoKinetic;
+    nSizeMoments        6;
+    nVelocityDimensions 1;
+
+    basicQuadrature
+    {
+        univariateMomentInversion   Gauss;
+    }
+}
+
+// ************************************************************************* //

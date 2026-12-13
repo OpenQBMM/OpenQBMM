@@ -84,9 +84,5 @@ wallLubrication
 (
 );
 
-bubblePressure
-(
-);
-
 heatTransfer
 ();

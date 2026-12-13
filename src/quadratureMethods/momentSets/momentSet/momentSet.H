@@ -71,11 +71,11 @@ protected:
         List<supportType> supports_;
 
         //- Minimum value for the zero-order moment.
-        // Below this value, the moment is considered negligible.
+        //  Below this value, the moment is considered negligible.
         scalar smallM0_;
 
         //- Minimum value for zeta_k.
-        // Below this value, zeta_k is considered negligible.
+        //  Below this value, zeta_k is considered negligible.
         scalar smallZeta_;
 
 

@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2014-2017 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2014-2017 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-18 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -33,17 +36,20 @@ License
 
 namespace Foam
 {
+namespace denseAG
+{
 namespace dragModels
 {
     defineTypeNameAndDebug(IshiiZuber, 0);
     addToRunTimeSelectionTable(dragModel, IshiiZuber, dictionary);
 }
 }
+}
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::dragModels::IshiiZuber::IshiiZuber
+Foam::denseAG::dragModels::IshiiZuber::IshiiZuber
 (
     const dictionary& dict,
     const phasePair& pair,
@@ -56,14 +62,14 @@ Foam::dragModels::IshiiZuber::IshiiZuber
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::dragModels::IshiiZuber::~IshiiZuber()
+Foam::denseAG::dragModels::IshiiZuber::~IshiiZuber()
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volScalarField>
-Foam::dragModels::IshiiZuber::CdRe
+Foam::denseAG::dragModels::IshiiZuber::CdRe
 (
     const label nodei,
     const label nodej
@@ -88,10 +94,14 @@ Foam::dragModels::IshiiZuber::CdRe
     );
 
     volScalarField ReM(Re*muc/muMix);
+
+    // C_d of the single particle on Re_m, times Re = Re_m mu_m/mu_c
     volScalarField CdRe
     (
-        pos0(1000 - ReM)*24.0*(scalar(1) + 0.15*pow(ReM, 0.687))
-      + neg(1000 - ReM)*0.44*ReM
+        (
+            pos0(1000 - ReM)*24.0*(scalar(1) + 0.1*pow(ReM, 0.75))
+          + neg(1000 - ReM)*0.44*ReM
+        )*muMix/muc
     );
 
     volScalarField F
@@ -100,19 +110,19 @@ Foam::dragModels::IshiiZuber::CdRe
     );
     F.max(1e-3);
 
-    volScalarField Ealpha((1 + 17.67*pow(F, 0.8571428))/(18.67*F));
+    volScalarField Ealpha((1 + 17.67*pow(F, 6.0/7.0))/(18.67*F));
 
-    volScalarField CdReEllipse(Ealpha*0.6666*sqrt(Eo)*Re);
+    volScalarField CdReEllipse(sqr(Ealpha)*(2.0/3.0)*sqrt(Eo)*Re);
 
     return
         pos0(CdReEllipse - CdRe)
-       *min(CdReEllipse, Re*sqr(1 - pair_.dispersed().alphas(nodej))*2.66667)
+       *min(CdReEllipse, Re*sqr(1 - pair_.dispersed().alphas(nodej))*(8.0/3.0))
       + neg(CdReEllipse - CdRe)*CdRe;
 }
 
 
 Foam::tmp<Foam::volScalarField>
-Foam::dragModels::IshiiZuber::CdRe() const
+Foam::denseAG::dragModels::IshiiZuber::CdRe() const
 {
     volScalarField Re(pair_.Re());
     volScalarField Eo(pair_.Eo());
@@ -133,10 +143,14 @@ Foam::dragModels::IshiiZuber::CdRe() const
     );
 
     volScalarField ReM(Re*muc/muMix);
+
+    // C_d of the single particle on Re_m, times Re = Re_m mu_m/mu_c
     volScalarField CdRe
     (
-        pos0(1000 - ReM)*24.0*(scalar(1) + 0.15*pow(ReM, 0.687))
-      + neg(1000 - ReM)*0.44*ReM
+        (
+            pos0(1000 - ReM)*24.0*(scalar(1) + 0.1*pow(ReM, 0.75))
+          + neg(1000 - ReM)*0.44*ReM
+        )*muMix/muc
     );
 
     volScalarField F
@@ -145,13 +159,13 @@ Foam::dragModels::IshiiZuber::CdRe() const
     );
     F.max(1e-3);
 
-    volScalarField Ealpha((1 + 17.67*pow(F, 0.8571428))/(18.67*F));
+    volScalarField Ealpha((1 + 17.67*pow(F, 6.0/7.0))/(18.67*F));
 
-    volScalarField CdReEllipse(Ealpha*0.6666*sqrt(Eo)*Re);
+    volScalarField CdReEllipse(sqr(Ealpha)*(2.0/3.0)*sqrt(Eo)*Re);
 
     return
         pos0(CdReEllipse - CdRe)
-       *min(CdReEllipse, Re*sqr(1 - pair_.dispersed())*2.66667)
+       *min(CdReEllipse, Re*sqr(1 - pair_.dispersed())*(8.0/3.0))
       + neg(CdReEllipse - CdRe)*CdRe;
 }
 

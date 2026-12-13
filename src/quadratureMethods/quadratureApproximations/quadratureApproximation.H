@@ -8,7 +8,7 @@
     Code created 2015-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2025 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,10 +30,11 @@ Class
     Foam::quadratureApproximation
 
 Description
-    Provides storage for the moments and the corresponding quadrature
-    approximation of a distribution function.
-    Methods to update the moments and the quadrature approximation are
-    provided.
+    The moments of a distribution and their quadrature approximation. The
+    object is the dictionary quadratureProperties[.\<name\>], and owns
+    the moment fields, the quadrature nodes and the field moment inversion
+    that computes the nodes from the moments. The moments are recomputed
+    from the nodes, over the mesh, on the boundaries or in a single cell.
 
 SourceFiles
     quadratureApproximation.C
@@ -80,12 +81,13 @@ protected:
         //- Reference to the mesh
         const fvMesh& mesh_;
 
+        //- The quadrature dictionary
         const dictionary& dict_;
 
-        //- Moment orders used to map moments
+        //- Moment orders, to map the moments
         const labelListList momentOrders_;
 
-        //- Node indexes used to map nodes
+        //- Node indexes, to map the nodes
         const labelListList nodeIndexes_;
 
         //- Number of nodes in each direction
@@ -136,10 +138,9 @@ public:
             const List<supportType>& supports
         );
 
-        //- Construct from dictionary name, name, momentFieldSet
-        //  Moment fields in the momentFieldSet passed as reference are
-        //  used to initialize the local copy of moments. Inversion on
-        //  creation is optional.
+        //- Construct from dictionary name, name and a moment field set,
+        //  whose fields initialise the local copy of the moments; the
+        //  inversion on creation is optional
         quadratureApproximation
         (
             const word& dictName,
@@ -208,13 +209,9 @@ public:
             //- Recalculate moments in the specified cell
             void updateLocalMoments(label celli);
 
-            //- Recalculate the quadrature nodes from the moments in the
-            //  specified cell. Returns whether the cell could be inverted.
-            //
-            //  A cell that cannot be inverted leaves the nodes as they
-            //  were. keepMomentsIfNotRealizable then says whether its
-            //  moments are left alone as well, or rebuilt from those
-            //  nodes, which are the ones of the previous step.
+            //- Recalculate the nodes from the moments of a cell; false where
+            //  it cannot be inverted, the nodes then left as they were and the
+            //  moments kept or rebuilt from them (keepMomentsIfNotRealizable)
             bool updateLocalQuadrature
             (
                 label celli,

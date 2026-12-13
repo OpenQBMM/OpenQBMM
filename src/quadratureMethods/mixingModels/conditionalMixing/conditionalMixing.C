@@ -209,8 +209,9 @@ Foam::PDFTransportModels::mixingModels::conditionalMixing::conditionalMixing
         )
     )
 {
-    // A reaction brings a node back along its stoichiometry, which keeps
-    // what the node is made of; the inversion would clip it, which does not
+    // A reaction model that projects the compositions along the reactions
+    // keeps the atoms of a node; clipping every composition to its support
+    // in the inversion does not, so it is switched off
     if (reactionModel_->projects())
     {
         quadrature_.momentFieldInverter().clipToSupports(false);

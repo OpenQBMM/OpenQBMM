@@ -30,38 +30,30 @@ Description
     Base class of the reaction of the compositions conditioned on the
     mixture fraction, one environment at a time.
 
-    The quadrature of conditional means carries n nodes of the mixture
-    fraction, each with the mean of every composition conditioned on it:
-    an environment is a node, a weight w_i, a mixture fraction xi_i and a
-    composition Y_i. A reaction changes the compositions of an environment
-    and nothing else: no reaction moves the mixture fraction, which is
-    conserved, or the weight of a node. The source of the moment of orders
-    (k, e_j), the moment of xi^k and of the composition j, is therefore
+    An environment is a node of the quadrature of conditional means: a
+    weight \f$w_i\f$, a mixture fraction \f$\xi_i\f$ and a composition
+    \f$Y_i\f$. A reaction changes the composition of an environment and
+    neither its weight nor its mixture fraction, so that the source of the
+    moment of order k in the mixture fraction and one in the composition j
+    is
+    \f[
+        \frac{d \langle \xi^k Y_j \rangle}{dt}
+      = \sum_i w_i \xi_i^k \, \dot\omega_j(Y_i, T_i, p),
+    \f]
+    with \f$\dot\omega_j\f$ the rate of the composition j, which the
+    quadrature gives without closure. A reaction model advances the
+    composition of every environment over the time step and rebuilds the
+    moments from the nodes, which integrates these equations exactly. The
+    reaction is a step after the mixing of the moments, a first-order
+    splitting.
 
-        d<xi^k Y_j>/dt = sum_i w_i xi_i^k omega_j(Y_i, T_i, p),
-
-    the rate of the composition j in every environment, weighted by the
-    node, which the quadrature gives without any closure.
-
-    A reaction model acts on the nodes rather than on the moments: it
-    advances the composition of every environment over the time step, with
-    the weights and the mixture fraction as they are, and the moments are
-    rebuilt from the nodes. The rebuild is exact, since the moments are
-    sums over the nodes of products of quantities the reaction leaves
-    untouched with the compositions it advanced; integrating the nodes and
-    integrating the moment equations above are the same thing. The
-    reaction is a separate step after the mixing of the moments, which is
-    the same first-order splitting the laminar combustion model of
-    OpenFOAM applies between transport and chemistry.
-
-    What every environment reacts with is the model's: the concrete model
-    says what compositions are, how many the quadrature must carry, how the
-    temperature of an environment is found, and what it does with the
+    The concrete model defines the compositions, how many the quadrature
+    carries, the temperature of an environment, and what it does with the
     mean composition of a cell once the environments have reacted.
 
+Usage
     Selected in the reaction sub-dictionary of the mixing model by
     reactionModel, none when the sub-dictionary is missing:
-
     \verbatim
     reaction
     {
@@ -183,9 +175,9 @@ public:
         //- Whether the model changes the compositions
         virtual bool reacts() const = 0;
 
-        //- Whether the model brings back itself a node whose compositions
-        //  the moments give outside their bounds, so that the inversion
-        //  is not to clip them
+        //- Whether the model itself brings back the compositions of a node
+        //  outside their bounds, in which case the inversion does not clip
+        //  them
         virtual bool projects() const
         {
             return false;

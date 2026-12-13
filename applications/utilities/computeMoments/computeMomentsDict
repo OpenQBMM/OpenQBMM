@@ -15,9 +15,10 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-// Name of the quadrature approximation (phase name for multiphase solvers)
+// Names of the quadratures, of constant/quadratureProperties.<name>
 phases (populationBalance);
 
+// The orders of the moments computed from the nodes of each quadrature
 populationBalance
 {
     moments
@@ -26,5 +27,9 @@ populationBalance
         (7)
         (10)
     );
+
+    // Support of a univariate quadrature, RPlus by default; ZeroOne for a
+    // mixture fraction
+    // supports (RPlus);
 }
 // ************************************************************************* //

@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.particles;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+//  Velocities in three dimensions, the moments of CHyQMOM, up to the fourth
+//  order along each axis: the Boltzmann kernel of one size
+
+fieldMomentInversion basicMultivariateFieldMomentInversion;
+
+basicMultivariateMomentInversion
+{
+    type CHyQMOM;
+    nVelocityDimensions         3;
+
+    basicQuadrature
+    {
+        univariateMomentInversion Gauss;
+    }
+}
+
+momentAdvection
+{
+    velocityMomentAdvection noAdvection;
+}
+
+// ************************************************************************* //

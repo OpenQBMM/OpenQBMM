@@ -1,0 +1,69 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A wedge of 5 degrees of the annulus between radii of 25 and 50 mm about
+// the y axis, 10 mm high and closed, every wall turning with the water: 20
+// cells across the gap and 8 along the axis
+
+convertToMeters 1;
+
+// Radii projected on the wedge: r cos(2.5 deg) and r sin(2.5 deg)
+xi  0.0249762;
+zi  0.0010905;
+xo  0.0499524;
+zo  0.0021810;
+
+vertices
+(
+    ($xi 0 -$zi) ($xo 0 -$zo) ($xo 0 $zo) ($xi 0 $zi)
+    ($xi 0.01 -$zi) ($xo 0.01 -$zo) ($xo 0.01 $zo) ($xi 0.01 $zi)
+);
+
+blocks
+(
+    hex (0 1 5 4 3 2 6 7) (20 8 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    innerWall
+    {
+        type    wall;
+        faces   ((0 4 7 3));
+    }
+    outerWall
+    {
+        type    wall;
+        faces   ((1 2 6 5));
+    }
+    ends
+    {
+        type    wall;
+        faces   ((0 1 2 3) (4 7 6 5));
+    }
+    back
+    {
+        type    wedge;
+        faces   ((0 1 5 4));
+    }
+    front
+    {
+        type    wedge;
+        faces   ((3 7 6 2));
+    }
+);
+
+// ************************************************************************* //

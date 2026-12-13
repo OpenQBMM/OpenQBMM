@@ -2,8 +2,11 @@
   =========                 |
   \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
    \\    /   O peration     |
-    \\  /    A nd           | Copyright (C) 2015-2019 OpenFOAM Foundation
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
+-------------------------------------------------------------------------------
+    Copyright (C) 2015-2019 OpenFOAM Foundation
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 2017-05-25 Jeff Heylmun:    Added support of polydisperse phase models
 -------------------------------------------------------------------------------
@@ -32,16 +35,19 @@ License
 
 namespace Foam
 {
+namespace vdf
+{
     defineTypeNameAndDebug(wallDampingModel, 0);
     defineRunTimeSelectionTable(wallDampingModel, dictionary);
 }
+}
 
-const Foam::dimensionSet Foam::wallDampingModel::dimF(1, -2, -2, 0, 0);
+const Foam::dimensionSet Foam::vdf::wallDampingModel::dimF(1, -2, -2, 0, 0);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::wallDampingModel::wallDampingModel
+Foam::vdf::wallDampingModel::wallDampingModel
 (
     const dictionary& dict,
     const phasePair& pair
@@ -54,7 +60,7 @@ Foam::wallDampingModel::wallDampingModel
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
-Foam::wallDampingModel::~wallDampingModel()
+Foam::vdf::wallDampingModel::~wallDampingModel()
 {}
 
 
