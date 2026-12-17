@@ -684,6 +684,11 @@ runTest ./vdfPhaseModel/caseLength \
 runTest ./vdfPhaseModel/caseVolumeFractionMass \
     Test-VdfPhaseModel
 
+# Crystallization saturation, impurity adsorption/incorporation, growth,
+# nucleation, breakup, and model-interface checks
+runTest ./crystallizationModels/case \
+    Test-CrystallizationModels
+
 if [ "$nFail" -gt 0 ]
 then
     echo "$nFail test(s) failed:$failed"
