@@ -110,6 +110,11 @@ runTest ./momentInversions/multivariate/TensorProductMomentInversion \
 runTest ./momentInversions/multivariate/conditionalMomentInversion \
     Test-ConditionalMomentInversion
 
+# Conditional GQMOM inversion with primary RPlus scaling, added GQMOM nodes
+# in the secondary ZeroOne direction, single-node zero-variance fallback,
+# and support clipping
+runTest . Test-ConditionalGQMOMMomentInversion
+
 # Self-contained: it builds its own moment sets rather than reading a
 # quadratureProperties from its directory
 runTest . Test-CHyQMOMDegenerate
@@ -139,6 +144,11 @@ runTest ./momentAdvection/univariate/cases/zetaZeroOne \
 # makes it less accurate than the first-order scheme
 runTest ./momentAdvection/univariate/cases/zetaSSPRK2 \
     Test-UnivariateAdvection
+
+# Multivariate scalar field inversion and first-order kinetic scalar advection
+# on a periodic 1D mesh with conditionalGQMOM on (RPlus ZeroOne)
+runTest ./momentAdvection/multivariateScalar/case \
+    Test-MultivariateScalarAdvection
 
 # The kinetic velocity schemes and every boundary condition of theirs, on
 # beams whose transport is known exactly: crossing beams shift by a cell
@@ -673,6 +683,11 @@ runTest ./vdfPhaseModel/caseLength \
     Test-VdfPhaseModel
 runTest ./vdfPhaseModel/caseVolumeFractionMass \
     Test-VdfPhaseModel
+
+# Crystallization saturation, impurity adsorption/incorporation, growth,
+# nucleation, breakup, and model-interface checks
+runTest ./crystallizationModels/case \
+    Test-CrystallizationModels
 
 if [ "$nFail" -gt 0 ]
 then

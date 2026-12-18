@@ -12,6 +12,7 @@ wclean all momentSets
 wclean all momentInversions
 wclean momentAdvection
 wclean momentAdvection/univariate
+wclean momentAdvection/multivariateScalar
 wclean momentAdvection/velocity
 wclean univariateQuadratureApproximation
 wclean Vandermonde
@@ -21,6 +22,7 @@ wclean mappedPtrList
 wclean univariateMomentAdvection/setMoments1D
 wclean univariateMomentAdvection/setMoments2D
 wclean compressibleFluxes
+wclean crystallizationModels
 
 # Cleaning logs in case tests were executed
 rm -f log.*

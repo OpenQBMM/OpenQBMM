@@ -12,6 +12,7 @@ wmakeStatus $targetType phaseCompressibleTurbulenceModels
 wmakeStatus $targetType kineticBubbleFoam/bubblePhases
 wmakeStatus $targetType kineticBubbleFoam/bubbleSources
 wmakeStatus $targetType kineticBubbleFoam
+wmakeStatus $targetType crystallization/crystallizationModels
 wmakeStatus $targetType denseAGFoam
 
 reportStatus
