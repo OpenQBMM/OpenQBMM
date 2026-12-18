@@ -9,5 +9,6 @@ wclean libso kineticBubbleFoam/bubblePhases
 wclean libso kineticBubbleFoam/bubbleSources
 wclean kineticBubbleFoam
 wclean libso crystallization/crystallizationModels
+wclean crystallization/crystallizationFoam
 
 #------------------------------------------------------------------------------
