@@ -30,7 +30,14 @@ Class
     Foam::univariateAdvection::firstOrderKinetic
 
 Description
-    First-order univariate moment advection with kinetic scheme.
+    First-order moment advection with kinetic scheme.
+
+    The nodes of the quadrature are upwinded to the faces, where the moments
+    are rebuilt from them. A univariate quadrature is rebuilt with the
+    Gaussian quadrature of its moments. A scalar quadrature of more than one
+    dimension is rebuilt with all of its nodes, inverted with the
+    basicMultivariateMomentInversion of the dictionary of the scheme or, where
+    that gives none, of the quadrature.
 
 SourceFiles
     firstOrderKineticUnivariateAdvection.C
@@ -41,6 +48,7 @@ SourceFiles
 #define firstOrderKineticUnivariateAdvection_H
 
 #include "univariateMomentAdvection.H"
+#include "fieldMomentInversion.H"
 #include "supportType.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -76,7 +84,7 @@ class firstOrderKinetic
         surfaceScalarMomentFieldSet momentsOwn_;
 
         //- Flux moment inversion method
-        autoPtr<basicFieldMomentInversion> momentFieldInverter_;
+        autoPtr<fieldMomentInversion> momentFieldInverter_;
 
         //- Number of nodes used for advection
         label nNodes_;
