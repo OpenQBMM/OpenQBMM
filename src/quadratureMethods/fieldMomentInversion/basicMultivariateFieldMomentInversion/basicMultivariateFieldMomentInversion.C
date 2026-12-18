@@ -370,13 +370,28 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
                 weightBf[patchi][facei] =
                     inverted ? weights(nodeIndex) : Zero;
 
+                const scalarList& nodeAbscissae = abscissae(nodeIndex);
+
+                if (node.abscissae().size() != nodeAbscissae.size())
+                {
+                    FatalErrorInFunction
+                        << "Scalar node " << node.name() << " has "
+                        << node.abscissae().size()
+                        << " scalar abscissa component(s), but the "
+                        << "multivariate inverter returned "
+                        << nodeAbscissae.size() << ". "
+                        << "Coordinates with dimVelocity are classified as "
+                        << "velocity abscissae and require a velocity "
+                        << "quadrature node." << exit(FatalError);
+                }
+
                 forAll(node.abscissae(), cmpt)
                 {
                     volScalarField::Boundary& abscissaBf =
                         node.abscissae()[cmpt].boundaryFieldRef();
 
                     abscissaBf[patchi][facei] =
-                        inverted ? abscissae(nodeIndex)[cmpt] : Zero;
+                        inverted ? nodeAbscissae[cmpt] : Zero;
                 }
             }
         }
@@ -447,6 +462,15 @@ bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
         return false;
     }
 
+    if
+    (
+        !fatalErrorOnFailedRealizabilityTest
+     && momentInverter_().beyondMomentSpace()
+    )
+    {
+        return false;
+    }
+
     const mappedScalarList& weights(momentInverter_().weights());
     const mappedList<scalarList>& abscissae(momentInverter_().abscissae());
 
@@ -458,6 +482,18 @@ bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
         node.weight()[celli] = weights(nodeIndex);
 
         const scalarList& nodeAbscissae = abscissae(nodeIndex);
+
+        if (node.abscissae().size() != nodeAbscissae.size())
+        {
+            FatalErrorInFunction
+                << "Scalar node " << node.name() << " has "
+                << node.abscissae().size()
+                << " scalar abscissa component(s), but the multivariate "
+                << "inverter returned " << nodeAbscissae.size() << ". "
+                << "Coordinates with dimVelocity are classified as velocity "
+                << "abscissae and require a velocity quadrature node."
+                << exit(FatalError);
+        }
 
         forAll(node.abscissae(), cmpt)
         {

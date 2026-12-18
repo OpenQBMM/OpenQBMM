@@ -84,8 +84,8 @@ Foam::multivariateMomentInversions::conditionalGQMOM::conditionalGQMOM
     momentInverters_(nNodes_.size()),
     vi_(0),
     si_(0),
-    smallM0_(SMALL),
-    smallZeta_(SMALL),
+    smallM0_(0),
+    smallZeta_(0),
     varianceTolerance_
     (
         dict.lookupOrDefault<scalar>("conditionalVarianceTolerance", 1e-8)
@@ -174,7 +174,7 @@ Foam::multivariateMomentInversions::conditionalGQMOM::conditionalGQMOM
     forAll(conditionalMoments_, dimi)
     {
         nNodesCM = nNodes_;
-        nNodesCM[dimi] = 2*nNodes_[dimi];
+        nNodesCM[dimi] = max(2*nNodes_[dimi], nPureMoments_[dimi]);
 
         label nDimensions = dimi + 1;
         labelList pos(nDimensions);
@@ -294,9 +294,20 @@ bool Foam::multivariateMomentInversions::conditionalGQMOM::invert
 
     // Invert the primary direction in the scaled coordinate L/primaryScale_,
     // so that the recurrence terms tested for realizability are of order one.
+    // Skip scaling for fixed-node rules (GaussRadau / GaussLobatto) whose
+    // prescribed abscissae are defined in physical coordinates.
     primaryScale_ = 1.0;
 
-    if (supports_[0] == supportType::RPlus && moments(0) > smallM0_)
+    const word& primaryType = momentInverters_[0].type();
+    const bool fixedPrimaryNodes =
+        primaryType == "GaussRadau" || primaryType == "GaussLobatto";
+
+    if
+    (
+        !fixedPrimaryNodes
+     && supports_[0] == supportType::RPlus
+     && moments(0) > smallM0_
+    )
     {
         const scalar meanAbscissa = moments(1)/moments(0);
 
@@ -314,6 +325,23 @@ bool Foam::multivariateMomentInversions::conditionalGQMOM::invert
             momentsToInvert[mi] = moments(mi)/scalePower;
             scalePower *= primaryScale_;
         }
+    }
+
+    // An all-zero moment set represents a valid empty (vacuum) distribution.
+    bool allZero = true;
+
+    forAll(moments_, mi)
+    {
+        if (moments_[mi] != 0)
+        {
+            allZero = false;
+            break;
+        }
+    }
+
+    if (allZero)
+    {
+        return true;
     }
 
     if (!momentsToInvert.isRealizable(false))
@@ -338,10 +366,13 @@ bool Foam::multivariateMomentInversions::conditionalGQMOM::invert
         primaryScale_*momentInverters_[0].abscissae()
     );
 
-    // A GQMOM inversion sizes its lists for the maximum number of nodes;
-    // only the first nNodes() entries are valid.
-    const label nPrimaryNodes =
-        min(momentInverters_[0].nNodes(), nNodes_[0]);
+    // Reject if the univariate inverter returns more nodes than declared.
+    const label nPrimaryNodes = momentInverters_[0].nNodes();
+
+    if (nPrimaryNodes > nNodes_[0])
+    {
+        return false;
+    }
 
     if (debug)
     {
@@ -605,8 +636,8 @@ bool Foam::multivariateMomentInversions::conditionalGQMOM::setVR
             (
                 x,
                 weights,
-                SMALL,
-                SMALL,
+                scalar(0),
+                VSMALL,
                 solvedNodes,
                 invVRSolved
             )
@@ -743,43 +774,123 @@ bool Foam::multivariateMomentInversions::conditionalGQMOM::cycleAlphaWheeler
               ? max(mean*(1.0 - mean), scalar(0))
               : sqr(mean);
 
-            labelList zeroOrder(nNodes_.size(), 0);
-            labelList secondOrder(nNodes_.size(), 0);
-            secondOrder[dimi] = 2;
+            const scalar localScale = max(varianceScale, scalar(SMALL));
 
-            scalar globalSecondMoment = 0;
-            const scalar globalM0 = mag(moments_(zeroOrder));
-
-            if (globalM0 > smallM0_ && moments_.found(secondOrder))
+            // Local forward round-off bound from the last Vandermonde solve
+            // (dimj = dimi - 1) for conditional moments of order 1 and 2.
+            scalar solveBound = 0;
             {
-                globalSecondMoment = mag(moments_(secondOrder))/globalM0;
+                const label dimj = dimi - 1;
+                labelList posVR(max(1, dimj), 0);
+
+                for (label posi = 0; posi < dimj; posi++)
+                {
+                    posVR[posi] = pos[posi];
+                }
+
+                const labelList& solvedNodes = solvedNodes_[dimj](posVR);
+                const scalarSquareMatrix& invVR = invVR_[dimj](posVR);
+
+                label row = -1;
+
+                forAll(solvedNodes, k)
+                {
+                    if (solvedNodes[k] == pos[dimj])
+                    {
+                        row = k;
+                        break;
+                    }
+                }
+
+                if (row >= 0)
+                {
+                    scalar errM1 = 0;
+                    scalar errM2 = 0;
+                    labelList rhsPos(pos);
+
+                    for (label j = 0; j < solvedNodes.size(); j++)
+                    {
+                        const scalar invEntry = mag(invVR(row, j));
+                        rhsPos[dimj] = j;
+
+                        scalar rhs1 = 0;
+                        scalar rhs2 = 0;
+
+                        if (dimj == 0)
+                        {
+                            labelList posM1(nNodes_.size(), 0);
+                            labelList posM2(nNodes_.size(), 0);
+
+                            for (label mi = 0; mi < rhsPos.size(); mi++)
+                            {
+                                posM1[mi] = rhsPos[mi];
+                                posM2[mi] = rhsPos[mi];
+                            }
+
+                            posM1[dimi] = 1;
+                            posM2[dimi] = 2;
+
+                            const scalar scalePow = pow(primaryScale_, j);
+                            rhs1 = mag(moments_(posM1))/scalePow;
+                            rhs2 = mag(moments_(posM2))/scalePow;
+                        }
+                        else
+                        {
+                            rhsPos[dimi] = 1;
+                            rhs1 = mag(conditionalMoments_[dimi][dimj - 1](rhsPos));
+                            rhsPos[dimi] = 2;
+                            rhs2 = mag(conditionalMoments_[dimi][dimj - 1](rhsPos));
+                        }
+
+                        errM1 += invEntry*rhs1;
+                        errM2 += invEntry*rhs2;
+                    }
+
+                    const scalar solveEps = 100.0*SMALL;
+                    solveBound =
+                        solveEps*(errM2 + 2.0*mag(mean)*errM1)/mag(cm0);
+                }
             }
 
-            // Floor the scale against the unconditional second moment of this
-            // coordinate so Vandermonde cancellation noise at a boundary mean
-            // (e.g. mean = 0 or 1 on [0, 1]) is compared at the scale of the
-            // system right-hand side rather than collapsing to SMALL.
-            const scalar scale = max
-            (
-                max(varianceScale, globalSecondMoment),
-                scalar(SMALL)
-            );
+            const scalar negTolerance =
+                max(varianceTolerance_*localScale, solveBound);
 
-            if (variance < -varianceTolerance_*scale)
+            if (variance < -negTolerance)
             {
                 // Preserve the realizable subset, but distinguish a genuine
                 // violation from round-off in the field diagnostics.
                 beyondMomentSpace_ = true;
-                momentSpaceExcess_ = max(momentSpaceExcess_, -variance/scale);
+                momentSpaceExcess_ =
+                    max
+                    (
+                        momentSpaceExcess_,
+                        -variance/max(localScale, solveBound)
+                    );
             }
 
-            singleNode = variance <= varianceTolerance_*scale;
+            singleNode = variance <= max(varianceTolerance_*localScale, solveBound);
         }
 
         // Fewer than three realizable moments carry no usable variance
         if (!singleNode)
         {
+            momentsToInvert.boundaryTolerance
+            (
+                momentInverters_[dimi].boundaryTolerance()
+            );
+
             singleNode = momentsToInvert.nRealizableMoments(false) < 3;
+
+            if (singleNode && momentsToInvert.boundaryBeyond(false))
+            {
+                beyondMomentSpace_ = true;
+                momentSpaceExcess_ =
+                    max
+                    (
+                        momentSpaceExcess_,
+                        momentsToInvert.boundaryExcess(false)
+                    );
+            }
         }
 
         label nConditionalNodes = 1;
@@ -802,8 +913,12 @@ bool Foam::multivariateMomentInversions::conditionalGQMOM::cycleAlphaWheeler
                     );
             }
 
-            nConditionalNodes =
-                min(momentInverters_[dimi].nNodes(), nNodes_[dimi]);
+            nConditionalNodes = momentInverters_[dimi].nNodes();
+
+            if (nConditionalNodes > nNodes_[dimi])
+            {
+                return false;
+            }
 
             if (nConditionalNodes > 0)
             {

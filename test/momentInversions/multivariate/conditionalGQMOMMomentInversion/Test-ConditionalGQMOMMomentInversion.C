@@ -85,6 +85,36 @@ mappedList<scalar> reconstructMoments
 }
 
 
+void checkRelativeMomentConservation
+(
+    const mappedList<scalar>& reconstructed,
+    const multivariateMomentSet& expected,
+    const labelListList& momentOrders,
+    const scalar relTol,
+    const word& labelName
+)
+{
+    forAll(momentOrders, mi)
+    {
+        const labelList& order = momentOrders[mi];
+        const scalar expVal = expected(order);
+        const scalar recVal = reconstructed(order);
+        const scalar relErr =
+            mag(recVal - expVal)/max(mag(expVal), scalar(SMALL));
+
+        if (relErr > relTol)
+        {
+            FatalErrorInFunction
+                << labelName << ": moment " << order
+                << " relative error " << relErr
+                << " exceeds tolerance " << relTol
+                << " (expected " << expVal << ", reconstructed " << recVal
+                << ")." << exit(FatalError);
+        }
+    }
+}
+
+
 void testScaledPrimaryAndConditionalGauss()
 {
     Info<< "Checking scaled primary RPlus + conditional ZeroOne Gauss" << endl;
@@ -164,7 +194,7 @@ void testScaledPrimaryAndConditionalGauss()
         reconstructMoments(inverter, momentOrders, nodeIndexes)
     );
 
-    checkMomentConservation
+    checkRelativeMomentConservation
     (
         reconstructed,
         moments,
@@ -302,7 +332,7 @@ void testConditionalBetaGQMOM()
         reconstructMoments(inverter, momentOrders, nodeIndexes)
     );
 
-    checkMomentConservation
+    checkRelativeMomentConservation
     (
         reconstructed,
         moments,
@@ -391,7 +421,7 @@ void testZeroVarianceFallbackAndClipping()
         reconstructMoments(inverter, momentOrders, nodeIndexes)
     );
 
-    checkMomentConservation
+    checkRelativeMomentConservation
     (
         reconstructed,
         moments,
@@ -479,7 +509,7 @@ void testZeroVarianceFallbackAndClipping()
             reconstructMoments(inverter, momentOrders, nodeIndexes)
         );
 
-        checkMomentConservation
+        checkRelativeMomentConservation
         (
             boundaryReconstructed,
             boundaryMoments,
@@ -487,6 +517,334 @@ void testZeroVarianceFallbackAndClipping()
             1e-10,
             "conditionalGQMOM boundary-mean (x = 0)"
         );
+    }
+
+    // All-zero vacuum moment set must return true with zero weights
+    {
+        multivariateMomentSet zeroMoments(moments);
+
+        forAll(zeroMoments, mi)
+        {
+            zeroMoments[mi] = 0.0;
+        }
+
+        if (!inverter.invert(zeroMoments) || inverter.beyondMomentSpace())
+        {
+            FatalErrorInFunction
+                << "All-zero vacuum moment set was rejected."
+                << exit(FatalError);
+        }
+
+        forAll(nodeIndexes, ni)
+        {
+            if (inverter.weights()(nodeIndexes[ni]) != 0.0)
+            {
+                FatalErrorInFunction
+                    << "All-zero vacuum moment set produced nonzero weight."
+                    << exit(FatalError);
+            }
+        }
+
+        // Zero mass with nonzero higher mixed moment must still be rejected
+        zeroMoments({0, 1}) = 1.0;
+
+        if (inverter.invert(zeroMoments))
+        {
+            FatalErrorInFunction
+                << "Zero mass with nonzero higher moment was accepted."
+                << exit(FatalError);
+        }
+    }
+
+    // ZeroOne conditional moments (1, 0.5, 0.6, 0.7) have positive variance
+    // but violate m2 <= m1 and must report beyondMomentSpace() == true
+    {
+        const labelListList singlePrimOrders
+        ({
+            {0, 0}, {1, 0},
+            {0, 1}, {0, 2}, {0, 3}
+        });
+        const labelListList singlePrimNodes({{0, 0}, {0, 1}});
+
+        multivariateMomentSet z1Bad
+        (
+            singlePrimOrders.size(),
+            singlePrimOrders,
+            List<supportType>({supportType::RPlus, supportType::ZeroOne}),
+            SMALL,
+            SMALL
+        );
+        z1Bad({0, 0}) = 1.0;
+        z1Bad({1, 0}) = 1.0;
+        z1Bad({0, 1}) = 0.5;
+        z1Bad({0, 2}) = 0.6;
+        z1Bad({0, 3}) = 0.7;
+
+        dictionary z1Dict
+        (
+            IStringStream
+            (
+                "supports (RPlus ZeroOne);"
+                "basicQuadrature0 { univariateMomentInversion Gauss; }"
+                "basicQuadrature1 { univariateMomentInversion Gauss; }"
+            )()
+        );
+
+        multivariateMomentInversions::conditionalGQMOM z1Inverter
+        (
+            z1Dict, singlePrimOrders, singlePrimNodes, velocityIndexes
+        );
+
+        if (!z1Inverter.invert(z1Bad) || !z1Inverter.beyondMomentSpace())
+        {
+            FatalErrorInFunction
+                << "ZeroOne conditional m2 > m1 failed to flag "
+                << "beyondMomentSpace()." << exit(FatalError);
+        }
+    }
+
+    // Outlier branch at large secondary abscissa must neither collapse a
+    // realizable main branch nor mask a genuine negative variance on it
+    {
+        const labelListList rOrders
+        ({
+            {0, 0}, {1, 0}, {2, 0}, {3, 0},
+            {0, 1}, {1, 1},
+            {0, 2}, {1, 2}
+        });
+        const labelListList rNodes({{0, 0}, {0, 1}, {1, 0}, {1, 1}});
+
+        const scalar wMain = 1.0 - 1e-6;
+        const scalar wOut = 1e-6;
+        const scalar LMain = 1.0;
+        const scalar LOut = 2.0;
+
+        multivariateMomentSet rMoments
+        (
+            rOrders.size(),
+            rOrders,
+            List<supportType>({supportType::RPlus, supportType::R}),
+            SMALL,
+            SMALL
+        );
+
+        forAll(rOrders, mi)
+        {
+            const label p = rOrders[mi][0];
+            const label q = rOrders[mi][1];
+            const scalar mMain =
+                0.5*wMain*pow(LMain, p)*(pow(0.0, q) + pow(0.1, q));
+            const scalar mOut = wOut*pow(LOut, p)*pow(1e6, q);
+            rMoments(rOrders[mi]) = mMain + mOut;
+        }
+
+        dictionary rDict
+        (
+            IStringStream
+            (
+                "supports (RPlus R);"
+                "basicQuadrature0 { univariateMomentInversion Gauss; }"
+                "basicQuadrature1"
+                "{"
+                "    univariateMomentInversion GQMOM;"
+                "    nAdditionalQuadraturePoints 1;"
+                "}"
+            )()
+        );
+
+        multivariateMomentInversions::conditionalGQMOM rInverter
+        (
+            rDict, rOrders, rNodes, velocityIndexes
+        );
+
+        if (!rInverter.invert(rMoments) || rInverter.beyondMomentSpace())
+        {
+            FatalErrorInFunction
+                << "Outlier-branch realizable test failed or flagged "
+                << "beyondMomentSpace()." << exit(FatalError);
+        }
+
+        // Branch 0 must retain both distinct nodes (0 and 0.1)
+        const scalar w00 = rInverter.weights()({0, 0});
+        const scalar w01 = rInverter.weights()({0, 1});
+
+        if (w00 <= 0.4 || w01 <= 0.4)
+        {
+            FatalErrorInFunction
+                << "Outlier branch collapsed main branch variance: w00="
+                << w00 << ", w01=" << w01 << exit(FatalError);
+        }
+
+        // A genuine negative variance (-0.0025) on branch 0 must be flagged
+        multivariateMomentSet rNeg(rMoments);
+        rNeg({0, 2}) -= wMain*0.005;
+        rNeg({1, 2}) -= wMain*LMain*0.005;
+
+        if (!rInverter.invert(rNeg) || !rInverter.beyondMomentSpace())
+        {
+            FatalErrorInFunction
+                << "Genuine negative variance (-0.0025) was masked by "
+                << "outlier branch." << exit(FatalError);
+        }
+    }
+
+    // GaussRadau fixed primary endpoint must stay in physical coordinates
+    {
+        const labelListList radauOrders
+        ({
+            {0, 0}, {1, 0}, {2, 0},
+            {0, 1}, {1, 1}
+        });
+        const labelListList radauNodes({{0, 0}, {1, 0}});
+
+        const scalar wA = 0.4;
+        const scalar wB = 0.6;
+        const scalar LA = 1.0e-4;
+        const scalar LB = 3.0e-4;
+
+        multivariateMomentSet radauMoments
+        (
+            radauOrders.size(),
+            radauOrders,
+            List<supportType>({supportType::RPlus, supportType::ZeroOne}),
+            SMALL,
+            SMALL
+        );
+        radauMoments({0, 0}) = wA + wB;
+        radauMoments({1, 0}) = wA*LA + wB*LB;
+        radauMoments({2, 0}) = wA*sqr(LA) + wB*sqr(LB);
+        radauMoments({0, 1}) = wA*0.2 + wB*0.8;
+        radauMoments({1, 1}) = wA*LA*0.2 + wB*LB*0.8;
+
+        dictionary radauDict
+        (
+            IStringStream
+            (
+                "supports (RPlus ZeroOne);"
+                "basicQuadrature0"
+                "{"
+                "    univariateMomentInversion GaussRadau;"
+                "    minKnownAbscissa 1e-4;"
+                "}"
+                "basicQuadrature1 { univariateMomentInversion Gauss; }"
+            )()
+        );
+
+        multivariateMomentInversions::conditionalGQMOM radauInverter
+        (
+            radauDict, radauOrders, radauNodes, velocityIndexes
+        );
+
+        if (!radauInverter.invert(radauMoments))
+        {
+            FatalErrorInFunction
+                << "GaussRadau primary inversion failed." << exit(FatalError);
+        }
+
+        const scalar L0Inv = radauInverter.abscissae()({0, 0})[0];
+        const scalar L1Inv = radauInverter.abscissae()({1, 0})[0];
+
+        if
+        (
+            min(mag(L0Inv - LA), mag(L1Inv - LA)) > 1e-10*LA
+        )
+        {
+            FatalErrorInFunction
+                << "GaussRadau fixed abscissa was distorted by scaling: "
+                << L0Inv << ", " << L1Inv << exit(FatalError);
+        }
+    }
+
+    // 3 conditional moments with 1 declared conditional node (zero variance)
+    // must not abort due to conditionalMoments_ sizing
+    {
+        const labelListList oneCondOrders
+        ({
+            {0, 0}, {1, 0},
+            {0, 1}, {0, 2}
+        });
+        const labelListList oneCondNodes({{0, 0}});
+
+        multivariateMomentSet oneCondMoments
+        (
+            oneCondOrders.size(),
+            oneCondOrders,
+            List<supportType>({supportType::RPlus, supportType::ZeroOne}),
+            SMALL,
+            SMALL
+        );
+        oneCondMoments({0, 0}) = 1.0;
+        oneCondMoments({1, 0}) = 1e-4;
+        oneCondMoments({0, 1}) = 0.4;
+        oneCondMoments({0, 2}) = 0.16;
+
+        dictionary oneCondDict
+        (
+            IStringStream
+            (
+                "supports (RPlus ZeroOne);"
+                "basicQuadrature0 { univariateMomentInversion Gauss; }"
+                "basicQuadrature1 { univariateMomentInversion Gauss; }"
+            )()
+        );
+
+        multivariateMomentInversions::conditionalGQMOM oneCondInverter
+        (
+            oneCondDict, oneCondOrders, oneCondNodes, velocityIndexes
+        );
+
+        if (!oneCondInverter.invert(oneCondMoments))
+        {
+            FatalErrorInFunction
+                << "Single-node conditional zero-variance state with 3 "
+                << "conditional moments failed." << exit(FatalError);
+        }
+    }
+
+    // Exceeding declared primary node capacity must return false
+    {
+        const labelListList capOrders
+        ({
+            {0, 0}, {1, 0}, {2, 0}, {3, 0},
+            {0, 1}
+        });
+        const labelListList capNodes({{0, 0}});
+
+        multivariateMomentSet capMoments
+        (
+            capOrders.size(),
+            capOrders,
+            List<supportType>({supportType::RPlus, supportType::ZeroOne}),
+            SMALL,
+            SMALL
+        );
+        capMoments({0, 0}) = 1.0;
+        capMoments({1, 0}) = 0.5*1.0 + 0.5*2.0;
+        capMoments({2, 0}) = 0.5*1.0 + 0.5*4.0;
+        capMoments({3, 0}) = 0.5*1.0 + 0.5*8.0;
+        capMoments({0, 1}) = 0.5;
+
+        dictionary capDict
+        (
+            IStringStream
+            (
+                "supports (RPlus ZeroOne);"
+                "basicQuadrature0 { univariateMomentInversion Gauss; }"
+                "basicQuadrature1 { univariateMomentInversion Gauss; }"
+            )()
+        );
+
+        multivariateMomentInversions::conditionalGQMOM capInverter
+        (
+            capDict, capOrders, capNodes, velocityIndexes
+        );
+
+        if (capInverter.invert(capMoments))
+        {
+            FatalErrorInFunction
+                << "Inversion silently truncated primary nodes exceeding "
+                << "declared capacity." << exit(FatalError);
+        }
     }
 
     // Unrealizable primary moments (negative first moment on RPlus) must

@@ -266,8 +266,10 @@ int main(int argc, char *argv[])
     // 5. Advance half period at Co = 0.5 and verify conservation + realizability
     const scalar dtHalf = 0.5*dx/U0;
     maxConservationErr = 0.0;
+    scalar maxReconstructionErr = 0.0;
     bool allRealizable = true;
     bool boundsOk = true;
+    scalarList savedCellMoments(moments.size(), 0.0);
 
     for (label step = 0; step < nCells; step++)
     {
@@ -289,9 +291,29 @@ int main(int argc, char *argv[])
 
         for (label celli = 0; celli < nCells; celli++)
         {
+            forAll(moments, mi)
+            {
+                savedCellMoments[mi] = moments[mi][celli];
+            }
+
             if (!quadrature.updateLocalQuadrature(celli, false))
             {
                 allRealizable = false;
+            }
+            else
+            {
+                forAll(moments, mi)
+                {
+                    const scalar relErr =
+                        mag(moments[mi][celli] - savedCellMoments[mi])
+                       /max(mag(savedCellMoments[mi]), SMALL);
+                    maxReconstructionErr = max(maxReconstructionErr, relErr);
+                }
+            }
+
+            forAll(moments, mi)
+            {
+                moments[mi][celli] = savedCellMoments[mi];
             }
 
             const mappedPtrList<volScalarNode>& nodes = quadrature.nodes();
@@ -310,6 +332,11 @@ int main(int argc, char *argv[])
                 }
             }
         }
+
+        forAll(moments, mi)
+        {
+            moments[mi].correctBoundaryConditions();
+        }
     }
 
     check
@@ -319,6 +346,12 @@ int main(int argc, char *argv[])
         "maxErr=" + Foam::name(maxConservationErr)
     );
     check("realizability preserved at Co=0.5", allRealizable);
+    check
+    (
+        "local moment reconstruction preserved at Co=0.5 (<= 1e-10)",
+        maxReconstructionErr <= 1e-10,
+        "maxErr=" + Foam::name(maxReconstructionErr)
+    );
     check("node abscissae stay in (RPlus, ZeroOne) at Co=0.5", boundsOk);
 
     if (nFailed > 0)
