@@ -34,8 +34,10 @@ Description
     with a multivariate moment inversion, selected and set up by the
     basicMultivariateMomentInversion dictionary of the quadrature: the
     closures of velocities (CHyQMOM, CHyQMOMPlus), of a size and velocities
-    (sizeCHyQMOM) and of conditional means (conditionalMeans, monoKinetic).
-    The dimensions need not be velocities.
+    (sizeCHyQMOM), of conditional means (conditionalMeans, monoKinetic), and
+    of conditional quadratures (conditional, conditionalGQMOM). The
+    dimensions need not be velocities, and both velocity and scalar moment
+    field sets are inverted.
 
     Selected as basicMultivariateFieldMomentInversion. The legacy names
     basicVelocityFieldMomentInversion and, for its dictionary,
@@ -92,6 +94,19 @@ class basicMultivariateFieldMomentInversion
 
         //- Return the moment set used to invert a single cell or face,
         //  allocating it on first use
+        multivariateMomentSet& localMomentSet
+        (
+            const label nMoments,
+            const List<supportType>& supports
+        );
+
+        //- Return the moment set for a scalar moment field set
+        multivariateMomentSet& localMomentSet
+        (
+            const volScalarMomentFieldSet& moments
+        );
+
+        //- Return the moment set for a velocity moment field set
         multivariateMomentSet& localMomentSet
         (
             const volVelocityMomentFieldSet& moments

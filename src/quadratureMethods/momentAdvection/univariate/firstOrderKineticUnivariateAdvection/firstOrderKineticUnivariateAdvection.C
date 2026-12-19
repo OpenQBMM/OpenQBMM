@@ -29,6 +29,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "firstOrderKineticUnivariateAdvection.H"
+#include "basicMultivariateFieldMomentInversion.H"
 #include "addToRunTimeSelectionTable.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -69,7 +70,9 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         nodesNei_,
         nDimensions_,
         moments_.indexes(),
-        List<supportType>(1, support)
+        nDimensions_ == 1
+      ? List<supportType>(1, support)
+      : moments_.supports()
     ),
     momentsOwn_
     (
@@ -78,11 +81,19 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         nodesOwn_,
         nDimensions_,
         moments_.indexes(),
-        List<supportType>(1, support)
+        nDimensions_ == 1
+      ? List<supportType>(1, support)
+      : moments_.supports()
     ),
     momentFieldInverter_()
 {
-    if (nMoments_ % 2 == 0)
+    // A quadrature of more than one dimension is rebuilt on the faces with
+    // all of its nodes
+    if (nDimensions_ > 1)
+    {
+        nNodes_ = quadrature.nodeIndexes().size();
+    }
+    else if (nMoments_ % 2 == 0)
     {
         nNodes_ = nMoments_/2;
     }
@@ -126,13 +137,16 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
     mappedPtrList<surfaceScalarNode>& nodesNei = nodesNei_();
     mappedPtrList<surfaceScalarNode>& nodesOwn = nodesOwn_();
 
-    PtrList<dimensionSet> abscissaDimensions(1);
+    PtrList<dimensionSet> abscissaDimensions(nDimensions_);
 
-    abscissaDimensions.set
-    (
-        0,
-        new dimensionSet(moments_(1).dimensions()/moments_(0).dimensions())
-    );
+    forAll(abscissaDimensions, dimi)
+    {
+        abscissaDimensions.set
+        (
+            dimi,
+            new dimensionSet(moments_.abscissaDimensions(dimi))
+        );
+    }
 
     // Populating nodes and interpolated nodes
     forAll(nodes, nodei)
@@ -177,7 +191,7 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         );
     }
 
-    // Setting face values of moments
+    // Setting face values of moments, by position in the set
     forAll(momentsNei_, momenti)
     {
         momentsNei_.set
@@ -186,9 +200,9 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
             new surfaceScalarMoment
             (
                 name_,
-                moments_(momenti).cmptOrders(),
+                moments_[momenti].cmptOrders(),
                 nodesNei_,
-                fvc::interpolate(moments_(momenti)),
+                fvc::interpolate(moments_[momenti]),
                 "Nei"
             )
         );
@@ -199,9 +213,9 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
             new surfaceScalarMoment
             (
                 name_,
-                moments_(momenti).cmptOrders(),
+                moments_[momenti].cmptOrders(),
                 nodesOwn_,
-                fvc::interpolate(moments_(momenti)),
+                fvc::interpolate(moments_[momenti]),
                 "Own"
             )
         );
@@ -210,17 +224,45 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
     // The inverter reads the dictionary the scheme was selected from, not
     // the momentAdvection entry of the quadrature: they are the same in a
     // case, but not for a scheme built from another dictionary
-    momentFieldInverter_.reset
-    (
-        new basicFieldMomentInversion
+    if (nDimensions_ == 1)
+    {
+        momentFieldInverter_.reset
         (
-            dict,
-            moments_[0].mesh(),
-            quadrature.momentOrders(),
-            quadrature.nodeIndexes(),
-            nodes_()[0].velocityIndexes()
-        )
-    );
+            new basicFieldMomentInversion
+            (
+                dict,
+                moments_[0].mesh(),
+                quadrature.momentOrders(),
+                quadrature.nodeIndexes(),
+                nodes_()[0].velocityIndexes()
+            )
+        );
+    }
+    else
+    {
+        // A quadrature of more than one dimension is inverted with the
+        // multivariate inversion of that dictionary, or with that of the
+        // quadrature where the scheme does not give one of its own
+        const dictionary& inversionDict =
+            (
+                dict.found("basicMultivariateMomentInversion")
+             || dict.found("basicVelocityMomentInversion")
+            )
+          ? dict
+          : static_cast<const dictionary&>(quadrature);
+
+        momentFieldInverter_.reset
+        (
+            new basicMultivariateFieldMomentInversion
+            (
+                inversionDict,
+                moments_[0].mesh(),
+                quadrature.momentOrders(),
+                quadrature.nodeIndexes(),
+                labelList(1, -1)
+            )
+        );
+    }
 }
 
 
@@ -314,7 +356,7 @@ void Foam::univariateAdvection::firstOrderKinetic::update()
 
     forAll(divMoments_, divi)
     {
-        divMoments_(divi) =
+        divMoments_[divi] =
             fvc::surfaceIntegrate
             (
                 momentsNei_[divi]*min(phi_, zeroPhi)
