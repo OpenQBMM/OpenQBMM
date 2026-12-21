@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -56,11 +57,11 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Miura::Miura
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    partitionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    partitionControlled(dict, mesh, solute, impurity),
     kappa1_(readPositive(dict, "kappa1")),
     kappa2_(readPositive(dict, "kappa2")),
     kappa3_(readPositive(dict, "kappa3")),
@@ -68,15 +69,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Miura::Miura
     betaH_(readPositive(dict, "betaH")),
     betaI_(readPositive(dict, "betaI")),
     lambda0_(readPositive(dict, "lambda0"))
-{
-    correct();
-}
+{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Miura::partitionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Miura::partitionCoefficient
 (
     const label celli,
     const scalar

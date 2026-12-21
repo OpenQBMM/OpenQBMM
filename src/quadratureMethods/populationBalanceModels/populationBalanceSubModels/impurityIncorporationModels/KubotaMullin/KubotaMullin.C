@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,6 +28,7 @@ License
 
 #include "KubotaMullin.H"
 #include "addToRunTimeSelectionTable.H"
+#include "physicoChemicalConstants.H"
 #include <cmath>
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -52,36 +54,45 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::KubotaMullin::KubotaMullin
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+KubotaMullin::KubotaMullin
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    adsorptionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    adsorptionControlled(dict, mesh, solute, impurity),
     K_(readDimensioned(dict, "K", inv(dimDensity))),
+    deltaG_(dict.getOrDefault<scalar>("deltaG", 0)),
     beta_(readDimensioned(dict, "beta", dimTemperature))
-{
-    correct();
-}
+{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::KubotaMullin::calcCoverage
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+KubotaMullin::calcCoverage
 (
     const label celli
 ) const
 {
-    return langmuir(K_, impurityConcentration(celli));
+    const scalar K =
+        K_
+       *exp
+        (
+            deltaG_/(constant::physicoChemical::R.value()*temperature(celli))
+        );
+
+    return langmuir(K, impurityConcentration(celli));
 }
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::KubotaMullin::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+KubotaMullin::calcGrowthFactor
 (
     const label celli,
     const scalar coverage

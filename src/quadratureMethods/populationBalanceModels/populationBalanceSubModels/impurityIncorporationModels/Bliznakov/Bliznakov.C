@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -52,15 +53,16 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::Bliznakov::Bliznakov
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Bliznakov::Bliznakov
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    adsorptionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    adsorptionControlled(dict, mesh, solute, impurity),
     K_(readDimensioned(dict, "K", inv(dimDensity))),
     limitingGrowthRatio_(readNonNegative(dict, "limitingGrowthRatio"))
 {
@@ -70,15 +72,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Bliznakov::Blizna
             << "limitingGrowthRatio = G_R/G_0 must lie in [0, 1], but is "
             << limitingGrowthRatio_ << exit(FatalIOError);
     }
-
-    correct();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Bliznakov::calcCoverage
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Bliznakov::calcCoverage
 (
     const label celli
 ) const
@@ -88,7 +89,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Bliznakov::calcCo
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Bliznakov::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Bliznakov::calcGrowthFactor
 (
     const label,
     const scalar coverage

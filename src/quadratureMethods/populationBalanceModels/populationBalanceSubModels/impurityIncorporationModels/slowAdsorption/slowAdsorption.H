@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,7 +25,8 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption
+    Foam::populationBalanceSubModels::impurityIncorporationModels::
+    slowAdsorption
 
 Description
     Slow adsorption after F. Fevotte and G. Fevotte (Chem. Eng. Sci. 65
@@ -93,8 +95,6 @@ class slowAdsorption
         //- Coverage of the crystals in a cell
         volScalarField thetaC_;
 
-        //- Time index of the last coverage update
-        label lastTimeIndex_;
 
 
 protected:
@@ -119,13 +119,14 @@ public:
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         slowAdsorption
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 
@@ -135,8 +136,8 @@ public:
 
     // Member Functions
 
-        //- Advance the coverage once per time step and update the fields
-        virtual void correct() override;
+        //- Advance the coverage over the time step
+        virtual void preUpdate() override;
 };
 
 

@@ -80,11 +80,13 @@ class univariatePopulationBalance
 :
     public univariatePDFTransportModel,
     public populationBalanceModel,
-    private realizableOdeSolver<volScalarMoment, volScalarNode>
+    protected realizableOdeSolver<volScalarMoment, volScalarNode>
 {
+protected:
+
     typedef realizableOdeSolver<volScalarMoment, volScalarNode> odeType;
 
-    // Private data
+    // Protected data
 
         //- Switch indicating the status of the aggregation model
         Switch aggregation_;
@@ -134,7 +136,10 @@ class univariatePopulationBalance
             Foam::populationBalanceSubModels::soluteExchange
         > soluteExchange_;
 
-    // Private member functions
+        //- Orders of the third moment of the size alone
+        const labelList thirdOrder_;
+
+    // Protected Member Functions
 
         //- Calculate implicit source terms
         virtual tmp<fvScalarMatrix> implicitMomentSource
@@ -164,6 +169,20 @@ class univariatePopulationBalance
             const label celli,
             const scalarQuadratureApproximation& nodes,
             const label environment
+        );
+
+
+        //- The moment of the given orders, a fatal error where the set does not
+        //  hold it
+        const volScalarMoment& moment(const labelList& order) const;
+
+        //- Construct with the size and the coordinates that follow it
+        univariatePopulationBalance
+        (
+            const word& name,
+            const dictionary& dict,
+            const surfaceScalarField& phi,
+            const List<supportType>& supports
         );
 
 

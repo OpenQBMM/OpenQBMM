@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -56,23 +57,22 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::BPS::BPS
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    partitionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    partitionControlled(dict, mesh, solute, impurity),
     keq_(readNonNegative(dict, "keq")),
     deltaB_(readDimensioned(dict, "deltaB", dimLength)),
     D_(readDimensioned(dict, "D", sqr(dimLength)/dimTime, true))
-{
-    correct();
-}
+{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::BPS::effectiveCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+BPS::effectiveCoefficient
 (
     const scalar keq,
     const scalar growthRate,
@@ -90,7 +90,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::BPS::effectiveCoe
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::BPS::partitionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+BPS::partitionCoefficient
 (
     const label,
     const scalar growthRate

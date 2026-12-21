@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -55,15 +56,16 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption::slowAdsorption
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+slowAdsorption::slowAdsorption
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    adsorptionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    adsorptionControlled(dict, mesh, solute, impurity),
     K_(readDimensioned(dict, "K", inv(dimDensity))),
     tau_(readDimensioned(dict, "tau", dimTime, true)),
     alpha_(readNonNegative(dict, "alpha")),
@@ -87,69 +89,55 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption::s
         mesh,
         dimensionedScalar("zero", dimless, 0.0),
         fvPatchFieldBase::zeroGradientType()
-    ),
-    lastTimeIndex_(mesh.time().timeIndex())
-{
-    // The coverage at the start time is the initial condition; it is advanced
-    // from the next time step on.
-    impurityIncorporationModel::correct();
-}
+    )
+{}
 
 
-// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 void
-Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption::correct
-(
-
-)
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+slowAdsorption::preUpdate()
 {
-    const label timeIndex = mesh_.time().timeIndex();
+    const scalar dt = mesh_.time().deltaTValue();
 
-    // correct() is called before the population-balance sources and again
-    // after the species equations; the coverage advances once per time step.
-    if (timeIndex != lastTimeIndex_)
-    {
-        lastTimeIndex_ = timeIndex;
-
-        const scalar dt = mesh_.time().deltaTValue();
-
-        // Explicit first-order upwind transport with the carrier flux
-        const volScalarField advection
+    // Explicit first-order upwind transport with the carrier flux, bounded up
+    // to the Courant number of one the transport of the moments needs
+    const volScalarField advection
+    (
+        fv::gaussConvectionScheme<scalar>
         (
-            fv::gaussConvectionScheme<scalar>
+            mesh_,
+            phi_,
+            tmp<surfaceInterpolationScheme<scalar>>
             (
-                mesh_,
-                phi_,
-                tmp<surfaceInterpolationScheme<scalar>>
-                (
-                    new upwind<scalar>(mesh_, phi_)
-                )
-            ).fvcDiv(phi_, thetaC_)
-          - fvc::div(phi_)*thetaC_
-        );
+                new upwind<scalar>(mesh_, phi_)
+            )
+        ).fvcDiv(phi_, thetaC_)
+      - fvc::div(phi_)*thetaC_
+    );
 
-        // Exact relaxation towards the local equilibrium coverage
-        const scalar relaxed = -std::expm1(-dt/tau_);
+    // Exact relaxation towards the equilibrium coverage, from the coverage at
+    // the start of the step
+    const scalar relaxed = -std::expm1(-dt/tau_);
 
-        forAll(thetaC_, celli)
-        {
-            const scalar transported =
-                min(max(thetaC_[celli] - dt*advection[celli], scalar(0)), scalar(1));
-            const scalar thetaEq = langmuir(K_, impurityConcentration(celli));
+    const scalarField& theta0 = thetaC_.oldTime().primitiveField();
 
-            thetaC_[celli] = transported + (thetaEq - transported)*relaxed;
-        }
+    forAll(thetaC_, celli)
+    {
+        const scalar transported = theta0[celli] - dt*advection[celli];
+        const scalar thetaEq = langmuir(K_, impurityConcentration(celli));
 
-        thetaC_.correctBoundaryConditions();
+        thetaC_[celli] = transported + (thetaEq - transported)*relaxed;
     }
 
-    impurityIncorporationModel::correct();
+    thetaC_.correctBoundaryConditions();
 }
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption::calcCoverage
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+slowAdsorption::calcCoverage
 (
     const label celli
 ) const
@@ -159,7 +147,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption::c
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::slowAdsorption::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+slowAdsorption::calcGrowthFactor
 (
     const label,
     const scalar coverage

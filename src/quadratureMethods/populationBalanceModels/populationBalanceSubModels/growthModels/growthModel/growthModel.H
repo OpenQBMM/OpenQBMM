@@ -156,6 +156,16 @@ public:
             const label environment = 0
         ) const = 0;
 
+        //- Rate of growth of the diameter within the bounds of the model, on
+        //  the diameter, and zero outside
+        inline scalar rate(const scalar d, const label celli) const
+        {
+            return
+                d >= minAbscissa_ && d < maxAbscissa_
+              ? Kg(d, celli)
+              : scalar(0);
+        }
+
         //- Growth source of a moment of a scalar quadrature
         virtual scalar phaseSpaceConvection
         (

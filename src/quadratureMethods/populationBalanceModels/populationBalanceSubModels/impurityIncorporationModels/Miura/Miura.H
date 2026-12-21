@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -50,7 +51,6 @@ Description
         betaH   1.0;
         betaI   1.0;
         lambda0 1.0;        // lambda0/d_h
-        rMax    1e-3;
     \endverbatim
 
 SourceFiles
@@ -118,13 +118,14 @@ public:
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         Miura
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 

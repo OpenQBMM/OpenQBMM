@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -52,26 +53,26 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::CabreraVermilyea::CabreraVermilyea
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+CabreraVermilyea::CabreraVermilyea
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    adsorptionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    adsorptionControlled(dict, mesh, solute, impurity),
     K_(readDimensioned(dict, "K", inv(dimDensity))),
     beta_(readDimensioned(dict, "beta", dimTemperature))
-{
-    correct();
-}
+{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::CabreraVermilyea::calcCoverage
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+CabreraVermilyea::calcCoverage
 (
     const label celli
 ) const
@@ -81,7 +82,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::CabreraVermilyea:
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::CabreraVermilyea::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+CabreraVermilyea::calcGrowthFactor
 (
     const label celli,
     const scalar coverage

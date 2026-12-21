@@ -1,9 +1,0 @@
-subModels/impurityAdsorptionModels/impurityAdsorptionModel/impurityAdsorptionModel.C
-subModels/impurityAdsorptionModels/competitiveAdsorption/competitiveAdsorption.C
-
-crystallizationPopulationBalanceModel/crystallizationPopulationBalanceModel.C
-crysImpurityPopulationBalance/crysImpurityPopulationBalance.C
-crysImpurityPopulationBalanceX/crysImpurityPopulationBalanceX.C
-crysDualImpurityPopulationBalance/crysDualImpurityPopulationBalance.C
-
-LIB = $(FOAM_MODULE_LIBBIN)/libcrystallizationModels

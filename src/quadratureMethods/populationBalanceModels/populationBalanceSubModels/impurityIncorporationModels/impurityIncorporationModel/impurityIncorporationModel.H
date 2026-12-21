@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,30 +28,34 @@ Class
     Foam::populationBalanceSubModels::impurityIncorporationModel
 
 Description
-    Base class for impurity incorporation models used with the normalized
-    impurity coordinate x = r/rMax, where r is the impurity-to-host mass
-    ratio of a crystal.
+    Abstract base class of the laws of the effect of an impurity on a growing
+    crystal and of its incorporation in it. A law gives
 
-    A model supplies the two quantities the population balance needs:
+    - the growth factor f, by which the impurity reduces the rate of growth
+      the crystal has in the pure solution, G = f G_0;
+    - the deposit ratio r, the mass of impurity over that of the crystal in
+      the layer that deposits.
 
-      - growthFactor: f_inh in G_L = G_0 f_inh, the growth inhibition by the
-        impurity;
-      - depositRatio: r_inc, the impurity-to-host mass ratio of newly
-        deposited material, which sets dx/dt = (3 G_L/L)(r_inc/rMax - x).
+    The mother liquor a crystal occludes as it grows adds to the deposit
+    ratio of any law,
 
-    Mother-liquor inclusion can be added to any model through
+    \f[
+        r = r_\mathrm{law} + \epsilon_\mathrm{occ} \frac{C_i}{\rho_c},
+    \f]
+
+    with \f$\epsilon_\mathrm{occ}\f$ the volume of liquor per volume of
+    crystal, C_i the concentration of the impurity and \f$\rho_c\f$ the
+    density of the crystal,
 
     \verbatim
         inclusion
         {
-            epsOcc      1e-4;   // occluded liquor volume per host volume
+            epsOcc      1e-4;
         }
     \endverbatim
 
-    which adds epsOcc*Ci/rhoHost to the deposit ratio.
-
-    These models are separate from impurityAdsorptionModel, which serves the
-    (L, z) population balance.
+    The laws read the concentrations, the temperature and the supersaturation
+    of the stage of the integration they are evaluated at.
 
 SourceFiles
     impurityIncorporationModel.C
@@ -61,8 +66,10 @@ SourceFiles
 #define impurityIncorporationModel_H
 
 #include "dictionary.H"
-#include "runTimeSelectionTables.H"
 #include "volFields.H"
+#include "dimensionedTypes.H"
+#include "runTimeSelectionTables.H"
+#include "soluteExchange.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -72,7 +79,7 @@ namespace populationBalanceSubModels
 {
 
 /*---------------------------------------------------------------------------*\
-               Class impurityIncorporationModel Declaration
+                 Class impurityIncorporationModel Declaration
 \*---------------------------------------------------------------------------*/
 
 class impurityIncorporationModel
@@ -81,22 +88,13 @@ protected:
 
     // Protected data
 
-        //- Model coefficients
-        const dictionary& dict_;
-
-        //- Computational mesh
+        //- Mesh
         const fvMesh& mesh_;
 
-        //- Host crystal density [kg/m3]
-        const scalar rhoHost_;
-
-        //- Volume shape factor of the host-equivalent crystal
-        const scalar volumeShapeFactor_;
-
-        //- Dissolved solute concentration
+        //- Concentration of the solute
         const volScalarField& solute_;
 
-        //- Dissolved impurity concentration
+        //- Concentration of the impurity
         const volScalarField& impurity_;
 
         //- Temperature
@@ -105,36 +103,49 @@ protected:
         //- Relative supersaturation
         const volScalarField& sigma_;
 
-        //- Occluded liquor volume per deposited host volume
-        scalar epsOcc_;
+        //- Density of the crystals
+        const scalar rhoCrystal_;
 
-        //- Surface coverage by the impurity
-        volScalarField coverage_;
-
-        //- Growth inhibition factor
-        volScalarField growthFactor_;
+        //- Volume of the liquor occluded per volume of crystal
+        const scalar epsOcc_;
 
 
     // Protected Member Functions
 
-        //- Non-negative solute concentration in a cell, checked for validity
-        scalar soluteConcentration(const label celli) const;
+        //- Concentration of the solute in a cell, without the round-off below
+        //  zero
+        scalar soluteConcentration(const label celli) const
+        {
+            return max(solute_[celli], scalar(0));
+        }
 
-        //- Non-negative impurity concentration in a cell, checked
-        scalar impurityConcentration(const label celli) const;
+        //- Concentration of the impurity in a cell, without the round-off
+        //  below zero
+        scalar impurityConcentration(const label celli) const
+        {
+            return max(impurity_[celli], scalar(0));
+        }
+
+        //- Temperature in a cell
+        scalar temperature(const label celli) const
+        {
+            return T_[celli];
+        }
 
         //- Langmuir coverage K c/(1 + K c)
-        static scalar langmuir(const scalar K, const scalar c);
+        static scalar langmuir(const scalar K, const scalar c)
+        {
+            return K*c/(1 + K*c);
+        }
 
-        //- Read a finite, non-negative scalar
+        //- Read a scalar that cannot be negative
         static scalar readNonNegative(const dictionary& dict, const word& key);
 
-        //- Read a finite, strictly positive scalar
+        //- Read a scalar that has to be positive
         static scalar readPositive(const dictionary& dict, const word& key);
 
-        //- Read a finite dimensioned coefficient and return its value.
-        //  The value must be positive if strictlyPositive is true and
-        //  non-negative otherwise; signFree skips the sign check.
+        //- Read a coefficient of the given dimensions: positive if
+        //  strictlyPositive, not negative otherwise, of any sign if signFree
         static scalar readDimensioned
         (
             const dictionary& dict,
@@ -144,20 +155,18 @@ protected:
             const bool signFree = false
         );
 
-        //- Temperature in a cell, checked to be positive
-        scalar temperature(const label celli) const;
-
-        //- Surface coverage in a cell
+        //- Fraction of the surface the impurity covers; zero by default
         virtual scalar calcCoverage(const label celli) const;
 
-        //- Growth inhibition factor in a cell for a given coverage
+        //- Growth factor for the given coverage; one by default
         virtual scalar calcGrowthFactor
         (
             const label celli,
             const scalar coverage
         ) const;
 
-        //- Deposit ratio without inclusion
+        //- Deposit ratio of the law, without the liquor occluded, at the rate
+        //  of growth given
         virtual scalar latticeDepositRatio
         (
             const label celli,
@@ -170,6 +179,7 @@ public:
     //- Runtime type information
     TypeName("impurityIncorporationModel");
 
+
     // Declare runtime constructor selection table
     declareRunTimeSelectionTable
     (
@@ -179,37 +189,38 @@ public:
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         ),
-        (dict, mesh, rhoHost, volumeShapeFactor)
+        (dict, mesh, solute, impurity)
     );
 
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         impurityIncorporationModel
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
-        //- Disallow copy construction
+        //- Disallow default bitwise copy construct
         impurityIncorporationModel(const impurityIncorporationModel&) = delete;
 
 
     // Selectors
 
-        //- Select the model named by the entry impurityIncorporationModel
+        //- The law the entry impurityIncorporationModel names
         static autoPtr<impurityIncorporationModel> New
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 
@@ -219,53 +230,32 @@ public:
 
     // Member Functions
 
-        //- Update model state before population-balance source evaluation
-        virtual void preUpdate();
+        //- Advance what the law integrates itself, once per time step before
+        //  the sources are computed; nothing by default
+        virtual void preUpdate()
+        {}
 
-        //- Recalculate the coverage and growth factor fields
-        virtual void correct();
-
-        //- Surface coverage in a cell
+        //- Fraction of the surface of the crystals of a cell the impurity
+        //  covers [-]
         scalar coverage(const label celli) const
         {
-            return coverage_[celli];
+            return calcCoverage(celli);
         }
 
-        //- Growth inhibition factor f_inh in a cell
+        //- Growth factor f in a cell [-]
         scalar growthFactor(const label celli) const
         {
-            return growthFactor_[celli];
+            return calcGrowthFactor(celli, calcCoverage(celli));
         }
 
-        //- Impurity-to-host mass ratio of newly deposited material for a
-        //  crystal growing at growthRate (inhibition included)
+        //- Deposit ratio r in a cell for crystals that grow at the rate given,
+        //  the impurity taken into account [-]
         scalar depositRatio(const label celli, const scalar growthRate) const;
-
-        //- Upper bound of the deposit ratio used to normalize x
-        virtual scalar rMax() const = 0;
-
-        //- Normalized deposit composition r_inc/rMax
-        scalar thetaE(const label celli, const scalar growthRate) const
-        {
-            return depositRatio(celli, growthRate)/rMax();
-        }
-
-        //- Dissolved solute concentration field
-        const volScalarField& solute() const
-        {
-            return solute_;
-        }
-
-        //- Dissolved impurity concentration field
-        const volScalarField& impurity() const
-        {
-            return impurity_;
-        }
 
 
     // Member Operators
 
-        //- Disallow assignment
+        //- Disallow default bitwise assignment
         void operator=(const impurityIncorporationModel&) = delete;
 };
 

@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -47,15 +48,16 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::adsorptionControlled::adsorptionControlled
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+adsorptionControlled::adsorptionControlled
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    impurityIncorporationModel(dict, mesh, rhoHost, volumeShapeFactor),
+    impurityIncorporationModel(dict, mesh, solute, impurity),
     eta_(readNonNegative(dict, "eta")),
     rhoi_(readNonNegative(dict, "rhoi")),
     surfaceFactor_
@@ -66,29 +68,17 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::adsorptionControl
             constant::mathematical::pi
         )
     ),
-    C_(eta_*rhoi_*surfaceFactor_/(3.0*rhoHost*volumeShapeFactor)),
-    rMax_(dict.lookupOrDefault<scalar>("rMax", C_))
+    C_
+    (
+        eta_*rhoi_*surfaceFactor_
+       /(3*solute.rhoCrystal()*solute.shapeFactor())
+    )
 {
-    if (!std::isfinite(surfaceFactor_) || surfaceFactor_ < 0)
+    if (surfaceFactor_ < 0)
     {
         FatalIOErrorInFunction(dict)
-            << "surfaceFactor must be finite and non-negative, but is "
-            << surfaceFactor_ << exit(FatalIOError);
-    }
-
-    if (!(C_ > 0))
-    {
-        FatalIOErrorInFunction(dict)
-            << "The deposit ratio at full coverage, eta*rhoi*surfaceFactor"
-            << "/(3 rhoHost kv) = " << C_ << ", must be positive."
+            << "The entry surfaceFactor cannot be negative." << nl
             << exit(FatalIOError);
-    }
-
-    if (!std::isfinite(rMax_) || rMax_ < C_*(1.0 - ROOTSMALL))
-    {
-        FatalIOErrorInFunction(dict)
-            << "rMax = " << rMax_ << " must not be smaller than the deposit "
-            << "ratio at full coverage, " << C_ << exit(FatalIOError);
     }
 }
 
@@ -96,13 +86,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::adsorptionControl
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::adsorptionControlled::latticeDepositRatio
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+adsorptionControlled::latticeDepositRatio
 (
     const label celli,
     const scalar
 ) const
 {
-    return C_*coverage_[celli];
+    return C_*coverage(celli);
 }
 
 

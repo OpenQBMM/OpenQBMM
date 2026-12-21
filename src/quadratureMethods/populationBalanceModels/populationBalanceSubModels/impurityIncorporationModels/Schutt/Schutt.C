@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,6 +28,7 @@ License
 
 #include "Schutt.H"
 #include "addToRunTimeSelectionTable.H"
+#include "physicoChemicalConstants.H"
 #include <cmath>
 #include "BPS.H"
 
@@ -57,11 +59,11 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Schutt::Schutt
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    partitionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    partitionControlled(dict, mesh, solute, impurity),
     xHsat_(readPositive(dict, "xHsat")),
     xIsat_(readPositive(dict, "xIsat")),
     deltaH_(readScalar(dict.lookup("deltaH"))),
@@ -74,21 +76,19 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Schutt::Schutt
             << "deltaH must be finite, but is " << deltaH_
             << exit(FatalIOError);
     }
-
-    correct();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Schutt::equilibriumCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Schutt::equilibriumCoefficient
 (
     const label celli
 ) const
 {
-    // Universal gas constant [J/(mol K)]
-    const scalar Rgas = 8.314462618;
+    const scalar Rgas = constant::physicoChemical::R.value();
 
     return
         xHsat_/xIsat_
@@ -97,7 +97,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Schutt::equilibri
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Schutt::partitionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Schutt::partitionCoefficient
 (
     const label celli,
     const scalar growthRate

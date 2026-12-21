@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -39,10 +40,16 @@ Description
     Used with coolCrysBCFGrowth or coolCrysBirthSpreadGrowth it gives the
     laws of Kubota, Yokota and Mullin (J. Cryst. Growth 182 (1997) 86).
 
+    The constant K may depend on the temperature, K exp(deltaG/(R T)): with
+    K = k_ads,0/(k_des,0 rhoSolvent) and deltaG = deltaG_des - deltaG_ads it
+    is that of Borsos et al. (Cryst. Growth Des. 16 (2016) 555), the
+    concentration in the solution being per mass of solvent there.
+
     \verbatim
         impurityIncorporationModel KubotaMullin;
         K       K [-1 3 0 0 0 0 0] 80;
         beta    beta [0 0 0 1 0 0 0] 4.6;
+        deltaG  0;              // optional [J/mol]
     \endverbatim
 
 SourceFiles
@@ -77,6 +84,9 @@ class KubotaMullin
         //- Langmuir constant of the impurity [m3/kg]
         scalar K_;
 
+        //- Energy of the dependence of K on the temperature [J/mol]
+        scalar deltaG_;
+
         //- Effectiveness parameter beta = gamma a/(kB Ls) [K]
         scalar beta_;
 
@@ -103,13 +113,14 @@ public:
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         KubotaMullin
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 

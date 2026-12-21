@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -46,16 +47,16 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled::partitionControlled
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+partitionControlled::partitionControlled
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    impurityIncorporationModel(dict, mesh, rhoHost, volumeShapeFactor),
-    rMax_(readPositive(dict, "rMax")),
+    impurityIncorporationModel(dict, mesh, solute, impurity),
     inhibition_()
 {
     if (dict.found("inhibitionModel"))
@@ -64,8 +65,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControll
         (
             dict.subDict("inhibitionModel"),
             mesh,
-            rhoHost,
-            volumeShapeFactor
+            solute,
+            impurity
         );
     }
 }
@@ -74,7 +75,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControll
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled::concentrationRatio
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+partitionControlled::concentrationRatio
 (
     const label celli
 ) const
@@ -86,7 +88,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControll
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled::calcCoverage
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+partitionControlled::calcCoverage
 (
     const label celli
 ) const
@@ -96,7 +99,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControll
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+partitionControlled::calcGrowthFactor
 (
     const label celli,
     const scalar
@@ -107,7 +111,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControll
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled::latticeDepositRatio
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+partitionControlled::latticeDepositRatio
 (
     const label celli,
     const scalar growthRate
@@ -121,17 +126,13 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControll
 
 
 void
-Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled::correct
-(
-
-)
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+partitionControlled::preUpdate()
 {
     if (inhibition_)
     {
-        inhibition_->correct();
+        inhibition_->preUpdate();
     }
-
-    impurityIncorporationModel::correct();
 }
 
 

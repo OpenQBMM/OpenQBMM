@@ -82,7 +82,14 @@ Foam::PDFTransportModels::mixingModels::turbulentMixing::turbulentMixing
     const surfaceScalarField& phi
 )
 :
-    univariatePDFTransportModel(name, dict, phi.mesh(), phi, supportType::ZeroOne),
+    univariatePDFTransportModel
+    (
+        name,
+        dict,
+        phi.mesh(),
+        phi,
+        List<supportType>(1, supportType::ZeroOne)
+    ),
     mixingModel(name, dict, phi),
     odeType(phi.mesh(), dict),
     name_(name),

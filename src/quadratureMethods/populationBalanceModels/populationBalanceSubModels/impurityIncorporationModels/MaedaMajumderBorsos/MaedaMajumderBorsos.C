@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -52,15 +53,16 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBorsos::MaedaMajumderBorsos
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+MaedaMajumderBorsos::MaedaMajumderBorsos
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    partitionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    partitionControlled(dict, mesh, solute, impurity),
     Ke_(readNonNegative(dict, "Ke")),
     Gmin_(readDimensioned(dict, "Gmin", dimLength/dimTime, true)),
     km0_(readDimensioned(dict, "km0", dimLength/dimTime, true)),
@@ -80,15 +82,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBors
             << "partitionScale must be finite and non-negative, but is "
             << partitionScale_ << exit(FatalIOError);
     }
-
-    correct();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBorsos::massTransferCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+MaedaMajumderBorsos::massTransferCoefficient
 (
     const scalar growthRate
 ) const
@@ -103,7 +104,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBors
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBorsos::distributionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+MaedaMajumderBorsos::distributionCoefficient
 (
     const scalar growthRate
 ) const
@@ -117,12 +119,13 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBors
         Gmin_*massTransferCoefficient(growthRate)
        /(growthRate*massTransferCoefficient(Gmin_));
 
-    return min(max(1.0 - (1.0 - Ke_)*Foam::sqrt(e), scalar(0)), scalar(1));
+    return max(1.0 - (1.0 - Ke_)*Foam::sqrt(e), scalar(0));
 }
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBorsos::partitionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+MaedaMajumderBorsos::partitionCoefficient
 (
     const label,
     const scalar growthRate
@@ -133,7 +136,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBors
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBorsos::latticeDepositRatio
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+MaedaMajumderBorsos::latticeDepositRatio
 (
     const label celli,
     const scalar growthRate

@@ -71,7 +71,7 @@ wmakeStatus univariateMomentAdvection/setMoments2D
 wmakeStatus compressibleFluxes
 wmakeStatus ButcherTables
 wmakeStatus soluteExchange
-wmakeStatus crystallizationModels
+wmakeStatus crystalImpurity
 
 reportStatus
 

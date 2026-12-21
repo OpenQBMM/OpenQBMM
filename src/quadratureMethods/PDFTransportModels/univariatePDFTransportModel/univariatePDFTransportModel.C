@@ -39,11 +39,11 @@ Foam::PDFTransportModels::univariatePDFTransportModel
     const dictionary& dict,
     const fvMesh& mesh,
     const surfaceScalarField& phi,
-    const supportType& support
+    const List<supportType>& supports
 )
 :
     PDFTransportModel(name, dict, mesh),
-    quadrature_(name, mesh, List<supportType>(1, support)),
+    quadrature_(name, mesh, supports),
     momentAdvection_
     (
         univariateMomentAdvection::New
@@ -51,7 +51,7 @@ Foam::PDFTransportModels::univariatePDFTransportModel
             quadrature_.subDict("momentAdvection"),
             quadrature_,
             phi,
-            support
+            supports[0]
         )
     ),
     SSPRK2_(false)

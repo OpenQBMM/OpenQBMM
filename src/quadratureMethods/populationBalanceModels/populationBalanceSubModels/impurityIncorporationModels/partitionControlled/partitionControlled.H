@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,7 +25,8 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::impurityIncorporationModels::partitionControlled
+    Foam::populationBalanceSubModels::impurityIncorporationModels::
+    partitionControlled
 
 Description
     Base class for models that give the deposit composition through a
@@ -37,7 +39,6 @@ Description
     optional adsorption model; without it the crystals grow at G_0.
 
     \verbatim
-        rMax    1.0e-3;         // upper bound of r_inc, required
 
         inhibitionModel         // optional
         {
@@ -76,9 +77,6 @@ class partitionControlled
 protected:
 
     // Protected data
-
-        //- Upper bound of the deposit ratio
-        scalar rMax_;
 
         //- Optional model supplying the coverage and growth factor
         autoPtr<impurityIncorporationModel> inhibition_;
@@ -121,13 +119,14 @@ public:
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         partitionControlled
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 
@@ -137,14 +136,8 @@ public:
 
     // Member Functions
 
-        //- Update the inhibition model, then the coverage and growth factor
-        virtual void correct() override;
-
-        //- Upper bound of the deposit ratio used to normalize x
-        virtual scalar rMax() const override
-        {
-            return rMax_;
-        }
+        //- Advance what the inhibition model integrates itself
+        virtual void preUpdate() override;
 };
 
 

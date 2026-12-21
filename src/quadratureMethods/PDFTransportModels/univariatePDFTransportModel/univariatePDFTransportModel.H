@@ -109,14 +109,15 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from components, the supports those of the coordinates of
+        //  the distribution, the size or the scalar first
         univariatePDFTransportModel
         (
             const word& name,
             const dictionary& dict,
             const fvMesh& mesh,
             const surfaceScalarField& phi,
-            const supportType& support
+            const List<supportType>& supports
         );
 
 

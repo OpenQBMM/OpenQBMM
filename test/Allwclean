@@ -24,7 +24,7 @@ wclean univariateMomentAdvection/setMoments1D
 wclean univariateMomentAdvection/setMoments2D
 wclean compressibleFluxes
 wclean soluteExchange
-wclean crystallizationModels
+wclean crystalImpurity
 
 # Cleaning logs in case tests were executed
 rm -f log.*

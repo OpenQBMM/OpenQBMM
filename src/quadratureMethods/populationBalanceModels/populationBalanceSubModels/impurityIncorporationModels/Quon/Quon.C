@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -56,11 +57,11 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Quon::Quon
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    partitionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    partitionControlled(dict, mesh, solute, impurity),
     a_(readScalar(dict.lookup("a"))),
     b_(readScalar(dict.lookup("b")))
 {
@@ -70,15 +71,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Quon::Quon
             << "a and b must be finite, but are " << a_ << " and " << b_
             << exit(FatalIOError);
     }
-
-    correct();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Quon::partitionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Quon::partitionCoefficient
 (
     const label celli,
     const scalar

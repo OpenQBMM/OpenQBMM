@@ -32,35 +32,6 @@ License
 
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
-Foam::autoPtr<Foam::volScalarField>
-Foam::populationBalanceSubModels::soluteExchange::readField
-(
-    const word& name,
-    const fvMesh& mesh
-)
-{
-    if (mesh.foundObject<volScalarField>(name))
-    {
-        return nullptr;
-    }
-
-    Info<< "Reading field " << name << endl;
-
-    return autoPtr<volScalarField>::New
-    (
-        IOobject
-        (
-            name,
-            mesh.time().timeName(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh
-    );
-}
-
-
 void Foam::populationBalanceSubModels::soluteExchange::updateSaturation()
 {
     forAll(Csat_, celli)
@@ -103,15 +74,12 @@ Foam::populationBalanceSubModels::soluteExchange::soluteExchange
     (
         solutionSaturationModel::New(dict.subDict("saturationModel"))
     ),
-    crystalMass_
+    rhoCrystal_(dimensionedScalar("rhoCrystal", dimDensity, dict).value()),
+    shapeFactor_
     (
-        dimensionedScalar("rhoCrystal", dimDensity, dict).value()
-       *dict.getOrDefault<scalar>
-        (
-            "shapeFactor",
-            constant::mathematical::pi/6
-        )
+        dict.getOrDefault<scalar>("shapeFactor", constant::mathematical::pi/6)
     ),
+    crystalMass_(rhoCrystal_*shapeFactor_),
     ownC_(readField(dict.getOrDefault<word>("solute", "C"), mesh)),
     C_
     (
@@ -158,7 +126,7 @@ Foam::populationBalanceSubModels::soluteExchange::soluteExchange
     ),
     mass_(mesh.nCells(), Zero)
 {
-    if (crystalMass_ <= 0)
+    if (rhoCrystal_ <= 0 || shapeFactor_ <= 0)
     {
         FatalIOErrorInFunction(dict)
             << "The density and the shape factor of the crystals have to be "
@@ -180,6 +148,35 @@ Foam::populationBalanceSubModels::soluteExchange::soluteExchange
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+Foam::autoPtr<Foam::volScalarField>
+Foam::populationBalanceSubModels::soluteExchange::readField
+(
+    const word& name,
+    const fvMesh& mesh
+)
+{
+    if (mesh.foundObject<volScalarField>(name))
+    {
+        return nullptr;
+    }
+
+    Info<< "Reading field " << name << endl;
+
+    return autoPtr<volScalarField>::New
+    (
+        IOobject
+        (
+            name,
+            mesh.time().timeName(),
+            mesh,
+            IOobject::MUST_READ,
+            IOobject::AUTO_WRITE
+        ),
+        mesh
+    );
+}
+
 
 void Foam::populationBalanceSubModels::soluteExchange::start
 (

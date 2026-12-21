@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -52,15 +53,16 @@ namespace impurityIncorporationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::impurityIncorporationModels::Capellades::Capellades
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Capellades::Capellades
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    partitionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    partitionControlled(dict, mesh, solute, impurity),
     a_(readDimensioned(dict, "a", dimTime/dimLength, false, true)),
     b_(readScalar(dict.lookup("b")))
 {
@@ -69,15 +71,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Capellades::Capel
         FatalIOErrorInFunction(dict)
             << "b must be finite, but is " << b_ << exit(FatalIOError);
     }
-
-    correct();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Capellades::partitionCoefficient
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Capellades::partitionCoefficient
 (
     const label,
     const scalar growthRate

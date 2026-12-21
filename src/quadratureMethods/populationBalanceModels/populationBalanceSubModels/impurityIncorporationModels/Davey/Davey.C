@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,6 +28,7 @@ License
 
 #include "Davey.H"
 #include "addToRunTimeSelectionTable.H"
+#include "physicoChemicalConstants.H"
 #include <cmath>
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -56,11 +58,11 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Davey::Davey
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    adsorptionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    adsorptionControlled(dict, mesh, solute, impurity),
     deltaG_(readScalar(dict.lookup("deltaG"))),
     Mi_(readPositive(dict, "Mi")),
     Mh_(readPositive(dict, "Mh")),
@@ -73,21 +75,19 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Davey::Davey
             << "deltaG must be finite, but is " << deltaG_
             << exit(FatalIOError);
     }
-
-    correct();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Davey::calcCoverage
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Davey::calcCoverage
 (
     const label celli
 ) const
 {
-    // Universal gas constant [J/(mol K)]
-    const scalar Rgas = 8.314462618;
+    const scalar Rgas = constant::physicoChemical::R.value();
 
     const scalar ni = impurityConcentration(celli)/Mi_;
     const scalar X =
@@ -107,7 +107,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::Davey::calcCovera
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::Davey::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+Davey::calcGrowthFactor
 (
     const label,
     const scalar coverage

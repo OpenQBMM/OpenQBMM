@@ -354,12 +354,7 @@ void Foam::quadratureApproximation<momentType, nodeType>
 
 template<class momentType, class nodeType>
 bool Foam::quadratureApproximation<momentType, nodeType>
-::updateLocalQuadrature
-(
-    label celli,
-    bool keepMomentsIfNotRealizable,
-    bool updateMomentsFromQuadrature
-)
+::updateLocalQuadrature(label celli, bool keepMomentsIfNotRealizable)
 {
     // The inversion reports an unrealizable cell rather than stopping on
     // it: every caller recovers from a cell it cannot invert, the realizable
@@ -377,10 +372,7 @@ bool Foam::quadratureApproximation<momentType, nodeType>
         return realizable;
     }
 
-    if (updateMomentsFromQuadrature)
-    {
-        moments_.updateLocalMoments(celli);
-    }
+    moments_.updateLocalMoments(celli);
 
     return realizable;
 }

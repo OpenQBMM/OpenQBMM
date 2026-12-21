@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,7 +25,8 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::impurityIncorporationModels::MaedaMajumderBorsos
+    Foam::populationBalanceSubModels::impurityIncorporationModels::
+    MaedaMajumderBorsos
 
 Description
     Interfacial distribution model of Maeda et al. (Cryst. Res. Technol. 41
@@ -39,18 +41,19 @@ Description
         chiSol = (Ci/Mi)/(Ci/Mi + C/Mh),   chiC = partitionScale Kd chiSol,
         r_inc = chiC/(1 - chiC) Mi/Mh.
 
-    Kd is limited to [0, 1]: the square-root term diverges as G_L -> 0, outside
-    the fitted range of the correlation.
+    Those of other impurities are neglected in the mole fractions.
+
+    Kd is zero below the growth rate at which the square-root term reaches
+    one over 1 - Ke, outside the fitted range of the correlation.
 
     \verbatim
         impurityIncorporationModel MaedaMajumderBorsos;
         Ke              0.999;
         Gmin            Gmin [0 1 -1 0 0 0 0] 4.5e-10;
-        km0             km0 [0 1 -1 0 0 0 0] 3.89348e-3;
+        km0             km0 [0 1 -1 0 0 0 0] 3.89348e-4;
         Mi              0.02698;    // [kg/mol]
         Mh              0.1361;     // [kg/mol]
         partitionScale  1.0;        // optional
-        rMax            1e-3;
     \endverbatim
 
 SourceFiles
@@ -131,13 +134,14 @@ public:
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         MaedaMajumderBorsos
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 
@@ -147,7 +151,7 @@ public:
 
     // Member Functions
 
-        //- Effective distribution coefficient Kd, limited to [0, 1]
+        //- Effective distribution coefficient Kd, zero where negative
         scalar distributionCoefficient(const scalar growthRate) const;
 };
 

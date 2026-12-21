@@ -113,6 +113,12 @@ class soluteExchange
         //- Solubility
         autoPtr<solutionSaturationModel> saturationModel_;
 
+        //- Density of the crystals
+        const scalar rhoCrystal_;
+
+        //- Volume of a crystal of unit length
+        const scalar shapeFactor_;
+
         //- Mass of the crystals per unit volume over their third moment
         const scalar crystalMass_;
 
@@ -140,14 +146,6 @@ class soluteExchange
 
     // Private Member Functions
 
-        //- The field read from the time directory, or null where the solver
-        //  has registered it
-        static autoPtr<volScalarField> readField
-        (
-            const word& name,
-            const fvMesh& mesh
-        );
-
         //- Update the solubility
         void updateSaturation();
 
@@ -171,6 +169,50 @@ public:
 
 
     // Member Functions
+
+        //- The field read from the time directory, or null where the solver
+        //  has registered it
+        static autoPtr<volScalarField> readField
+        (
+            const word& name,
+            const fvMesh& mesh
+        );
+
+        //- Concentration of the solute [kg/m^3]
+        const volScalarField& C() const
+        {
+            return C_;
+        }
+
+        //- Temperature [K]
+        const volScalarField& T() const
+        {
+            return T_;
+        }
+
+        //- Relative supersaturation [-]
+        const volScalarField& sigma() const
+        {
+            return sigma_;
+        }
+
+        //- Density of the crystals [kg/m^3]
+        scalar rhoCrystal() const
+        {
+            return rhoCrystal_;
+        }
+
+        //- Volume of a crystal of unit length [-]
+        scalar shapeFactor() const
+        {
+            return shapeFactor_;
+        }
+
+        //- Mass of the crystals per unit volume over their third moment
+        scalar crystalMass() const
+        {
+            return crystalMass_;
+        }
 
         //- Start a step from the third moment m3 as transported, before the
         //  moments are inverted

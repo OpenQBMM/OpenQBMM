@@ -702,10 +702,18 @@ runTest ./soluteExchange/aggregatingCase \
 runFailingTest ./soluteExchange/refusedCase \
     Test-SoluteExchange "up to the third" 60
 
-# Crystallization saturation, impurity adsorption/incorporation, growth,
-# nucleation, breakup, and model-interface checks
-runTest ./crystallizationModels/case \
-    Test-CrystallizationModels
+# The laws of incorporation of impurities, and crystals that take them as they
+# grow and return them as they dissolve, against the closed equations of their
+# moments: the mean content at every size, and its distribution
+runTest ./crystalImpurity/conditionalMeans \
+    Test-CrystalImpurity
+
+runTest ./crystalImpurity/conditional \
+    Test-CrystalImpurity
+
+# The same crystals aggregating and breaking in a saturated solution
+runTest ./crystalImpurity/aggregatingCase \
+    Test-CrystalImpurity
 
 if [ "$nFail" -gt 0 ]
 then

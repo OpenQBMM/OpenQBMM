@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,7 +25,8 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::impurityIncorporationModels::adsorptionControlled
+    Foam::populationBalanceSubModels::impurityIncorporationModels::
+    adsorptionControlled
 
 Description
     Base class for models in which the adsorbed impurity is buried by the
@@ -33,14 +35,13 @@ Description
 
         r_inc = C theta,    C = eta rhoi surfaceFactor/(3 rhoHost kv),
 
-    and rMax = C because theta <= 1. Derived classes supply the coverage and
+    Derived classes supply the coverage and
     the growth inhibition factor.
 
     \verbatim
         eta             2.18e-4;        // incorporation coefficient
         rhoi            1200;           // impurity density [kg/m3]
         surfaceFactor   3.14159265359;  // surface shape factor (default pi)
-        rMax            2.24e-4;        // optional, must be >= C
     \endverbatim
 
 SourceFiles
@@ -86,9 +87,6 @@ protected:
         //- Deposit ratio at full coverage
         scalar C_;
 
-        //- Upper bound of the deposit ratio
-        scalar rMax_;
-
 
     // Protected Member Functions
 
@@ -107,13 +105,14 @@ public:
 
     // Constructors
 
-        //- Construct from a coefficient dictionary, mesh and host properties
+        //- Construct from the dictionary of the model, the mesh, the solute
+        //  and the concentration of the impurity
         adsorptionControlled
         (
             const dictionary& dict,
             const fvMesh& mesh,
-            const scalar rhoHost,
-            const scalar volumeShapeFactor
+            const soluteExchange& solute,
+            const volScalarField& impurity
         );
 
 
@@ -122,12 +121,6 @@ public:
 
 
     // Member Functions
-
-        //- Upper bound of the deposit ratio used to normalize x
-        virtual scalar rMax() const override
-        {
-            return rMax_;
-        }
 
         //- Deposit ratio at full coverage
         scalar incorporationCoefficient() const

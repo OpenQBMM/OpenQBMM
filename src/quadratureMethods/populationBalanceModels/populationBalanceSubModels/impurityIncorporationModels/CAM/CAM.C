@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -56,16 +57,14 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::CAM::CAM
 (
     const dictionary& dict,
     const fvMesh& mesh,
-    const scalar rhoHost,
-    const scalar volumeShapeFactor
+    const soluteExchange& solute,
+    const volScalarField& impurity
 )
 :
-    adsorptionControlled(dict, mesh, rhoHost, volumeShapeFactor),
+    adsorptionControlled(dict, mesh, solute, impurity),
     Ki_(readDimensioned(dict, "Ki", inv(dimDensity))),
     Ks_(readDimensioned(dict, "Ks", inv(dimDensity)))
-{
-    correct();
-}
+{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
@@ -83,7 +82,8 @@ Foam::populationBalanceSubModels::impurityIncorporationModels::CAM::calcCoverage
 
 
 Foam::scalar
-Foam::populationBalanceSubModels::impurityIncorporationModels::CAM::calcGrowthFactor
+Foam::populationBalanceSubModels::impurityIncorporationModels::
+CAM::calcGrowthFactor
 (
     const label,
     const scalar coverage
