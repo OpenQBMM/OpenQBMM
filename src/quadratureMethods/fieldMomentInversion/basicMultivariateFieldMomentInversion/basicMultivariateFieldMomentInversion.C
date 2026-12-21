@@ -700,7 +700,11 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
     mappedPtrList<volVelocityNode>& nodes
 )
 {
-    // Recover reference to boundaryField of zero-order moment.
+    // The patches that bound the domain invert their moments. A coupled
+    // patch evaluates the nodes by its coupling: a processor patch takes
+    // those of the cell across, as an internal face does, where the
+    // inversion of the moments that cell rebuilt from its nodes need not
+    // return them; a cyclic one interpolates them.
     const volScalarField::Boundary& bf = moments[0].boundaryField();
 
     multivariateMomentSet& momentsToInvert(localMomentSet(moments));
@@ -712,6 +716,11 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
     forAll(bf, patchi)
     {
         const fvPatchScalarField& m0Patch = bf[patchi];
+
+        if (m0Patch.coupled())
+        {
+            continue;
+        }
 
         forAll(m0Patch, facei)
         {
@@ -778,6 +787,20 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
                         inverted ? abscissae(nodeIndex)[cmpt] : Zero;
                 }
             }
+        }
+    }
+
+    forAll(nodes, nodei)
+    {
+        volVelocityNode& node = nodes[nodei];
+
+        node.weight().boundaryFieldRef().evaluateCoupled<void>();
+        node.velocityAbscissae().boundaryFieldRef().evaluateCoupled<void>();
+
+        forAll(node.scalarIndexes(), cmpt)
+        {
+            node.abscissae()[cmpt].boundaryFieldRef()
+               .evaluateCoupled<void>();
         }
     }
 
