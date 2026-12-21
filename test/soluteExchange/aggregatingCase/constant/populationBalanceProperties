@@ -1,0 +1,111 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel univariate;
+
+univariateCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysGrowthDissolution;
+        Cg              [0 1 -1 0 0 0 0] 4e-6;
+        powCoeff        1.5;
+        CgDiss          [0 1 -1 0 0 0 0] 6e-6;
+        powCoeffDiss    1;
+    }
+
+    aggregation     on;
+    aggregationKernel
+    {
+        aggregationKernel   coalescence;
+        frequency           SaffmanTurner;
+        C                   0.1667;
+        efficiency          Hounslow;
+
+        // Mean shear of a stirred vessel
+        epsilon             0.1;
+        nu                  1e-6;
+        rho                 1000;
+
+        efficiencyCoeffs
+        {
+            Lstar_sigmaY    1.35;
+            Mg              1.66;
+            sigmag          1.73;
+
+            growthModel
+            {
+                $....growthModel;
+            }
+        }
+    }
+
+    breakup         on;
+    breakupKernel
+    {
+        breakupKernel       shearPowerLawBreakup;
+        bStar               0.2159;
+        shearExponent       1.85;
+        sizeExponent        2;
+        epsilon             0.1;
+        nu                  1e-6;
+
+        daughterDistribution
+        {
+            daughterDistribution    symmetricFragmentation;
+        }
+    }
+
+    nucleation      on;
+    nucleationModel
+    {
+        nucleationModel deltaNucleation;
+        kb              [0 -3 -1 0 0 0 0] 1e9;
+        powCoeff        2;
+        nucleationSize  [0 1 0 0 0 0 0] 1e-6;
+    }
+
+    soluteExchange
+    {
+        rhoCrystal      [1 -3 0 0 0 0 0] 2662;
+        shapeFactor     0.6;
+
+        saturationModel
+        {
+            solutionSaturationModel K2SO4H2O;
+            rhoSolution     [1 -3 0 0 0 0 0] 1080;
+        }
+    }
+
+    odeCoeffs
+    {
+        ATol        1e-10;
+        RTol        1e-9;
+        fac         0.9;
+        facMin      0.2;
+        facMax      5;
+        minLocalDt  1e-10;
+    }
+}
+
+// ************************************************************************* //

@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +28,8 @@ License
 
 #include "IlievskiAreaTriggeredEfficiency.H"
 #include "addToRunTimeSelectionTable.H"
-#include <cmath>
+
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -35,13 +37,13 @@ namespace populationBalanceSubModels
 {
 namespace aggregationKernels
 {
-namespace crystalAggregationEfficiencies
+namespace coalescenceEfficiencyKernels
 {
     defineTypeNameAndDebug(IlievskiAreaTriggered, 0);
 
     addToRunTimeSelectionTable
     (
-        crystalAggregationEfficiency,
+        coalescenceEfficiencyKernel,
         IlievskiAreaTriggered,
         dictionary
     );
@@ -51,52 +53,53 @@ namespace crystalAggregationEfficiencies
 }
 
 
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
 Foam::populationBalanceSubModels::aggregationKernels::
-crystalAggregationEfficiencies::IlievskiAreaTriggered::IlievskiAreaTriggered
+coalescenceEfficiencyKernels::IlievskiAreaTriggered::IlievskiAreaTriggered
 (
     const dictionary& dict,
-    const fvMesh& mesh
+    const fvMesh& mesh,
+    const word& continuousPhase
 )
 :
-    crystalAggregationEfficiency(dict, mesh),
-    Utip_(readScalar(dict.lookup("Utip"))),
-    L10_(dict.lookupOrDefault<scalar>("L10", 0.0)),
-    useConfiguredL10_(dict.found("L10")),
-    m2Name_(dict.lookupOrDefault<word>("m2Name", "moment.2.populationBalance")),
-    m2Offset_(dict.lookupOrDefault<scalar>("m2Offset", 0.0)),
-    alphaAreaAgg_(dict.lookupOrDefault<scalar>("alphaAreaAgg", 0.0)),
-    areaPowerAgg_(dict.lookupOrDefault<scalar>("areaPowerAgg", 1.0)),
-    psiBoostMax_(dict.lookupOrDefault<scalar>("psiBoostMax", 0.0)),
-    GField_
+    Ilievski(dict, mesh, continuousPhase),
+    psiBoostMax_(dict.get<scalar>("psiBoostMax")),
+    alphaAreaAgg_("alphaAreaAgg", dimLength, dict),
+    areaPowerAgg_(dict.getOrDefault<scalar>("areaPowerAgg", 1)),
+    m2Offset_
+    (
+        dimensionedScalar::getOrDefault("m2Offset", dict, inv(dimLength), 0)
+    ),
+    m2_
     (
         mesh.lookupObject<volScalarField>
         (
-            dict.lookupOrDefault<word>("growthRateField", "growthRate")
+            dict.getOrDefault<word>("m2Name", "moment.2.populationBalance")
         )
-    ),
-    nu_
-    (
-        mesh.lookupObject<volScalarField>("nu")
-    ),
-    epsilon_
-    (
-        mesh.lookupObject<volScalarField>("epsilon")
-    ),
-    m2Field_
-    (
-        mesh.lookupObject<volScalarField>(m2Name_)
     )
-{}
+{
+    if
+    (
+        psiBoostMax_ < 0
+     || psiBoostMax_ + dict.get<scalar>("psi0") > 1
+     || alphaAreaAgg_.value() < 0
+     || areaPowerAgg_ <= 0
+    )
+    {
+        FatalIOErrorInFunction(dict)
+            << "psiBoostMax and alphaAreaAgg cannot be negative, nor psi0 and "
+            << "psiBoostMax together larger than one; areaPowerAgg has to be "
+            << "positive." << nl
+            << exit(FatalIOError);
+    }
+}
 
 
-Foam::populationBalanceSubModels::aggregationKernels::
-crystalAggregationEfficiencies::IlievskiAreaTriggered::~IlievskiAreaTriggered()
-{}
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-
-Foam::scalar
-Foam::populationBalanceSubModels::aggregationKernels::
-crystalAggregationEfficiencies::IlievskiAreaTriggered::Pc
+Foam::scalar Foam::populationBalanceSubModels::aggregationKernels::
+coalescenceEfficiencyKernels::IlievskiAreaTriggered::Pc
 (
     const scalar& d1,
     const scalar& d2,
@@ -104,87 +107,17 @@ crystalAggregationEfficiencies::IlievskiAreaTriggered::Pc
     const label celli
 ) const
 {
-    if (!std::isfinite(d1) || !std::isfinite(d2) || d1 <= SMALL || d2 <= SMALL)
+    const scalar Pc = Ilievski::Pc(d1, d2, Ur, celli);
+
+    if (Pc <= 0)
     {
-        return 0.0;
+        return 0;
     }
 
-    const scalar G = max(GField_[celli], SMALL);
-    const scalar nu = max(nu_[celli], SMALL);
-    const scalar eps = max(epsilon_[celli], SMALL);
+    const scalar area =
+        alphaAreaAgg_.value()*max(m2_[celli] - m2Offset_.value(), scalar(0));
 
-    if (!std::isfinite(G) || !std::isfinite(nu) || !std::isfinite(eps) || Utip_ <= SMALL)
-    {
-        return 0.0;
-    }
-
-    const scalar gamma = Foam::sqrt(eps / nu);
-    if (!std::isfinite(gamma))
-    {
-        return 0.0;
-    }
-
-    const scalar rho = 1000.0;
-    const scalar mu = rho * nu;
-    if (!std::isfinite(mu) || mu <= SMALL)
-    {
-        return 0.0;
-    }
-
-    const scalar L10Local =
-        useConfiguredL10_
-      ? max(L10_, SMALL)
-      : max(0.5 * (d1 + d2), SMALL);
-
-    if (!std::isfinite(L10Local) || L10Local <= SMALL)
-    {
-        return 0.0;
-    }
-
-    const scalar term1 = Foam::pow(mu, 1.5);
-    const scalar term2 = Foam::pow(sqr(gamma) / Utip_, 2.25);
-    const scalar term3 = Foam::pow(G / L10Local, 3);
-    if (!std::isfinite(term1) || !std::isfinite(term2) || !std::isfinite(term3))
-    {
-        return 0.0;
-    }
-
-    const scalar denominator = 1.0 + 6.25e-19 * term1 * term2 / (term3 + SMALL);
-    if (!std::isfinite(denominator) || denominator <= SMALL)
-    {
-        return 0.0;
-    }
-
-    const scalar psi0 = 0.00042 / denominator;
-    if (!std::isfinite(psi0))
-    {
-        return 0.0;
-    }
-
-    const scalar m2 = max(m2Field_[celli], scalar(0.0));
-    const scalar excessM2 = max(m2 - max(m2Offset_, scalar(0.0)), scalar(0.0));
-    scalar activation = 0.0;
-    if (alphaAreaAgg_ > SMALL && areaPowerAgg_ > SMALL && excessM2 > 0.0)
-    {
-        const scalar argument = Foam::pow(alphaAreaAgg_ * excessM2, areaPowerAgg_);
-        if (std::isfinite(argument))
-        {
-            activation = 1.0 - Foam::exp(-argument);
-        }
-    }
-
-    if (!std::isfinite(activation))
-    {
-        activation = 0.0;
-    }
-
-    const scalar psi = psi0 + max(0.0, psiBoostMax_) * max(0.0, min(1.0, activation));
-    if (!std::isfinite(psi))
-    {
-        return 0.0;
-    }
-
-    return max(0.0, min(1.0, psi));
+    return Pc + psiBoostMax_*(1 - exp(-pow(area, areaPowerAgg_)));
 }
 
 

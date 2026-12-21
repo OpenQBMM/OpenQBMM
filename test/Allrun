@@ -694,6 +694,10 @@ runTest ./vdfPhaseModel/caseVolumeFractionMass \
 runTest ./soluteExchange/case \
     Test-SoluteExchange
 
+# The same with crystals that aggregate and break: the mass is conserved
+runTest ./soluteExchange/aggregatingCase \
+    Test-SoluteExchange
+
 # The mass of the crystals needs the third moment of their length
 runFailingTest ./soluteExchange/refusedCase \
     Test-SoluteExchange "up to the third" 60

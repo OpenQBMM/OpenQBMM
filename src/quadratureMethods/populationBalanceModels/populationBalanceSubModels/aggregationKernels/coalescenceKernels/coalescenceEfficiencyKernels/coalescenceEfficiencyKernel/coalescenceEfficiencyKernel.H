@@ -125,6 +125,10 @@ public:
 
     // Member Functions
 
+        //- Take what the kernel reads itself at the start of the step
+        virtual void preUpdate()
+        {}
+
         //- Whether update reads the continuous phase; the coalescence
         //  kernel looks up its thermo and turbulence model only where its
         //  frequency or efficiency requires it. True by default

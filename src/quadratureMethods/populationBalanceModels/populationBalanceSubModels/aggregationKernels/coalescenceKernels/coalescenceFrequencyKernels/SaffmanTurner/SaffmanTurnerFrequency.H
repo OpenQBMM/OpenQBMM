@@ -42,6 +42,12 @@ Description
     bubbles of 10 to 100 um in a liquid, where the inertial-subrange
     kernels do not.
 
+    With C = 1/6 it is the frequency of Smoluchowski in a laminar shear, of
+    rate \f$(\epsilon_c/\nu_c)^{1/2}\f$, which the kernels of the
+    aggregation of crystals are written on: the two describe the same
+    collisions and are not to be added. The dissipation rate and the
+    viscosity can be given in the dictionary (turbulentShear).
+
     Reference
     \verbatim
         "On the collision of drops in turbulent clouds"
@@ -74,6 +80,7 @@ SourceFiles
 #define SaffmanTurnerFrequency_H
 
 #include "coalescenceFrequencyKernel.H"
+#include "turbulentShear.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -99,11 +106,8 @@ class SaffmanTurner
         //- Coefficient of the kernel on the diameters
         const scalar C_;
 
-        //- Turbulent dissipation rate of the continuous phase
-        volScalarField epsilonc_;
-
-        //- Kinematic viscosity of the continuous phase
-        volScalarField nuc_;
+        //- Shear rate of the continuous phase
+        turbulentShear shear_;
 
 
 public:
@@ -129,12 +133,14 @@ public:
 
     // Member Functions
 
-        //- Take the properties of the continuous phase of the step
-        virtual void update
-        (
-            const fluidThermo& thermo,
-            const turbulenceModel& turb
-        );
+        //- False: the shear rate is taken by preUpdate
+        virtual bool requiresUpdate() const
+        {
+            return false;
+        }
+
+        //- Take the shear rate of the step
+        virtual void preUpdate();
 
         //- The frequency of the collisions of two particles
         virtual scalar omega

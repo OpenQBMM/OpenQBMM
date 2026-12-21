@@ -30,9 +30,13 @@ Description
     Checks the crystallization laws and the exchange of mass between crystals
     and solute in the univariate population balance.
 
-    1. The rate of every growth and nucleation law against its formula, below
-       saturation, at saturation and up to a relative supersaturation of 15,
-       and the solubilities at 298.15 K.
+    1. The rate of every growth, nucleation, aggregation and breakup law
+       against its formula, below saturation, at saturation and up to a
+       relative supersaturation of 15, and the solubilities at 298.15 K. The
+       collisions and the breakup by shear read the dissipation rate and the
+       viscosity given in their dictionary, and those of an incompressible
+       turbulence model, whose dissipation rate then changes: the kernels
+       have to follow it.
 
     2. Growth, dissolution and nucleation in four cells that exchange mass
        with the solute. With a growth rate G that does not depend on the size
@@ -58,6 +62,11 @@ Description
        1e-12, and the supersaturation must not change sign. The cell at
        saturation has to stay as it is.
 
+    The case aggregatingCase is the same with crystals that aggregate and
+    break. The moments are then not closed: the mass has to be conserved, the
+    supersaturation to keep its sign, and the number of the crystals to
+    change, in the cell at saturation by breakup alone.
+
     The case refusedCase has only the first two moments, without which the
     mass of the crystals is not known: the run must stop with an error.
 
@@ -67,8 +76,12 @@ Description
 #include "populationBalanceModel.H"
 #include "growthModel.H"
 #include "nucleationModel.H"
+#include "aggregationKernel.H"
+#include "breakupKernel.H"
 #include "solutionSaturationModel.H"
 #include "physicoChemicalConstants.H"
+#include "singlePhaseTransportModel.H"
+#include "turbulentTransportModel.H"
 
 using namespace Foam;
 
@@ -99,6 +112,308 @@ label check
 dictionary dictOf(const string& entries)
 {
     return dictionary(IStringStream(entries)());
+}
+
+
+//- The aggregation and breakup laws against their formulas
+label checkKernels(const fvMesh& mesh, volScalarField& sigma)
+{
+    label nFailed = 0;
+
+    volScalarField m0
+    (
+        IOobject("m0Test", mesh.time().timeName(), mesh),
+        mesh,
+        dimensionedScalar(inv(dimVolume), 1e10)
+    );
+
+    volScalarField m1
+    (
+        IOobject("m1Test", mesh.time().timeName(), mesh),
+        mesh,
+        dimensionedScalar(inv(sqr(dimLength)), 1.2e6)
+    );
+
+    volScalarField m2
+    (
+        IOobject("m2Test", mesh.time().timeName(), mesh),
+        mesh,
+        dimensionedScalar(inv(dimLength), 400)
+    );
+
+    // The flow of an incompressible phase, whose dissipation rate differs
+    // from cell to cell
+    volVectorField U
+    (
+        IOobject("U", mesh.time().timeName(), mesh),
+        mesh,
+        dimensionedVector(dimVelocity, Zero)
+    );
+
+    surfaceScalarField phiFlow
+    (
+        IOobject("phiFlow", mesh.time().timeName(), mesh),
+        mesh,
+        dimensionedScalar(dimVolume/dimTime, Zero)
+    );
+
+    singlePhaseTransportModel transport(U, phiFlow);
+
+    autoPtr<incompressible::turbulenceModel> turbulence
+    (
+        incompressible::turbulenceModel::New(U, phiFlow, transport)
+    );
+
+    const string shearEntries("epsilon 0.1; nu 1e-6; rho 1000;");
+
+    const string efficiencyEntries
+    (
+        "supersaturationField sigmaTest;"
+        "Lstar_sigmaY 1.25; Mg 1.66; sigmag 1.73;"
+        "psi0 0.009; CIlievski 6.25e-19; Utip 0.8;"
+        "m0Name m0Test; m1Name m1Test; m2Name m2Test;"
+        "psiBoostMax 0.1; alphaAreaAgg 0.002; areaPowerAgg 2; m2Offset 50;"
+        "growthModel"
+        "{"
+        "    growthModel coolCrysSizeEffectGrowth;"
+        "    supersaturationField sigmaTest;"
+        "    Cg 2e-6; powCoeff 1.5; Lc 2e-4; qSize 3;"
+        "}"
+    );
+
+    const scalar d1 = 3e-5;
+    const scalar d2 = 1.2e-4;
+    const scalar v1 = pow3(d1);
+    const scalar v2 = pow3(d2);
+
+    // The kernels refer to their dictionaries
+    PtrList<dictionary> dicts;
+
+    const auto kernel = [&](const string& entries)
+    {
+        dicts.append(new dictionary(dictOf(entries)));
+
+        return populationBalanceSubModels::aggregationKernel::New
+        (
+            dicts.last(),
+            mesh
+        );
+    };
+
+    nFailed += check
+    (
+        "thompsonAggregation",
+        kernel("aggregationKernel thompsonAggregation; Ca 2;")
+            ->Ka(d1, d2, Zero, 0),
+        2*sqr(v1 - v2)/(v1 + v2),
+        2*sqr(v1 - v2)/(v1 + v2),
+        1e-14
+    );
+
+    const scalarList sigmas({-0.3, 0, 0.005, 0.1, 1, 15});
+
+    // Growth at a size, of the law above
+    const auto growth = [](const scalar s, const scalar L)
+    {
+        return
+            s > 0
+          ? 2e-6*Foam::pow(s, 1.5)/(1 + Foam::pow(L/2e-4, 3.0))
+          : scalar(0);
+    };
+
+    forAll(sigmas, i)
+    {
+        const scalar s = sigmas[i];
+        sigma = dimensionedScalar(dimless, s);
+
+        const scalar bridges =
+            s > 0
+          ? 0.7*Foam::exp(-0.1459/(Foam::log(1 + s) + 0.044))
+          : scalar(0);
+
+        nFailed += check
+        (
+            "linnikovAggregation, first order, at sigma = " + Foam::name(s),
+            kernel
+            (
+                "aggregationKernel linnikovAggregation; D1 0.1459; D2 0.044;"
+                "K1D3 0.7e-12; supersaturationField sigmaTest;"
+            )->Ka(d1, d2, Zero, 0),
+            1e-12*bridges,
+            max(1e-12*bridges, scalar(1e-30)),
+            1e-12
+        );
+
+        nFailed += check
+        (
+            "linnikovAggregation, in full, at sigma = " + Foam::name(s),
+            kernel
+            (
+                "aggregationKernel linnikovAggregation; D1 0.1459; D2 0.044;"
+                "K1 1e-12; D3 0.7; supersaturationField sigmaTest;"
+            )->Ka(d1, d2, Zero, 0),
+            1e-12*(1 - Foam::exp(-bridges)),
+            max(1e-12*(1 - Foam::exp(-bridges)), scalar(1e-30)),
+            1e-12
+        );
+
+        // Collisions at a constant shear rate, and at that of the turbulence
+        // model, before and after its dissipation rate changes
+        for (label shearCase = 0; shearCase < 3; shearCase++)
+        {
+            volScalarField& epsilon =
+                mesh.lookupObjectRef<volScalarField>("epsilon");
+
+            const volScalarField epsilonOld("epsilonOld", epsilon);
+
+            const wordList names
+            ({
+                "Hounslow",
+                "Ilievski",
+                "IlievskiAreaTriggered"
+            });
+
+            forAll(names, lawi)
+            {
+                autoPtr<populationBalanceSubModels::aggregationKernel> law
+                (
+                    kernel
+                    (
+                        "aggregationKernel coalescence;"
+                        "frequency SaffmanTurner; C 0.15;"
+                        "efficiency " + names[lawi] + ";"
+                      + (shearCase == 0 ? shearEntries : string("rho 1000;"))
+                      + efficiencyEntries
+                    )
+                );
+
+                law->preUpdate();
+
+                if (shearCase == 2)
+                {
+                    epsilon = 4*epsilonOld;
+                    law->preUpdate();
+                }
+
+                scalar error = 0;
+                scalar scale = 0;
+
+                forAll(mesh.C(), celli)
+                {
+                    const scalar e = shearCase == 0 ? 0.1 : epsilon[celli];
+                    const scalar nu = shearCase == 0 ? 1e-6 : 2e-6;
+                    const scalar rate = Foam::sqrt(e/nu);
+                    const scalar mu = 1000*nu;
+
+                    const scalar G = growth(s, Foam::sqrt(d1*d2));
+                    const scalar M = 1.25*G/(sqr(rate)*mu*d1*d2);
+
+                    const scalar L10 = 1.2e-4;
+                    const scalar G10 = growth(s, L10);
+
+                    const scalar Ilievski =
+                        G10 > 0
+                      ? 0.009
+                       /(
+                            1
+                          + 6.25e-19*Foam::pow(mu, 1.5)
+                           *Foam::pow(sqr(rate)/0.8, 2.25)
+                           /pow3(G10/L10)
+                        )
+                      : scalar(0);
+
+                    const scalarList Pc
+                    ({
+                        G > 0
+                      ? 0.5
+                       *(
+                            1
+                          + Foam::erf
+                            (
+                                Foam::log(M/1.66)
+                               /(Foam::sqrt(2.0)*Foam::log(1.73))
+                            )
+                        )
+                      : scalar(0),
+                        Ilievski,
+                        G10 > 0
+                      ? Ilievski + 0.1*(1 - Foam::exp(-sqr(0.002*350)))
+                      : scalar(0)
+                    });
+
+                    const scalar expected = 0.15*rate*pow3(d1 + d2)*Pc[lawi];
+
+                    error = max
+                    (
+                        error,
+                        mag(law->Ka(d1, d2, Zero, celli) - expected)
+                    );
+
+                    scale = max(scale, expected);
+                }
+
+                epsilon = epsilonOld;
+
+                nFailed += check
+                (
+                    names[lawi] + " at sigma = " + Foam::name(s)
+                  + ", shear rate " + Foam::name(shearCase),
+                    error,
+                    0,
+                    max(scale, scalar(1e-30)),
+                    1e-11
+                );
+            }
+        }
+    }
+
+    // Breakup by shear, with the dissipation rate given and that of the model
+    const volScalarField& epsilon =
+        mesh.lookupObject<volScalarField>("epsilon");
+
+    for (label shearCase = 0; shearCase < 2; shearCase++)
+    {
+        const dictionary dict
+        (
+            dictOf
+            (
+                "breakupKernel shearPowerLawBreakup; bStar 0.2159;"
+                "shearExponent 1.85; sizeExponent 2;"
+                "daughterDistribution"
+                "{ daughterDistribution symmetricFragmentation; }"
+              + (shearCase == 0 ? shearEntries : string())
+            )
+        );
+
+        autoPtr<populationBalanceSubModels::breakupKernel> law
+        (
+            populationBalanceSubModels::breakupKernel::New(dict, mesh)
+        );
+
+        law->preUpdate();
+
+        forAll(mesh.C(), celli)
+        {
+            const scalar rate =
+                shearCase == 0
+              ? Foam::sqrt(0.1/1e-6)
+              : Foam::sqrt(epsilon[celli]/2e-6);
+
+            const scalar expected =
+                0.2159*Foam::pow(rate, 1.85)*sqr(d2);
+
+            nFailed += check
+            (
+                "shearPowerLawBreakup, shear rate " + Foam::name(shearCase),
+                law->Kb(d2, celli),
+                expected,
+                expected,
+                1e-13
+            );
+        }
+    }
+
+    return nFailed;
 }
 
 
@@ -255,12 +570,17 @@ label checkLaws(const fvMesh& mesh)
         }
     }
 
+    nFailed += checkKernels(mesh, sigma);
+
     const wordList saturationNames({"K2SO4H2O", "LlysineH2O", "KDPH2O"});
+    const scalar wK2SO4 =
+        1e-3*(-688.302247 + 3.59000071*298.15 - 0.00294146913*sqr(298.15));
+    const scalar wKDP = 9.3027e-5*sqr(25.0) - 9.7629e-5*25.0 + 0.2087;
     const scalarList solubilities
     ({
-        -688.302247 + 3.59000071*298.15 - 0.00294146913*sqr(298.15),
+        1080*wK2SO4/(1 + wK2SO4),
         3041.7992 - 30.1725*298.15 + 0.0750*sqr(298.15),
-        1000*(9.3027e-5*sqr(25.0) - 9.7629e-5*25.0 + 0.2087)
+        1080*wKDP/(1 + wKDP)
     });
 
     forAll(saturationNames, i)
@@ -270,7 +590,11 @@ label checkLaws(const fvMesh& mesh)
             saturationNames[i] + " at 298.15 K",
             solutionSaturationModel::New
             (
-                dictOf("solutionSaturationModel " + saturationNames[i] + ";")
+                dictOf
+                (
+                    "solutionSaturationModel " + saturationNames[i]
+                  + "; rhoSolution 1080;"
+                )
             )->Csat(298.15),
             solubilities[i],
             solubilities[i],
@@ -424,6 +748,8 @@ int main(int argc, char *argv[])
     const volScalarField& C = mesh.lookupObject<volScalarField>("C");
     const volScalarField& sigma = mesh.lookupObject<volScalarField>("sigma");
 
+    const bool aggregating = coeffs.get<Switch>("aggregation");
+
     const label nMoments = 6;
 
     List<scalarList> moments(mesh.nCells(), scalarList(nMoments));
@@ -459,29 +785,53 @@ int main(int argc, char *argv[])
         Info<< nl << "  Cell " << celli << ", sigma from " << sigma0[celli]
             << " to " << sigma[celli] << endl;
 
-        integrateReference
-        (
-            moments[celli],
-            endTime,
-            100000,
-            mass[celli],
-            crystalMass,
-            saturation->Csat(T[celli]),
-            coeffs
-        );
-
-        for (label k = 0; k < nMoments; k++)
+        if (!aggregating)
         {
+            integrateReference
+            (
+                moments[celli],
+                endTime,
+                100000,
+                mass[celli],
+                crystalMass,
+                saturation->Csat(T[celli]),
+                coeffs
+            );
+
+            for (label k = 0; k < nMoments; k++)
+            {
+                nFailed += check
+                (
+                    "moment " + Foam::name(k),
+                    mesh.lookupObject<volScalarField>
+                    (
+                        "moment." + Foam::name(k) + ".populationBalance"
+                    )[celli],
+                    moments[celli][k],
+                    moments[celli][k],
+                    1e-6
+                );
+            }
+        }
+        else
+        {
+            const scalar change =
+                mag
+                (
+                    mesh.lookupObject<volScalarField>
+                    (
+                        "moment.0.populationBalance"
+                    )[celli]/startMoments[celli][0]
+                  - 1
+                );
+
             nFailed += check
             (
-                "moment " + Foam::name(k),
-                mesh.lookupObject<volScalarField>
-                (
-                    "moment." + Foam::name(k) + ".populationBalance"
-                )[celli],
-                moments[celli][k],
-                moments[celli][k],
-                1e-6
+                "relative change of the number of crystals above 1e-3",
+                min(change, scalar(1e-3)),
+                1e-3,
+                1,
+                0
             );
         }
 
@@ -510,7 +860,7 @@ int main(int argc, char *argv[])
     }
 
     // The cell at saturation
-    for (label k = 0; k < nMoments; k++)
+    for (label k = 0; !aggregating && k < nMoments; k++)
     {
         nFailed += check
         (

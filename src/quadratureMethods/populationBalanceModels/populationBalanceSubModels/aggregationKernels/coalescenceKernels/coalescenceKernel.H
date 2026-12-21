@@ -30,14 +30,16 @@ Class
     Foam::populationBalanceSubModels::aggregationKernels::coalescence
 
 Description
-    Coalescence kernel of bubbles, the product of a collision frequency and
-    an efficiency of coalescence, selected by frequency and efficiency:
+    Coalescence kernel of bubbles and drops, and aggregation kernel of
+    crystals: the product of a collision frequency and an efficiency,
+    selected by frequency and efficiency:
     \f[
         K_a = C_a \, \omega(d_i, d_j, U_r) \, P_c(d_i, d_j, U_r)
     \f]
     with \f$C_a\f$ the coefficient of the aggregation kernel and
     \f$U_r\f$ the relative velocity of the two nodes. The frequency and the
-    efficiency read the thermo and the turbulence model of continuousPhase.
+    efficiency read the thermo and the turbulence model of continuousPhase,
+    an entry a flow of one phase leaves out.
 
     Each of the two reads its coefficients from the dictionary of the
     kernel with its own sub-dictionary, frequencyCoeffs or efficiencyCoeffs,

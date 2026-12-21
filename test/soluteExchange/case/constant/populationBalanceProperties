@@ -24,6 +24,9 @@ univariateCoeffs
         diffusionModel  none;
     }
 
+    aggregation     off;
+    breakup         off;
+
     growth          on;
     growthModel
     {
@@ -51,6 +54,7 @@ univariateCoeffs
         saturationModel
         {
             solutionSaturationModel K2SO4H2O;
+            rhoSolution     [1 -3 0 0 0 0 0] 1080;
         }
     }
 

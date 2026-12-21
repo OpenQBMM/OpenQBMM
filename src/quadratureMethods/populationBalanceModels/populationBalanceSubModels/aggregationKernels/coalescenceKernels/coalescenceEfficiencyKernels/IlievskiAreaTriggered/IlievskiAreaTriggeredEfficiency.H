@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -25,25 +26,32 @@ License
 
 Class
     Foam::populationBalanceSubModels::aggregationKernels::
-    crystalAggregationEfficiencies::IlievskiAreaTriggered
+    coalescenceEfficiencyKernels::IlievskiAreaTriggered
 
 Description
-    Ilievski aggregation efficiency with an additive area-triggered boost.
+    The efficiency of Ilievski and Livk (Ilievski) increased with the area of
+    the crystals, taken as the second moment m_2 of the length,
 
-    The base efficiency is the existing Ilievski model:
     \f[
-        \Psi_0 = \frac{0.00042}{1 + 6.25 \times 10^{-19} \mu^{1.5}
-            \left( \frac{(\gamma^2 / U_{tip})^{2.25}}{(G/L_{10})^3} \right)}
+        P_c = P_{c, \mathrm{Ilievski}}
+          + \Delta\psi \left\{
+                1 - \exp\left[ -(\alpha \max(m_2 - m_{2,0}, 0))^p \right]
+            \right\},
     \f]
 
-    The area-triggered activation adds
-    \f[
-        activation = 1 - exp(-(alphaAreaAgg * max(m_2 - m2Offset, 0))^{areaPowerAgg})
-    \f]
-    and
-    \f[
-        \Psi = min(1, \Psi_0 + psiBoostMax * activation)
-    \f]
+    in a solution that grows the crystals, and zero otherwise. The increase
+    is empirical.
+
+    \table
+        Property     | Description                    | Required | Default
+        psiBoostMax  | Largest increase               | yes      |
+        alphaAreaAgg | Coefficient alpha [m]          | yes      |
+        areaPowerAgg | Exponent p                     | no       | 1
+        m2Offset     | Area m_2,0 [1/m]               | no       | 0
+        m2Name       | Moment m_2         | no | moment.2.populationBalance
+    \endtable
+
+    The other entries are those of Ilievski.
 
 SourceFiles
     IlievskiAreaTriggeredEfficiency.C
@@ -53,8 +61,9 @@ SourceFiles
 #ifndef IlievskiAreaTriggeredEfficiency_H
 #define IlievskiAreaTriggeredEfficiency_H
 
-#include "crystalAggregationEfficiency.H"
-#include "turbulentTransportModel.H"
+#include "IlievskiEfficiency.H"
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -62,55 +71,78 @@ namespace populationBalanceSubModels
 {
 namespace aggregationKernels
 {
-namespace crystalAggregationEfficiencies
+namespace coalescenceEfficiencyKernels
 {
+
+/*---------------------------------------------------------------------------*\
+                   Class IlievskiAreaTriggered Declaration
+\*---------------------------------------------------------------------------*/
 
 class IlievskiAreaTriggered
 :
-    public crystalAggregationEfficiency
+    public Ilievski
 {
     // Private data
 
-        scalar Utip_;
-        scalar L10_;
-        bool useConfiguredL10_;
-        word m2Name_;
-        scalar m2Offset_;
-        scalar alphaAreaAgg_;
-        scalar areaPowerAgg_;
-        scalar psiBoostMax_;
+        //- Largest increase of the efficiency
+        const scalar psiBoostMax_;
 
-        const volScalarField& GField_;
-        const volScalarField& nu_;
-        const volScalarField& epsilon_;
-        const volScalarField& m2Field_;
+        //- Coefficient of the area
+        const dimensionedScalar alphaAreaAgg_;
+
+        //- Exponent of the area
+        const scalar areaPowerAgg_;
+
+        //- Area from which the efficiency increases
+        const dimensionedScalar m2Offset_;
+
+        //- Second moment of the length
+        const volScalarField& m2_;
+
 
 
 public:
 
+    //- Runtime type information
     TypeName("IlievskiAreaTriggered");
 
-    IlievskiAreaTriggered
-    (
-        const dictionary& dict,
-        const fvMesh& mesh
-    );
 
-    virtual ~IlievskiAreaTriggered();
+    // Constructors
 
-    virtual scalar Pc
-    (
-        const scalar& d1,
-        const scalar& d2,
-        const vector& Ur,
-        const label celli
-    ) const;
+        //- Construct from components
+        IlievskiAreaTriggered
+        (
+            const dictionary& dict,
+            const fvMesh& mesh,
+            const word& continuousPhase
+        );
+
+
+    //- Destructor
+    virtual ~IlievskiAreaTriggered() = default;
+
+
+    // Member Functions
+
+        //- Efficiency of the collisions of two crystals [-]
+        virtual scalar Pc
+        (
+            const scalar& d1,
+            const scalar& d2,
+            const vector& Ur,
+            const label celli
+        ) const;
 };
 
-} // End namespace crystalAggregationEfficiencies
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+} // End namespace coalescenceEfficiencyKernels
 } // End namespace aggregationKernels
 } // End namespace populationBalanceSubModels
 } // End namespace Foam
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 #endif
 

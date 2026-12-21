@@ -97,6 +97,16 @@ coalescenceFrequencyKernels::sum::~sum()
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
+void Foam::populationBalanceSubModels::aggregationKernels::
+coalescenceFrequencyKernels::sum::preUpdate()
+{
+    forAll(frequencies_, i)
+    {
+        frequencies_[i].preUpdate();
+    }
+}
+
+
 bool Foam::populationBalanceSubModels::aggregationKernels::
 coalescenceFrequencyKernels::sum::requiresUpdate() const
 {

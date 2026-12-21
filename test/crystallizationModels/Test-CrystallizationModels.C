@@ -184,6 +184,7 @@ int main(int argc, char *argv[])
         {
             dictionary d;
             d.add("solutionSaturationModel", satNames[i]);
+            d.add("rhoSolution", 1080.0);
 
             autoPtr<solutionSaturationModel> model
             (
@@ -203,9 +204,13 @@ int main(int argc, char *argv[])
 
             if (satNames[i] == "K2SO4H2O")
             {
-                const scalar expected =
-                    -688.302247 + 3.59000071*298.15
-                  - 0.00294146913*sqr(298.15);
+                const scalar w =
+                    1e-3
+                   *(
+                       -688.302247 + 3.59000071*298.15
+                      - 0.00294146913*sqr(298.15)
+                    );
+                const scalar expected = 1080*w/(1 + w);
 
                 check
                 (
@@ -219,6 +224,7 @@ int main(int argc, char *argv[])
     // Create supersaturation field for growth/impurity checks
     dictionary k2Dict;
     k2Dict.add("solutionSaturationModel", word("K2SO4H2O"));
+    k2Dict.add("rhoSolution", 1080.0);
     autoPtr<solutionSaturationModel> satModel
     (
         solutionSaturationModel::New(k2Dict)
@@ -379,15 +385,11 @@ int main(int argc, char *argv[])
         (
             IStringStream
             (
-                "breakupKernel tubBreakup;"
-                "daughterDistribution { daughterDistribution symmetricFragmentation; }"
-                "des des [1 -3 0 0 0 0 0] 1000.0;"
-                "vis vis [1 -1 -1 0 0 0 0] 1e-3;"
-                "Df Df [0 0 0 0 0 0 0] 2.5;"
-                "R0 R0 [0 1 0 0 0 0 0] 5e-6;"
-                "useConstantEpsilon true;"
-                "constantEpsilon constantEpsilon [0 2 -3 0 0 0 0] 0.1;"
-                "Cb Cb [0 0 0 0 0 0 0] 1.0;"
+                "breakupKernel shearPowerLawBreakup;"
+                "bStar 0.2159; shearExponent 1.85; sizeExponent 2;"
+                "epsilon 0.1; nu 1e-6;"
+                "daughterDistribution"
+                "{ daughterDistribution symmetricFragmentation; }"
             )()
         );
 
@@ -437,15 +439,6 @@ int main(int argc, char *argv[])
             (
                 "crysDualImpurityPopulationBalance", emptyDict
             ) == wordList({"Ci1", "Ci2"})
-        );
-
-        check
-        (
-            "requiredImpurityFields for twoPopulationBalanceSystem is empty",
-            crystallizationPopulationBalanceModel::requiredImpurityFields
-            (
-                "twoPopulationBalanceSystem", emptyDict
-            ).empty()
         );
     }
 

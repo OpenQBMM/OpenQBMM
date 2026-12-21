@@ -126,6 +126,9 @@ public:
 
     // Member Functions
 
+        //- Take what every member reads itself at the start of the step
+        virtual void preUpdate();
+
         //- Whether any of the members reads the continuous phase
         virtual bool requiresUpdate() const;
 

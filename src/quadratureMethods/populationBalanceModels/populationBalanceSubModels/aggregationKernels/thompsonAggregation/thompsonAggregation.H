@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,6 +28,27 @@ License
     You should have received a copy of the GNU General Public License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
+Class
+    Foam::populationBalanceSubModels::aggregationKernels::
+    thompsonAggregation
+
+Description
+    Aggregation kernel of Thompson (1968),
+
+    \f[
+        K_a = C_a \frac{(d_i^3 - d_j^3)^2}{d_i^3 + d_j^3},
+    \f]
+
+    with \f$C_a\f$ the entry Ca, 1 1/s by default. Particles of the same size
+    do not aggregate.
+
+    Reference
+    \verbatim
+        "A transformation of the stochastic equation for droplet coalescence"
+        P D Thompson
+        Proceedings of the International Conference on Cloud Physics
+        Toronto, Pages 115-126, 1968
+    \endverbatim
 
 SourceFiles
     thompsonAggregation.C
@@ -55,10 +77,12 @@ class thompsonAggregation
 :
     public aggregationKernel
 {
+
+
 public:
 
-        //- Runtime type information
-        TypeName("thompson");
+    //- Runtime type information
+    TypeName("thompsonAggregation");
 
 
     // Constructors
@@ -72,12 +96,12 @@ public:
 
 
     //- Destructor
-    virtual ~thompsonAggregation();
+    virtual ~thompsonAggregation() = default;
 
 
     // Member Functions
 
-        //- Aggregation kernel
+        //- Aggregation kernel of two particles [m3/s]
         virtual scalar Ka
         (
             const scalar& d1,
@@ -86,7 +110,6 @@ public:
             const label celli,
             const label environment = 0
         ) const;
-
 };
 
 

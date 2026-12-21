@@ -64,28 +64,7 @@ coalescenceFrequencyKernels::SaffmanTurner::SaffmanTurner
 :
     coalescenceFrequencyKernel(dict, mesh, continuousPhase),
     C_(dict.getOrDefault<scalar>("C", 0.1618)),
-    epsilonc_
-    (
-        IOobject
-        (
-            "SaffmanTurner:epsilonc",
-            mesh.time().timeName(),
-            mesh
-        ),
-        mesh,
-        dimensionedScalar(sqr(dimVelocity)/dimTime, Zero)
-    ),
-    nuc_
-    (
-        IOobject
-        (
-            "SaffmanTurner:nuc",
-            mesh.time().timeName(),
-            mesh
-        ),
-        mesh,
-        dimensionedScalar(dimViscosity, Zero)
-    )
+    shear_(dict, mesh, continuousPhase)
 {}
 
 
@@ -99,15 +78,9 @@ coalescenceFrequencyKernels::SaffmanTurner::~SaffmanTurner()
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 void Foam::populationBalanceSubModels::aggregationKernels::
-coalescenceFrequencyKernels::SaffmanTurner::update
-(
-    const fluidThermo& thermo,
-    const turbulenceModel& turb
-)
+coalescenceFrequencyKernels::SaffmanTurner::preUpdate()
 {
-    epsilonc_ = turb.epsilon();
-    epsilonc_.clamp_min(0);
-    nuc_ = thermo.mu()/thermo.rho();
+    shear_.update();
 }
 
 
@@ -120,7 +93,7 @@ coalescenceFrequencyKernels::SaffmanTurner::omega
     const label celli
 ) const
 {
-    return C_*pow3(d1 + d2)*sqrt(epsilonc_[celli]/nuc_[celli]);
+    return C_*pow3(d1 + d2)*shear_.rate(celli);
 }
 
 

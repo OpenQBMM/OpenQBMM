@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2024 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -24,57 +25,72 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::aggregationKernels::linnikovAggregation
+    Foam::populationBalanceSubModels::aggregationKernels::
+    linnikovAggregation
 
 Description
-    Linnikov aggregation kernel for cooling crystallization based on 
-    supersaturation-dependent aggregation.
+    Aggregation kernel of Linnikov (2008) for crystals in a supersaturated
+    solution, joined by a bridge that nucleates between them. It does not
+    depend on their sizes,
 
-    The kernel assumes size-independent aggregation and is calculated as:
     \f[
-        K_a = K_1 \left( 1 - e^{-D_3 \cdot e^{-\frac{D_1}{\ln(1+\sigma) + D_2}}} \right)
+        K_a = C_a K_1 \left[ 1 - \exp(-D_3 e^{-D}) \right],
+        \quad
+        D = \frac{D_1}{\ln(1 + \sigma) + D_2},
     \f]
 
-    Or in simplified form (first-order expansion):
+    or, to the first order in \f$D_3 e^{-D}\f$,
+
     \f[
-        K_a = K_1 D_3 e^{-\frac{D_1}{\ln(1+\sigma) + D_2}}
+        K_a = C_a K_1 D_3 e^{-D},
     \f]
 
-    where the solver field is \f$\sigma=C/C_{sat}-1\f$, so the source driving force is \f$\ln(1+\sigma)\f$.
+    the form taken where the product K1D3 is given in place of the two. The
+    bridges form in a supersaturated solution alone: the kernel is zero at
+    or below saturation. The parameters are
 
-    Model parameters:
     \f[
-        D_1 = \frac{4 h E_\sigma^2 N_A M}{\rho_c R^2 T^2}
-    \f]
-    \f[
-        D_2 = \frac{2 E_\sigma M}{h \rho_c R T}
-    \f]
-    \f[
-        D_3 = I_0 t_k
+        D_1 = \frac{4 h E_\sigma^2 N_A M}{\rho_c R^2 T^2},
+        \quad
+        D_2 = \frac{2 E_\sigma M}{h \rho_c R T},
+        \quad
+        D_3 = I_0 t_k,
     \f]
 
     \vartable
-        h           | Height of nucleus-bridge [m]
-        M           | Molar weight of crystal [kg/mol]
-        \rho_c      | Crystal density [kg/m^3]
-        R           | Universal gas constant [J/(mol·K)]
-        T           | Temperature [K]
-        N_A         | Avogadro's number [1/mol]
+        sigma       | Relative supersaturation C/C_sat - 1
+        K_1         | Rate constant of the collisions [m^3/s]
+        h           | Height of the bridge [m]
         E_\sigma    | Specific surface energy [J/m^2]
-        I_0         | Rate of nucleus-bridge formation [1/s]
-        t_k         | Contact time [s]
+        N_A         | Avogadro number [1/mol]
+        M           | Molar mass of the crystal [kg/mol]
+        \rho_c      | Density of the crystal [kg/m^3]
+        I_0         | Rate of formation of the bridges [1/s]
+        t_k         | Time of contact [s]
     \endvartable
 
-    Reference values from Linnikov (2008):
-    - K2SO4: D1 = 0.1459, D2 = 0.044, A = 2.38615e-12 m3/s after conversion from the 25 mL source experiment
-    - KNO3:  D1 = 0.1459, D2 = 0.044, K1*D3 = 4.4544e-7
+    For potassium sulfate Linnikov (2008) gives D1 = 0.1459 and D2 = 0.044.
+    A rate constant measured on the number of crystals in a vessel has to be
+    multiplied by the volume of the vessel.
 
-    Reference:
+    \table
+        Property             | Description                | Required | Default
+        Ca                   | Factor C_a                 | no       | 1
+        D1                   | Parameter D_1              | yes      |
+        D2                   | Parameter D_2              | yes      |
+        K1                   | Rate constant K_1 [m^3/s]  | without K1D3 |
+        D3                   | Parameter D_3              | without K1D3 |
+        K1D3                 | Product K_1 D_3 [m^3/s]    | no       |
+        supersaturationField | Name of the field sigma    | no       | sigma
+    \endtable
+
+    Reference
     \verbatim
-        Linnikov, O.D. (2008).
-        "Mechanism of aggregation and intergrowth of crystals during 
-        bulk crystallization from solutions"
+        "Mechanism of aggregation and intergrowth of crystals during bulk
+        crystallization from solutions"
+        O D Linnikov
         Crystal Research and Technology
+        Volume 43, Pages 1268-1277, 2008
     \endverbatim
 
 SourceFiles
@@ -106,30 +122,22 @@ class linnikovAggregation
 {
     // Private data
 
-        //- Parameter D1: related to surface energy and temperature
-        //  D1 = 4*h*E_sigma^2*N_A*M / (rho_c*R^2*T^2)
-        scalar D1_;
+        //- Whether the kernel is that of the first order
+        const bool firstOrder_;
 
-        //- Parameter D2: related to surface energy
-        //  D2 = 2*E_sigma*M / (h*rho_c*R*T)
-        scalar D2_;
+        //- Parameters of the bridges
+        const scalar D1_;
+        const scalar D2_;
 
-        //- Combined parameter K1*D3
-        //  K1*D3 = K1 * I0 * tk
-        //- Concentration-based PBM kernel amplitude [m3/s]
-        scalar A_;
+        //- Rate constant of the collisions, times D3 to the first order
+        const dimensionedScalar K1_;
 
-        //- Interpret solver sigma as relative supersaturation and use log(1+sigma)
-        bool useLogSupersaturation_;
+        //- Bridges formed in a contact, of the kernel in full
+        const scalar D3_;
 
-        //- Disable aggregation at and below saturation
-        bool zeroBelowSaturation_;
-
-        //- Use simplified (first-order) model
-        bool simplified_;
-
-        //- Reference to the solver supersaturation field
+        //- Relative supersaturation
         const volScalarField& sigma_;
+
 
 
 public:
@@ -149,12 +157,12 @@ public:
 
 
     //- Destructor
-    virtual ~linnikovAggregation();
+    virtual ~linnikovAggregation() = default;
 
 
     // Member Functions
 
-        //- Aggregation kernel (size-independent)
+        //- Aggregation kernel of two particles [m3/s]
         virtual scalar Ka
         (
             const scalar& d1,

@@ -29,15 +29,24 @@ Class
     Foam::solutionSaturationModels::K2SO4H2O
 
 Description
-    Solubility of potassium sulfate in water,
+    Solubility of potassium sulfate in water, in grams per kilogram of water,
 
     \f[
-        C_\mathrm{sat} = A + B T + C T^2,
+        1000 w = A + B T + C T^2,
     \f]
 
-    with T in K and C_sat in kg/m^3. The coefficients A, B and C can be
-    given in the dictionary; by default they are -688.302247, 3.59000071
-    and -0.00294146913, a fit of the measured solubility.
+    with T in K. The coefficients A, B and C can be given in the dictionary;
+    by default they are -688.302247, 3.59000071 and -0.00294146913, within
+    1% of the tabulated solubility from 0 to 80 degrees Celsius.
+
+    The concentration at saturation is that of the solution,
+
+    \f[
+        C_\mathrm{sat} = \rho \frac{w}{1 + w},
+    \f]
+
+    with \f$\rho\f$ the density of the saturated solution, the entry
+    rhoSolution, taken as constant.
 
 SourceFiles
     K2SO4H2O.C
@@ -70,6 +79,9 @@ class K2SO4H2O
         const scalar A_;
         const scalar B_;
         const scalar C_;
+
+        //- Density of the saturated solution
+        const dimensionedScalar rhoSolution_;
 
 
 

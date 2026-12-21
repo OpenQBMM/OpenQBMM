@@ -48,8 +48,16 @@ Foam::solutionSaturationModels::K2SO4H2O::K2SO4H2O(const dictionary& dict)
 :
     A_(dict.getOrDefault<scalar>("A", -688.302247)),
     B_(dict.getOrDefault<scalar>("B", 3.59000071)),
-    C_(dict.getOrDefault<scalar>("C", -0.00294146913))
-{}
+    C_(dict.getOrDefault<scalar>("C", -0.00294146913)),
+    rhoSolution_("rhoSolution", dimDensity, dict)
+{
+    if (rhoSolution_.value() <= 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The density rhoSolution has to be positive." << nl
+            << exit(FatalIOError);
+    }
+}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
@@ -57,7 +65,9 @@ Foam::solutionSaturationModels::K2SO4H2O::K2SO4H2O(const dictionary& dict)
 Foam::scalar
 Foam::solutionSaturationModels::K2SO4H2O::Csat(const scalar T) const
 {
-    return A_ + (B_ + C_*T)*T;
+    const scalar w = 1e-3*(A_ + (B_ + C_*T)*T);
+
+    return rhoSolution_.value()*w/(1 + w);
 }
 
 

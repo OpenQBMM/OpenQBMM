@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +28,8 @@ License
 
 #include "shearPowerLawBreakup.H"
 #include "addToRunTimeSelectionTable.H"
-#include <cmath>
+
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -35,9 +37,22 @@ namespace populationBalanceSubModels
 {
 namespace breakupKernels
 {
-defineTypeNameAndDebug(shearPowerLawBreakup, 0);
-addToRunTimeSelectionTable(breakupKernel, shearPowerLawBreakup, dictionary);
+    defineTypeNameAndDebug(shearPowerLawBreakup, 0);
 
+    addToRunTimeSelectionTable
+    (
+        breakupKernel,
+        shearPowerLawBreakup,
+        dictionary
+    );
+}
+}
+}
+
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
+Foam::populationBalanceSubModels::breakupKernels::
 shearPowerLawBreakup::shearPowerLawBreakup
 (
     const dictionary& dict,
@@ -45,75 +60,53 @@ shearPowerLawBreakup::shearPowerLawBreakup
 )
 :
     breakupKernel(dict, mesh),
-    sizeExponent_(dict.lookupOrDefault<scalar>("sizeExponent", 2.0)),
-    shearExponent_(dict.lookupOrDefault<scalar>("shearExponent", 1.85)),
+    shearExponent_(dict.get<scalar>("shearExponent")),
+    sizeExponent_(dict.get<scalar>("sizeExponent")),
     bStar_
     (
         "bStar",
-        dimensionSet(0, -sizeExponent_, shearExponent_ - 1, 0, 0, 0, 0),
+        pow(dimLength, -sizeExponent_)*pow(dimTime, shearExponent_ - 1),
         dict
     ),
-    nu_(mesh.lookupObject<volScalarField>("nu")),
-    epsilon_(mesh.lookupObject<volScalarField>("epsilon"))
+    shear_
+    (
+        dict,
+        mesh,
+        dict.getOrDefault<word>("continuousPhase", word::null)
+    )
 {
-    if
-    (
-        !std::isfinite(sizeExponent_) || sizeExponent_ < 0
-     || !std::isfinite(shearExponent_) || shearExponent_ < 0
-     || !std::isfinite(bStar_.value()) || bStar_.value() < 0
-    )
+    if (bStar_.value() < 0 || shearExponent_ < 0 || sizeExponent_ < 0)
     {
         FatalIOErrorInFunction(dict)
-            << "bStar, sizeExponent and shearExponent must be finite "
-            << "and non-negative." << exit(FatalIOError);
-    }
-    if
-    (
-        nu_.dimensions() != dimViscosity
-     || epsilon_.dimensions() != dimVelocity*dimVelocity/dimTime
-    )
-    {
-        FatalIOErrorInFunction(dict)
-            << "nu must have dimensions m2/s and epsilon m2/s3."
-            << exit(FatalIOError);
+            << "bStar, shearExponent and sizeExponent cannot be negative."
+            << nl << exit(FatalIOError);
     }
 }
 
-scalar shearPowerLawBreakup::Kb
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+void Foam::populationBalanceSubModels::breakupKernels::
+shearPowerLawBreakup::preUpdate()
+{
+    breakupKernel::preUpdate();
+
+    shear_.update();
+}
+
+
+Foam::scalar Foam::populationBalanceSubModels::breakupKernels::
+shearPowerLawBreakup::Kb
 (
-    const scalar& length,
+    const scalar& abscissa,
     const label celli,
     const label environment
 ) const
 {
-    const scalar nu = nu_[celli];
-    const scalar eps = epsilon_[celli];
-    if
-    (
-        !std::isfinite(nu) || nu <= 0
-     || !std::isfinite(eps) || eps < 0
-     || !std::isfinite(length) || length < 0
-    )
-    {
-        FatalErrorInFunction
-            << "Invalid breakup input in cell " << celli
-            << ": nu=" << nu << ", epsilon=" << eps
-            << ", L=" << length << exit(FatalError);
-    }
-    // Explicit exponent-zero limits also permit constant-rate regression tests.
-    const scalar shearFactor = shearExponent_ == 0
-        ? 1.0 : Foam::pow(Foam::sqrt(eps/nu), shearExponent_);
-    const scalar sizeFactor = sizeExponent_ == 0
-        ? 1.0 : Foam::pow(length, sizeExponent_);
-    const scalar rate = bStar_.value()*shearFactor*sizeFactor;
-    if (!std::isfinite(rate))
-    {
-        FatalErrorInFunction
-            << "Non-finite breakup rate in cell " << celli
-            << exit(FatalError);
-    }
-    return rate;
+    return
+        bStar_.value()*pow(shear_.rate(celli), shearExponent_)
+       *pow(abscissa, sizeExponent_);
 }
-}
-}
-}
+
+
+// ************************************************************************* //

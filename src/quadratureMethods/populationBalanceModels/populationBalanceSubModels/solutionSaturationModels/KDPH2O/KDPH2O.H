@@ -32,12 +32,19 @@ Description
     mass of KDP per unit mass of water of Majumder and Nagy (2013),
 
     \f[
-        r = 9.3027 \times 10^{-5} T_C^2 - 9.7629 \times 10^{-5} T_C + 0.2087,
+        w = 9.3027 \times 10^{-5} T_C^2 - 9.7629 \times 10^{-5} T_C + 0.2087,
     \f]
 
-    with T_C in degrees Celsius, times the density of the water, the entry
-    rhoSolvent, 1000 kg/m^3 by default. The volume of the solute is
-    neglected.
+    with T_C in degrees Celsius.
+
+    The concentration at saturation is that of the solution,
+
+    \f[
+        C_\mathrm{sat} = \rho \frac{w}{1 + w},
+    \f]
+
+    with \f$\rho\f$ the density of the saturated solution, the entry
+    rhoSolution, taken as constant.
 
     Reference
     \verbatim
@@ -74,8 +81,8 @@ class KDPH2O
 {
     // Private data
 
-        //- Density of the water
-        const dimensionedScalar rhoSolvent_;
+        //- Density of the saturated solution
+        const dimensionedScalar rhoSolution_;
 
 
 

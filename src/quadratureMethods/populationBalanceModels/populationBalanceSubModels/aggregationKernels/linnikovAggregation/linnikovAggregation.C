@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2024 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,7 +28,6 @@ License
 
 #include "linnikovAggregation.H"
 #include "addToRunTimeSelectionTable.H"
-#include <cmath>
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -52,59 +52,40 @@ namespace aggregationKernels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::populationBalanceSubModels::aggregationKernels::linnikovAggregation::
-linnikovAggregation
+Foam::populationBalanceSubModels::aggregationKernels::
+linnikovAggregation::linnikovAggregation
 (
     const dictionary& dict,
     const fvMesh& mesh
 )
 :
     aggregationKernel(dict, mesh),
-    D1_(dict.lookupOrDefault<scalar>("D1", 0.1459)),
-    D2_(dict.lookupOrDefault<scalar>("D2", 0.044)),
-    A_
-    (
-        dict.lookupOrDefault<scalar>
-        (
-            "A",
-            dict.lookupOrDefault<scalar>("K1D3", 2.38615e-12)
-        )
-    ),
-    useLogSupersaturation_
-    (
-        dict.lookupOrDefault<bool>("useLogSupersaturation", true)
-    ),
-    zeroBelowSaturation_
-    (
-        dict.lookupOrDefault<bool>("zeroBelowSaturation", true)
-    ),
-    simplified_(dict.lookupOrDefault<bool>("simplified", true)),
+    firstOrder_(dict.found("K1D3")),
+    D1_(dict.get<scalar>("D1")),
+    D2_(dict.get<scalar>("D2")),
+    K1_(firstOrder_ ? "K1D3" : "K1", dimVolume/dimTime, dict),
+    D3_(firstOrder_ ? 1 : dict.get<scalar>("D3")),
     sigma_
     (
-        mesh.lookupObject<volScalarField>("sigma")
+        mesh.lookupObject<volScalarField>
+        (
+            dict.getOrDefault<word>("supersaturationField", "sigma")
+        )
     )
 {
-    Info<< "    Linnikov aggregation model parameters:" << nl
-        << "        D1 = " << D1_ << nl
-        << "        D2 = " << D2_ << nl
-        << "        A [m3/s] = " << A_ << nl
-        << "        useLogSupersaturation = " << useLogSupersaturation_ << nl
-        << "        zeroBelowSaturation = " << zeroBelowSaturation_ << nl
-        << "        simplified = " << simplified_ << endl;
+    if (D1_ < 0 || D2_ < 0 || K1_.value() < 0 || D3_ < 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The parameters of the kernel cannot be negative." << nl
+            << exit(FatalIOError);
+    }
 }
-
-
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
-
-Foam::populationBalanceSubModels::aggregationKernels::linnikovAggregation::
-~linnikovAggregation()
-{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-Foam::scalar
-Foam::populationBalanceSubModels::aggregationKernels::linnikovAggregation::Ka
+Foam::scalar Foam::populationBalanceSubModels::aggregationKernels::
+linnikovAggregation::Ka
 (
     const scalar& d1,
     const scalar& d2,
@@ -113,61 +94,16 @@ Foam::populationBalanceSubModels::aggregationKernels::linnikovAggregation::Ka
     const label environment
 ) const
 {
-    if (!std::isfinite(d1) || !std::isfinite(d2) || d1 <= SMALL || d2 <= SMALL)
-    {
-        return 0.0;
-    }
-
-    // The solver field is the relative supersaturation C/Csat - 1.
     const scalar sigma = sigma_[celli];
-    if (!std::isfinite(sigma) || (zeroBelowSaturation_ && sigma <= 0.0))
+
+    if (sigma <= 0)
     {
-        return 0.0;
+        return 0;
     }
 
-    const scalar drivingForce =
-        useLogSupersaturation_
-      ? Foam::log(1.0 + max(sigma, -1.0 + SMALL))
-      : sigma;
-    const scalar denominator = drivingForce + D2_;
-    if (!std::isfinite(denominator) || denominator <= SMALL)
-    {
-        return 0.0;
-    }
+    const scalar bridges = D3_*exp(-D1_/(log1p(sigma) + D2_));
 
-    const scalar expTerm = Foam::exp(-D1_ / denominator);
-
-    if (!std::isfinite(expTerm))
-    {
-        return 0.0;
-    }
-
-    scalar Ka_value;
-
-    if (simplified_)
-    {
-        // Simplified first-order model:
-        // Ka = K1 * D3 * exp(-D1 / (sigma + D2))
-        Ka_value = A_ * expTerm;
-    }
-    else
-    {
-        // Full model:
-        // Ka = K1 * (1 - exp(-D3 * exp(-D1 / (sigma + D2))))
-        // Note: K1D3 = K1 * D3, so we need to separate them
-        // For simplicity, assume K1 = 1 and use K1D3 as D3
-        Ka_value = 1.0 - Foam::exp(-A_ * expTerm);
-    }
-
-    // Apply coefficient
-    const scalar ka = Ca_.value() * Ka_value;
-
-    if (!std::isfinite(ka) || ka <= 0.0)
-    {
-        return 0.0;
-    }
-
-    return ka;
+    return Ca_.value()*K1_.value()*(firstOrder_ ? bridges : -expm1(-bridges));
 }
 
 

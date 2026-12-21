@@ -78,7 +78,7 @@ coalescence
 )
 :
     aggregationKernel(dict, mesh),
-    continuousPhase_(dict.lookup("continuousPhase")),
+    continuousPhase_(dict.getOrDefault("continuousPhase", word::null)),
     frequencyDict_(modelDict(dict, "frequencyCoeffs")),
     efficiencyDict_(modelDict(dict, "efficiencyCoeffs")),
     frequency_
@@ -133,6 +133,9 @@ Foam::populationBalanceSubModels::aggregationKernels::coalescence::
 void Foam::populationBalanceSubModels::aggregationKernels::coalescence::
 preUpdate()
 {
+    frequency_->preUpdate();
+    efficiency_->preUpdate();
+
     if (!frequency_->requiresUpdate() && !efficiency_->requiresUpdate())
     {
         return;
