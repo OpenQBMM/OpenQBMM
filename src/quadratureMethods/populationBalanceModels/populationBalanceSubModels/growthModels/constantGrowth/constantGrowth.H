@@ -95,6 +95,7 @@ public:
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
         ) const;
 

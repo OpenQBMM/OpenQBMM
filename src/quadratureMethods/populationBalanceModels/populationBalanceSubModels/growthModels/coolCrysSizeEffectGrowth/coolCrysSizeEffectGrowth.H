@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -28,7 +29,20 @@ Class
     Foam::populationBalanceSubModels::growthModels::coolCrysSizeEffectGrowth
 
 Description
-    Crystal growth model with a size-effect inhibition factor.
+    The growth of coolCrysGrowth slowed down as a crystal becomes larger,
+
+    \f[
+        \frac{d L}{d t} =
+            \frac{C_g (\sigma - \sigma_c)^p}{1 + (L/L_c)^q}.
+    \f]
+
+    \table
+        Property     | Description                          | Required | Default
+        Lc           | Length L_c of half the rate [m]      | yes      |
+        qSize        | Exponent q                           | no       | 2
+    \endtable
+
+    The other entries are those of coolCrysGrowth.
 
 SourceFiles
     coolCrysSizeEffectGrowth.C
@@ -38,7 +52,7 @@ SourceFiles
 #ifndef coolCrysSizeEffectGrowth_H
 #define coolCrysSizeEffectGrowth_H
 
-#include "growthModel.H"
+#include "coolCrysGrowth.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -50,81 +64,31 @@ namespace growthModels
 {
 
 /*---------------------------------------------------------------------------*\
-            Class coolCrysSizeEffectGrowth Declaration
+                  Class coolCrysSizeEffectGrowth Declaration
 \*---------------------------------------------------------------------------*/
 
 class coolCrysSizeEffectGrowth
 :
-    public growthModel
+    public coolCrysGrowth
 {
-private:
-
     // Private data
 
-        //- Growth rate coefficient
-        dimensionedScalar Cg_;
+        //- Length at which the rate is half that of a small crystal
+        const dimensionedScalar Lc_;
 
-        //- Power coefficient for growth law
-        scalar powCoeff_;
-
-        //- Critical supersaturation for growth onset
-        scalar sigmaGrowthCrit_;
-
-        //- Upper bound for supersaturation used in the growth law
-        scalar sigmaMax_;
-
-        //- Upper bound for the returned growth rate
-        dimensionedScalar maxGrowth_;
-
-        //- Characteristic size for the inhibition factor
-        dimensionedScalar Lc_;
-
-        //- Size-effect exponent
-        scalar qSize_;
-
-        //- Supersaturation field
-        const volScalarField& sigma_;
-
-        //- Cell being evaluated by phaseSpaceConvection
-        label activeCelli_;
-
-        //- Growth rate field for output
-        volScalarField GField_;
-
-
-    // Private Member Functions
-
-        //- Growth rate for a characteristic crystal length in a cell
-        scalar growthRateForLength
-        (
-            const scalar& length,
-            const label celli
-        ) const;
-
-        //- Update growthRate with a number-density weighted mean
-        void updateMeanGrowthRate
-        (
-            const label celli,
-            const scalarQuadratureApproximation& quadrature
-        ) const;
-
-        //- Update growthRate with a number-density weighted mean
-        void updateMeanGrowthRate
-        (
-            const label celli,
-            const velocityQuadratureApproximation& quadrature
-        ) const;
+        //- Exponent of the length
+        const scalar qSize_;
 
 
 public:
 
-        //- Runtime type information
-        TypeName("coolCrysSizeEffectGrowth");
+    //- Runtime type information
+    TypeName("coolCrysSizeEffectGrowth");
 
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         coolCrysSizeEffectGrowth
         (
             const dictionary& dict,
@@ -133,33 +97,19 @@ public:
 
 
     //- Destructor
-    virtual ~coolCrysSizeEffectGrowth();
+    virtual ~coolCrysSizeEffectGrowth() = default;
 
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the length of a crystal of length d in a cell,
+        //  dL/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
-        ) const override;
-
-        //- Return phase space convection
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const scalarQuadratureApproximation& quadrature
-        ) override;
-
-        //- Return phase space convection
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const velocityQuadratureApproximation& quadrature
-        ) override;
+        ) const;
 };
 
 

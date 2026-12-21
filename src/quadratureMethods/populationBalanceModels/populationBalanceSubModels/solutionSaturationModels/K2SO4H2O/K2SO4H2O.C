@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2015-2018 OpenFOAM Foundation
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -43,72 +44,20 @@ namespace solutionSaturationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::solutionSaturationModels::K2SO4H2O::K2SO4H2O
-(
-    const dictionary& dict,
-    const objectRegistry& db
-)
+Foam::solutionSaturationModels::K2SO4H2O::K2SO4H2O(const dictionary& dict)
 :
-    solutionSaturationModel(db),
-    // Defaults: quadratic fit of the Solubility (g/L) column of the EC
-    // data files; Csat [kg/m3] = A + B*T + C*T^2 with T in K.
-    A_(dict.lookupOrDefault<scalar>("A", -688.302247)),
-    B_(dict.lookupOrDefault<scalar>("B", 3.59000071)),
-    C_(dict.lookupOrDefault<scalar>("C", -0.00294146913))
-{}
-
-
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
-
-Foam::solutionSaturationModels::K2SO4H2O::~K2SO4H2O()
+    A_(dict.getOrDefault<scalar>("A", -688.302247)),
+    B_(dict.getOrDefault<scalar>("B", 3.59000071)),
+    C_(dict.getOrDefault<scalar>("C", -0.00294146913))
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-
-Foam::tmp<Foam::volScalarField>
-Foam::solutionSaturationModels::K2SO4H2O::Csat
-(
-    const volScalarField& T
-) const
+Foam::scalar
+Foam::solutionSaturationModels::K2SO4H2O::Csat(const scalar T) const
 {
-    tmp<volScalarField> tCsat
-    (
-        volScalarField::New
-        (
-            "Csat",
-            T.mesh(),
-            dimensionedScalar(dimDensity, 0.0)
-        )
-    );
-
-    volScalarField& Csat = tCsat.ref();
-
-    // 1. Calculate Internal Field
-    forAll(Csat, celli)
-    {
-        scalar TK = T[celli]; 
-        
-        Csat[celli] = A_ + B_*TK + C_*pow(TK, 2);
-    }
-
-    // 2. Calculate Boundary Field
-    volScalarField::Boundary& CsatBf = Csat.boundaryFieldRef();
-
-    forAll(Csat.boundaryField(), patchi)
-    {
-        scalarField& Csatp = CsatBf[patchi];
-        const scalarField& Tp = T.boundaryField()[patchi];
-
-        forAll(Csatp, facei)
-        {
-            scalar TK = Tp[facei];
-            Csatp[facei] = A_ + B_*TK + C_*pow(TK, 2);
-        }
-    }
-
-    return tCsat;
+    return A_ + (B_ + C_*T)*T;
 }
 
 

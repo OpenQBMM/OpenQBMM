@@ -85,6 +85,11 @@ protected:
             const volScalarMoment& moment
         ) = 0;
 
+        //- Read the moments as transported, before they are inverted and
+        //  their sources are integrated; nothing by default
+        virtual void startMomentSources()
+        {}
+
         //- Calculate explicit source terms with realizable ODE solver
         virtual void explicitMomentSource() = 0;
 

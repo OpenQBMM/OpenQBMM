@@ -23,6 +23,7 @@ wclean mappedPtrList
 wclean univariateMomentAdvection/setMoments1D
 wclean univariateMomentAdvection/setMoments2D
 wclean compressibleFluxes
+wclean soluteExchange
 wclean crystallizationModels
 
 # Cleaning logs in case tests were executed

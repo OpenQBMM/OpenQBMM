@@ -75,6 +75,7 @@ Foam::scalar
 Foam::populationBalanceSubModels::growthModels::LageCondensation::Kg
 (
     const scalar& d,
+    const label celli,
     const label environment
 ) const
 {

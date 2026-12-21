@@ -76,6 +76,7 @@ Foam::scalar
 Foam::populationBalanceSubModels::growthModels::linearEvaporation::Kg
 (
     const scalar& d,
+    const label celli,
     const label environment
 ) const
 {

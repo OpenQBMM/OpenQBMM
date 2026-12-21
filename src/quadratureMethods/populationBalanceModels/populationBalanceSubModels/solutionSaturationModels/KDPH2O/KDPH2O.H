@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -27,14 +28,27 @@ Class
     Foam::solutionSaturationModels::KDPH2O
 
 Description
-    Temperature-dependent solubility of anhydrous potassium dihydrogen
-    phosphate (KDP) in water.
+    Solubility of potassium dihydrogen phosphate (KDP) in water, from the
+    mass of KDP per unit mass of water of Majumder and Nagy (2013),
 
-    The published correlation returns kg KDP per kg water:
+    \f[
+        r = 9.3027 \times 10^{-5} T_C^2 - 9.7629 \times 10^{-5} T_C + 0.2087,
+    \f]
 
-        r(T_C) = 9.3027e-5*T_C^2 - 9.7629e-5*T_C + 0.2087
+    with T_C in degrees Celsius, times the density of the water, the entry
+    rhoSolvent, 1000 kg/m^3 by default. The volume of the solute is
+    neglected.
 
-    This model converts it to kg KDP per m3 water using rhoSolvent.
+    Reference
+    \verbatim
+        "Prediction and control of crystal shape distribution in the presence
+        of crystal growth modifiers"
+        A Majumder, Z K Nagy
+        Chemical Engineering Science 101, 593-602, 2013
+    \endverbatim
+
+SourceFiles
+    KDPH2O.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -43,35 +57,57 @@ Description
 
 #include "solutionSaturationModel.H"
 
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
 namespace Foam
 {
 namespace solutionSaturationModels
 {
 
+/*---------------------------------------------------------------------------*\
+                           Class KDPH2O Declaration
+\*---------------------------------------------------------------------------*/
+
 class KDPH2O
 :
     public solutionSaturationModel
 {
-    dimensionedScalar rhoSolvent_;
+    // Private data
 
-    scalar saturationConcentration(const scalar temperatureKelvin) const;
+        //- Density of the water
+        const dimensionedScalar rhoSolvent_;
+
+
 
 public:
 
+    //- Runtime type information
     TypeName("KDPH2O");
 
-    KDPH2O(const dictionary& dict, const objectRegistry& db);
 
+    // Constructors
+
+        //- Construct from the dictionary of the model
+        KDPH2O(const dictionary& dict);
+
+
+    //- Destructor
     virtual ~KDPH2O() = default;
 
-    virtual tmp<volScalarField> Csat
-    (
-        const volScalarField& T
-    ) const;
+
+    // Member Functions
+
+        //- Concentration at saturation [kg/m^3] at the temperature T [K]
+        virtual scalar Csat(const scalar T) const;
 };
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 } // End namespace solutionSaturationModels
 } // End namespace Foam
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 #endif
 

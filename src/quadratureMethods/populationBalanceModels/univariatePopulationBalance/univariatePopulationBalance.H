@@ -40,6 +40,11 @@ Description
     particle (quadratureNode); nuclei, formed at the rate J with the size
     x_0 of the nucleation model, add J c x_0^(k + q).
 
+    With a dictionary soluteExchange, the particles are crystals and take
+    from the solute, or return to it, the mass that growth, nucleation and
+    dissolution give them (soluteExchange). The size is then a length, the
+    weights are number densities and the third moment is in the set.
+
 SourceFiles
     univariatePopulationBalance.C
 
@@ -55,6 +60,7 @@ SourceFiles
 #include "growthModel.H"
 #include "diffusionModel.H"
 #include "nucleationModel.H"
+#include "soluteExchange.H"
 #include "realizableOdeSolver.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -122,6 +128,12 @@ class univariatePopulationBalance
             Foam::populationBalanceSubModels::nucleationModel
         > nucleationModel_;
 
+        //- Exchange with the solute, where the dictionary gives one
+        autoPtr
+        <
+            Foam::populationBalanceSubModels::soluteExchange
+        > soluteExchange_;
+
     // Private member functions
 
         //- Calculate implicit source terms
@@ -129,6 +141,9 @@ class univariatePopulationBalance
         (
             const volScalarMoment& moment
         );
+
+        //- Start the exchange with the solute from the moments transported
+        virtual void startMomentSources();
 
         //- Calculate explicit source terms with realizable ODE solver
         virtual void explicitMomentSource();
@@ -139,7 +154,7 @@ class univariatePopulationBalance
         //- Is the realizable ode solver used to solve sources
         virtual bool solveMomentOde() const;
 
-        //- Update explicit collison source terms
+        //- Set the solute of a cell to that of its moments
         virtual void updateCellMomentSource(const label celli);
 
         //- Calculate source term for moment equation in the specified cell

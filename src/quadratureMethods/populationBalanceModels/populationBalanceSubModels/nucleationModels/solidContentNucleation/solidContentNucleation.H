@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,7 +32,21 @@ Class
     Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation
 
 Description
-    Nucleation model with solid-content inhibition.
+    The nucleation of deltaNucleation slowed down by the crystals in the
+    cell, taken as the third moment m_3 of the length,
+
+    \f[
+        J = \frac{k_b \sigma^b}{1 + (m_3/m_{3,c})^r}.
+    \f]
+
+    \table
+        Property     | Description                          | Required | Default
+        m3Crit       | Third moment m_3,c of half the rate  | yes      |
+        r            | Exponent r                           | yes      |
+        m3Name       | Third moment | no | moment.3.populationBalance
+    \endtable
+
+    The other entries are those of deltaNucleation.
 
 SourceFiles
     solidContentNucleation.C
@@ -41,7 +56,7 @@ SourceFiles
 #ifndef solidContentNucleation_H
 #define solidContentNucleation_H
 
-#include "nucleationModel.H"
+#include "deltaNucleation.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -53,46 +68,29 @@ namespace nucleationModels
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class solidContentNucleation Declaration
+                   Class solidContentNucleation Declaration
 \*---------------------------------------------------------------------------*/
 
 class solidContentNucleation
 :
-    public nucleationModel
+    public deltaNucleation
 {
-private:
-
     // Private data
 
-        //- Nucleation rate coefficient k_b
-        dimensionedScalar kb_;
+        //- Third moment at which the rate is half that without crystals
+        const scalar m3Crit_;
 
-        //- Power law exponent b for supersaturation
-        scalar powCoeff_;
+        //- Exponent of the third moment
+        const scalar r_;
 
-        //- Critical third moment for inhibition
-        scalar m3Crit_;
-
-        //- Inhibition exponent
-        scalar r_;
-
-        //- Group name used for moment lookup
-        word momentGroup_;
-
-        //- Resolved third-moment field name
-        word m3Name_;
-
-        //- Supersaturation field
-        const volScalarField& sigma_;
-
-        //- Third moment field
+        //- Third moment of the length
         const volScalarField& m3_;
 
-        //- Nucleation rate field for output
-        volScalarField JField_;
 
-        //- Nucleation size
-        dimensionedScalar d_nucleation_;
+    // Private Member Functions
+
+        //- Nuclei formed per unit volume and time in a cell [1/(m^3 s)]
+        virtual scalar rate(const label celli) const;
 
 
 public:
@@ -103,26 +101,16 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         solidContentNucleation
         (
             const dictionary& dict,
             const fvMesh& mesh
         );
 
+
     //- Destructor
-    virtual ~solidContentNucleation();
-
-
-    // Member Functions
-
-        //- Nucleation source term
-        virtual scalar nucleationSource
-        (
-            const label& momentOrder,
-            const label celli,
-            const label environment = 0
-        ) const;
+    virtual ~solidContentNucleation() = default;
 };
 
 

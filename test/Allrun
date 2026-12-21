@@ -689,6 +689,15 @@ runTest ./vdfPhaseModel/caseLength \
 runTest ./vdfPhaseModel/caseVolumeFractionMass \
     Test-VdfPhaseModel
 
+# The crystallization laws, and crystals that grow, dissolve and form in four
+# cells against the closed equations of their moments and their solute
+runTest ./soluteExchange/case \
+    Test-SoluteExchange
+
+# The mass of the crystals needs the third moment of their length
+runFailingTest ./soluteExchange/refusedCase \
+    Test-SoluteExchange "up to the third" 60
+
 # Crystallization saturation, impurity adsorption/incorporation, growth,
 # nucleation, breakup, and model-interface checks
 runTest ./crystallizationModels/case \

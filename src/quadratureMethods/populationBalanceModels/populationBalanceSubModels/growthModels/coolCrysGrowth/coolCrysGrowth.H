@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -25,17 +26,25 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::growthModels::PruppacherKlett
+    Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
 
 Description
-    Diffusion-driven growth model. The typical value for Cg is 0.78.
-    
-    Reference
-    \verbatim
-        "Microphysics of Clouds and Precipitation"
-        H R Pruppacher, J D Klett
-        Reidel, Boston, MA, 1980
-    \endverbatim
+    Growth of a crystal from a supersaturated solution at a power of the
+    relative supersaturation sigma, independent of the size,
+
+    \f[
+        \frac{d L}{d t} = C_g (\sigma - \sigma_c)^p,
+    \f]
+
+    and zero where sigma does not exceed sigma_c.
+
+    \table
+        Property             | Description                  | Required | Default
+        Cg                   | Rate coefficient [m/s]       | yes      |
+        powCoeff             | Exponent p                   | yes      |
+        sigmaGrowthCrit      | Threshold sigma_c            | no       | 0
+        supersaturationField | Name of the field sigma      | no       | sigma
+    \endtable
 
 SourceFiles
     coolCrysGrowth.C
@@ -57,43 +66,36 @@ namespace growthModels
 {
 
 /*---------------------------------------------------------------------------*\
-            Class coolCrysGrowth Declaration
+                       Class coolCrysGrowth Declaration
 \*---------------------------------------------------------------------------*/
 
 class coolCrysGrowth
 :
     public growthModel
 {
-private:
+protected:
 
-    // Private data
+    // Protected data
 
+        //- Exponent of the supersaturation
+        const scalar powCoeff_;
 
-        //- Growth rate coefficient
-        dimensionedScalar Cg_;
+        //- Relative supersaturation at which growth starts
+        const scalar sigmaGrowthCrit_;
 
-        //- Power coefficient for growth law
-        scalar powCoeff_;
-        
-        //- Oversaturation field (driving force for growth)
+        //- Relative supersaturation
         const volScalarField& sigma_;
-        
 
-        //- Cell being evaluated by phaseSpaceConvection
-        label activeCelli_;
-        //- Growth rate field for output
-        volScalarField GField_;
 
-    
 public:
 
-        //- Runtime type information
-        TypeName("coolCrysGrowth");
+    //- Runtime type information
+    TypeName("coolCrysGrowth");
 
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         coolCrysGrowth
         (
             const dictionary& dict,
@@ -102,32 +104,19 @@ public:
 
 
     //- Destructor
-    virtual ~coolCrysGrowth();
+    virtual ~coolCrysGrowth() = default;
 
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the length of a crystal of length d in a cell,
+        //  dL/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
-        ) const override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const scalarQuadratureApproximation& quadrature
-        ) override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const velocityQuadratureApproximation& quadrature
-        ) override;
-
+        ) const;
 };
 
 

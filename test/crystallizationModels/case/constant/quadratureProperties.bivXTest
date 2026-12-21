@@ -19,7 +19,7 @@ fieldMomentInversion    basicMultivariateFieldMomentInversion;
 
 basicMultivariateMomentInversion
 {
-    type                conditionalGQMOM;
+    type                conditional;
     supports            (RPlus ZeroOne);
 
     basicQuadrature0

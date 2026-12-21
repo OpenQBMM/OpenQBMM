@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -81,9 +82,6 @@ protected:
         //- Relative supersaturation
         const volScalarField& sigma_;
 
-        //- Cell being evaluated by phaseSpaceConvection
-        label activeCelli_;
-
 
     // Protected Member Functions
 
@@ -113,26 +111,13 @@ public:
 
     // Member Functions
 
-        //- Growth rate dL/dt in the cell set by phaseSpaceConvection
+        //- Rate of change of the length of a crystal in a cell, dL/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
         ) const override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const scalarQuadratureApproximation& quadrature
-        ) override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const velocityQuadratureApproximation& quadrature
-        ) override;
 };
 
 

@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -29,6 +30,8 @@ License
 #include "coolCrysGrowthDissolution.H"
 #include "addToRunTimeSelectionTable.H"
 
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
+
 namespace Foam
 {
 namespace populationBalanceSubModels
@@ -47,6 +50,9 @@ namespace growthModels
 }
 }
 
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
 Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
 ::coolCrysGrowthDissolution
 (
@@ -54,117 +60,29 @@ Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh, dimensionedScalar("Cg", dimVelocity, 1.0)),
-    Cg_
-    (
-        dict.lookupOrDefault
-        (
-            "CgGrowth",
-            dimensionedScalar("CgGrowth", dimLength/dimTime, 1e-6)
-        )
-    ),
-    powCoeff_(readScalar(dict.lookup("powCoeff"))),
-    CgDiss_
-    (
-        dict.lookupOrDefault
-        (
-            "CgDiss",
-            dimensionedScalar("CgDiss", dimLength/dimTime, 1e-6)
-        )
-    ),
-    powCoeffDiss_(readScalar(dict.lookup("powCoeffDiss"))),
-    sigma_(mesh.lookupObject<volScalarField>("sigma")),
-    activeCelli_(0),
-    GField_
-    (
-        IOobject
-        (
-            dict.lookupOrDefault<word>("growthRateField", "growthRate"),
-            mesh.time().timeName(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh,
-        dimensionedScalar("zero", dimLength/dimTime, 0.0)
-    )
-{
-}
-
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
-::~coolCrysGrowthDissolution()
+    coolCrysGrowth(dict, mesh),
+    CgDiss_("CgDiss", dimVelocity, dict),
+    powCoeffDiss_(dict.get<scalar>("powCoeffDiss"))
 {}
 
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
 Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
-::Kg
+Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution::Kg
 (
     const scalar& d,
+    const label celli,
     const label environment
 ) const
 {
-    const label celli = activeCelli_;
-    (void)d;
-    (void)environment;
+    const scalar sigma = sigma_[celli];
 
-    scalar G = 0.0;
-
-    const scalar limitRate = 1.0e-2; 
-    const scalar sigmaMax = 10.0;
-    const scalar sigmaMin = 1e-10;
-    
-    scalar sigmaVal = sigma_[celli];
-
-    if (sigmaVal > sigmaMin)
-    {
-        scalar effSigma = min(sigmaVal, sigmaMax);
-        
-        G = Cg_.value() * pow(effSigma, powCoeff_);
-        
-        G = min(G, limitRate);
-    }
-    else if (sigmaVal < -sigmaMin)
-    {
-        scalar absSigma = mag(sigmaVal);
-    
-        scalar effSigma = min(absSigma, sigmaMax);
-        
-        G = -1.0 * CgDiss_.value() * pow(effSigma, powCoeffDiss_);
-        
-        G = max(G, -limitRate);
-    }
-    else
-    {
-        G = 0.0;
-    }
-    const_cast<volScalarField&>(GField_)[celli] = G;
-    
-    return G;
+    return
+        sigma < 0
+      ? -CgDiss_.value()*pow(-sigma, powCoeffDiss_)
+      : coolCrysGrowth::Kg(d, celli, environment);
 }
 
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const scalarQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
 
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const velocityQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
 // ************************************************************************* //

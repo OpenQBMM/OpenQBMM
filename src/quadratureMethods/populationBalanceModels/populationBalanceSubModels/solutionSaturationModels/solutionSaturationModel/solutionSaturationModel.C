@@ -8,6 +8,7 @@
     Copyright (C) 2015-2018 OpenFOAM Foundation
     Copyright (C) 2019-2021 OpenCFD Ltd.
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -38,34 +39,14 @@ namespace Foam
 }
 
 
-// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
-
-Foam::solutionSaturationModel::solutionSaturationModel(const objectRegistry& db)
-:
-    IOdictionary
-    (
-        IOobject
-        (
-            "solutionSaturationModel",
-            db.time().constant(),
-            db
-        )
-    )
-{}
-
-
 // * * * * * * * * * * * * * * * * Selectors * * * * * * * * * * * * * * * * //
 
 Foam::autoPtr<Foam::solutionSaturationModel>
-Foam::solutionSaturationModel::New
-(
-    const dictionary& dict,
-    const objectRegistry& db
-)
+Foam::solutionSaturationModel::New(const dictionary& dict)
 {
     const word modelType(dict.get<word>("solutionSaturationModel"));
 
-    Info<< "Selecting solutionSaturationModel: " << modelType << endl;
+    Info<< "Selecting solutionSaturationModel " << modelType << endl;
 
     auto* ctorPtr = dictionaryConstructorTable(modelType);
 
@@ -80,7 +61,7 @@ Foam::solutionSaturationModel::New
         ) << abort(FatalIOError);
     }
 
-    return ctorPtr(dict, db);
+    return ctorPtr(dict);
 }
 
 

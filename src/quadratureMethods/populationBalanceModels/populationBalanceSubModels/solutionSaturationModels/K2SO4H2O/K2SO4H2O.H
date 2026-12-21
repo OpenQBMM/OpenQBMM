@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2015-2018 OpenFOAM Foundation
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -28,17 +29,15 @@ Class
     Foam::solutionSaturationModels::K2SO4H2O
 
 Description
-    K2SO4H2O temperature-dependent solubility model.
+    Solubility of potassium sulfate in water,
 
     \f[
-        C^*(T) = -688.302247 + 3.59000071 T - 0.00294146913 T^2
+        C_\mathrm{sat} = A + B T + C T^2,
     \f]
 
-    where \f$T\f$ is in K and \f$C^*\f$ is in kg/m3.
-
-    The default coefficients are a quadratic fit of the Solubility (g/L)
-    column of the EC data files (T in K). The coefficients A, B and C can
-    be overridden in the model dictionary.
+    with T in K and C_sat in kg/m^3. The coefficients A, B and C can be
+    given in the dictionary; by default they are -688.302247, 3.59000071
+    and -0.00294146913, a fit of the measured solubility.
 
 SourceFiles
     K2SO4H2O.C
@@ -58,7 +57,7 @@ namespace solutionSaturationModels
 {
 
 /*---------------------------------------------------------------------------*\
-                         Class K2SO4H2O Declaration
+                          Class K2SO4H2O Declaration
 \*---------------------------------------------------------------------------*/
 
 class K2SO4H2O
@@ -67,10 +66,11 @@ class K2SO4H2O
 {
     // Private data
 
-        //- Coefficients in Csat = A + B*T + C*T^2
-        scalar A_;
-        scalar B_;
-        scalar C_;
+        //- Coefficients of the polynomial in the temperature
+        const scalar A_;
+        const scalar B_;
+        const scalar C_;
+
 
 
 public:
@@ -78,23 +78,21 @@ public:
     //- Runtime type information
     TypeName("K2SO4H2O");
 
+
     // Constructors
 
-        //- Construct from a dictionary
-        K2SO4H2O(const dictionary& dict, const objectRegistry& db);
+        //- Construct from the dictionary of the model
+        K2SO4H2O(const dictionary& dict);
 
 
     //- Destructor
-    virtual ~K2SO4H2O();
+    virtual ~K2SO4H2O() = default;
 
 
     // Member Functions
 
-        //- Saturation concentration  w.r.t. temperature
-        virtual tmp<volScalarField> Csat
-        (
-            const volScalarField& T
-        ) const;
+        //- Concentration at saturation [kg/m^3] at the temperature T [K]
+        virtual scalar Csat(const scalar T) const;
 };
 
 

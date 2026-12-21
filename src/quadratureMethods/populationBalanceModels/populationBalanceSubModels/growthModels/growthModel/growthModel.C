@@ -122,7 +122,7 @@ Foam::populationBalanceSubModels::growthModel::phaseSpaceConvection
         scalar d = node.d(celli, bAbscissa);
 
         // The rate of the abscissa, from that of the diameter
-        const scalar dxdt = node.dAbscissaDd(celli, d)*Kg(d);
+        const scalar dxdt = node.dAbscissaDd(celli, d)*Kg(d, celli);
 
         // n c (k + q) x^(k + q - 1) dx/dt, n c the weight over x^q. The
         // bounds apply to every model, on the diameter the rate is
@@ -188,7 +188,7 @@ Foam::populationBalanceSubModels::growthModel::phaseSpaceConvection
         scalar d = node.d(celli, bAbscissa);
 
         // The rate of the abscissa, from that of the diameter
-        const scalar dxdt = node.dAbscissaDd(celli, d)*Kg(d);
+        const scalar dxdt = node.dAbscissaDd(celli, d)*Kg(d, celli);
 
         // n c (k + q) x^(k + q - 1) dx/dt, n c the weight over x^q. The
         // bounds apply to every model, on the diameter the rate is

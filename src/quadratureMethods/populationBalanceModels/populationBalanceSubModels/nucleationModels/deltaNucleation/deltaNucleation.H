@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,7 +32,22 @@ Class
     Foam::populationBalanceSubModels::nucleationModels::deltaNucleation
 
 Description
-    Delta function nucleation model: J = k_b * sigma^b * delta(L - L0)
+    Nuclei of one size, formed at a power of the relative supersaturation
+    sigma,
+
+    \f[
+        J = k_b \sigma^b,
+    \f]
+
+    and none at or below saturation. The size is a length.
+
+    \table
+        Property             | Description                  | Required | Default
+        kb                   | Coefficient k_b [1/(m^3 s)]  | yes      |
+        powCoeff             | Exponent b                   | yes      |
+        nucleationSize       | Size x_0 of a nucleus        | yes      |
+        supersaturationField | Name of the field sigma      | no       | sigma
+    \endtable
 
 SourceFiles
     deltaNucleation.C
@@ -53,30 +69,34 @@ namespace nucleationModels
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class deltaNucleation Declaration
+                      Class deltaNucleation Declaration
 \*---------------------------------------------------------------------------*/
 
 class deltaNucleation
 :
     public nucleationModel
 {
-private:
+protected:
 
-    // Private data
+    // Protected data
 
-        //- Nucleation rate coefficient k_b
-        dimensionedScalar kb_;
+        //- Coefficient of the rate of nucleation
+        const dimensionedScalar kb_;
 
-        //- Power law exponent b for supersaturation
-        scalar powCoeff_;
+        //- Exponent of the supersaturation
+        const scalar powCoeff_;
 
-        //- Supersaturation field
+        //- Size of a nucleus
+        const dimensionedScalar nucleationSize_;
+
+        //- Relative supersaturation
         const volScalarField& sigma_;
 
-        //- Nucleation rate field for output
-        volScalarField JField_;
 
-        dimensionedScalar d_nucleation_;
+    // Protected Member Functions
+
+        //- Nuclei formed per unit volume and time in a cell [1/(m^3 s)]
+        virtual scalar rate(const label celli) const;
 
 
 public:
@@ -87,20 +107,22 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         deltaNucleation
         (
             const dictionary& dict,
             const fvMesh& mesh
         );
 
+
     //- Destructor
-    virtual ~deltaNucleation();
+    virtual ~deltaNucleation() = default;
 
 
     // Member Functions
 
-        //- Nucleation source term
+        //- Rate of nucleation times the size of a nucleus to the given
+        //  order, J x_0^k
         virtual scalar nucleationSource
         (
             const label& momentOrder,

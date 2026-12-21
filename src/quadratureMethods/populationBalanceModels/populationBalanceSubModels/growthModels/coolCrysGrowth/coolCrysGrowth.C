@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -29,6 +30,8 @@ License
 #include "coolCrysGrowth.H"
 #include "addToRunTimeSelectionTable.H"
 
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
+
 namespace Foam
 {
 namespace populationBalanceSubModels
@@ -47,6 +50,9 @@ namespace growthModels
 }
 }
 
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
 Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
 ::coolCrysGrowth
 (
@@ -54,102 +60,33 @@ Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh, dimensionedScalar("Cg", dimVelocity, 1.0)),
-    Cg_
+    growthModel(dict, mesh, dimensionedScalar("Cg", dimVelocity, dict)),
+    powCoeff_(dict.get<scalar>("powCoeff")),
+    sigmaGrowthCrit_(dict.getOrDefault<scalar>("sigmaGrowthCrit", 0)),
+    sigma_
     (
-        dict.lookupOrDefault
+        mesh.lookupObject<volScalarField>
         (
-            "CgGrowth",
-            dimensionedScalar("CgGrowth", dimLength/dimTime, 1e-6)
+            dict.getOrDefault<word>("supersaturationField", "sigma")
         )
-    ),
-    powCoeff_(readScalar(dict.lookup("powCoeff"))),
-    sigma_(mesh.lookupObject<volScalarField>("sigma")),
-    activeCelli_(0),
-    GField_
-    (
-        IOobject
-        (
-            dict.lookupOrDefault<word>("growthRateField", "growthRate"),
-            mesh.time().timeName(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh,
-        dimensionedScalar("zero", dimLength/dimTime, 0.0)
     )
-{
-}
-
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
-::~coolCrysGrowth()
 {}
 
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
 Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
-::Kg
+Foam::populationBalanceSubModels::growthModels::coolCrysGrowth::Kg
 (
     const scalar& d,
+    const label celli,
     const label environment
 ) const
 {
-    const label celli = activeCelli_;
-    (void)d;
-    (void)environment;
+    const scalar excess = sigma_[celli] - sigmaGrowthCrit_;
 
-    scalar G = 0.0;
-    
-    // ENHANCED PROTECTION: Check for numerical stability
-    // Reject unrealistic sigma values that indicate numerical problems
-    const scalar sigmaMax = 10.0;
-    const scalar sigmaMin = 1e-10;
-    
-    if (sigma_[celli] > sigmaMin && sigma_[celli] < sigmaMax)
-    {
-        G = Cg_.value() * pow(sigma_[celli], powCoeff_);
-        const scalar maxG = 1.0e-2;
-        G = min(G, maxG);
-    }
-    else if (sigma_[celli] >= sigmaMax)
-    {
-        G = Cg_.value() * pow(sigmaMax, powCoeff_);
-        G = min(G, 1.0e-3);
-    }
-    // else: sigma too small or negative -> G = 0 (no growth)
-    
-    // Update GField for output visualization
-    const_cast<volScalarField&>(GField_)[celli] = G;
-
-
-    return G;          // dL/dt
-
+    return excess > 0 ? Cg_.value()*pow(excess, powCoeff_) : 0;
 }
 
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const scalarQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
-
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysGrowth
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const velocityQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
 
 // ************************************************************************* //

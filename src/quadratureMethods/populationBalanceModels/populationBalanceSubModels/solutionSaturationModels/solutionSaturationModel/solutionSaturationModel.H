@@ -8,6 +8,7 @@
     Copyright (C) 2015-2018 OpenFOAM Foundation
     Copyright (C) 2020 OpenCFD Ltd.
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -29,6 +30,9 @@ Class
     Foam::solutionSaturationModel
 
 Description
+    Abstract base class of the solubilities: the concentration C_sat of the
+    solute at saturation, in kilograms per unit volume of the solution, as a
+    function of the temperature.
 
 SourceFiles
     solutionSaturationModel.C
@@ -38,9 +42,8 @@ SourceFiles
 #ifndef solutionSaturationModel_H
 #define solutionSaturationModel_H
 
-#include "IOdictionary.H"
-#include "volFields.H"
 #include "dictionary.H"
+#include "volFields.H"
 #include "runTimeSelectionTables.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -49,55 +52,43 @@ namespace Foam
 {
 
 /*---------------------------------------------------------------------------*\
-                         Class solutionSaturationModel Declaration
+                   Class solutionSaturationModel Declaration
 \*---------------------------------------------------------------------------*/
 
 class solutionSaturationModel
-:
-    public IOdictionary
 {
-    // Private Member Functions
-
-        //- No copy construct
-        solutionSaturationModel(const solutionSaturationModel&) = delete;
-
-        //- No copy assignment
-        void operator=(const solutionSaturationModel&) = delete;
-
-
 public:
 
     //- Runtime type information
     TypeName("solutionSaturationModel");
 
 
-    //- Declare runtime construction
+    //- Declare runtime constructor selection table
     declareRunTimeSelectionTable
     (
         autoPtr,
         solutionSaturationModel,
         dictionary,
         (
-            const dictionary& dict, const objectRegistry& db
+            const dictionary& dict
         ),
-        (dict, db)
+        (dict)
     );
 
 
     // Constructors
 
-        //- Default constructed (from registry)
-        explicit solutionSaturationModel(const objectRegistry& db);
+        //- Default construct
+        solutionSaturationModel() = default;
+
+        //- Disallow default bitwise copy construct
+        solutionSaturationModel(const solutionSaturationModel&) = delete;
 
 
     // Selectors
 
-        //- Select default constructed
-        static autoPtr<solutionSaturationModel> New
-        (
-            const dictionary& dict,
-            const objectRegistry& db
-        );
+        //- The model the entry solutionSaturationModel of dict names
+        static autoPtr<solutionSaturationModel> New(const dictionary& dict);
 
 
     //- Destructor
@@ -106,12 +97,14 @@ public:
 
     // Member Functions
 
-        //- Saturation concentration  w.r.t. temperature
-        virtual tmp<volScalarField> Csat
-        (
-            const volScalarField& T
-        ) const = 0;
+        //- Concentration at saturation [kg/m^3] at the temperature T [K]
+        virtual scalar Csat(const scalar T) const = 0;
 
+
+    // Member Operators
+
+        //- Disallow default bitwise assignment
+        void operator=(const solutionSaturationModel&) = delete;
 };
 
 

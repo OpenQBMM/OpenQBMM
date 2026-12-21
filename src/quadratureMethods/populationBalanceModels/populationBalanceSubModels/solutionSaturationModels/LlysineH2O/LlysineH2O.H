@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2015-2018 OpenFOAM Foundation
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -28,17 +29,15 @@ Class
     Foam::solutionSaturationModels::LlysineH2O
 
 Description
-    LlysineH2O equation for the saturation vapour temperature in terms of
-    the vapour pressure (in Pa).
+    Solubility of L-lysine in water,
 
     \f[
-        T_sat = \sum_i C_i p^i
+        C_\mathrm{sat} = A + B T + C T^2,
     \f]
 
-    where \f$p\f$ is the pressure in Pa and \f$C\f$ are the coefficients.
-
-    Currently this class only provides \f$T_sat\f$, the inverse function to
-    return the vapour pressure for a given temperature are not implemented.
+    with T in K and C_sat in kg/m^3. The coefficients A, B and C can be
+    given in the dictionary; by default they are 3041.7992, -30.1725
+    and 0.0750, a fit of the measured solubility.
 
 SourceFiles
     LlysineH2O.C
@@ -49,7 +48,6 @@ SourceFiles
 #define solutionSaturationModels_LlysineH2O_H
 
 #include "solutionSaturationModel.H"
-#include "LlysineH2O.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -68,29 +66,33 @@ class LlysineH2O
 {
     // Private data
 
+        //- Coefficients of the polynomial in the temperature
+        const scalar A_;
+        const scalar B_;
+        const scalar C_;
+
+
 
 public:
 
     //- Runtime type information
     TypeName("LlysineH2O");
 
+
     // Constructors
 
-        //- Construct from a dictionary
-        LlysineH2O(const dictionary& dict, const objectRegistry& db);
+        //- Construct from the dictionary of the model
+        LlysineH2O(const dictionary& dict);
 
 
     //- Destructor
-    virtual ~LlysineH2O();
+    virtual ~LlysineH2O() = default;
 
 
     // Member Functions
 
-        //- Saturation concentration  w.r.t. temperature
-        virtual tmp<volScalarField> Csat
-        (
-            const volScalarField& T
-        ) const;
+        //- Concentration at saturation [kg/m^3] at the temperature T [K]
+        virtual scalar Csat(const scalar T) const;
 };
 
 

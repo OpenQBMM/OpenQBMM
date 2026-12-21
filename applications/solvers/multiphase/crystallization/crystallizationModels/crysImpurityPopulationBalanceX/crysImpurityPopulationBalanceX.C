@@ -467,14 +467,14 @@ crysImpurityPopulationBalanceX::validateConfiguration() const
             != "basicMultivariateFieldMomentInversion"
      || word(advectionDict.lookup("univariateMomentAdvection"))
             != "firstOrderKinetic"
-     || word(fieldInversionDict.lookup("type")) != "conditionalGQMOM"
-     || word(advectionInversionDict.lookup("type")) != "conditionalGQMOM"
+     || word(fieldInversionDict.lookup("type")) != "conditional"
+     || word(advectionInversionDict.lookup("type")) != "conditional"
     )
     {
         FatalErrorInFunction
             << "The (L,x) crystal model requires "
             << "basicMultivariateFieldMomentInversion, "
-            << "firstOrderKinetic advection and conditionalGQMOM "
+            << "firstOrderKinetic advection and conditional "
             << "moment inversion for both cell and face quadratures."
             << abort(FatalError);
     }
@@ -970,7 +970,7 @@ crysImpurityPopulationBalanceX::crystallizationSource
 
         const scalar G =
             growthFactor
-           *max(growthModel_->Kg(node.d(celli, L)), scalar(0));
+           *max(growthModel_->Kg(node.d(celli, L), celli), scalar(0));
 
         if (G <= 0)
         {

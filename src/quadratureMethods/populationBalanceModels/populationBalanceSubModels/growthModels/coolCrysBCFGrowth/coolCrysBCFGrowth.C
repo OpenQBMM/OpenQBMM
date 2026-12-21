@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -68,8 +69,7 @@ Foam::populationBalanceSubModels::growthModels::coolCrysBCFGrowth
         (
             dict.lookupOrDefault<word>("supersaturationField", "sigma")
         )
-    ),
-    activeCelli_(0)
+    )
 {
     if (!std::isfinite(A_) || A_ < 0 || !std::isfinite(B_) || B_ < 0)
     {
@@ -96,10 +96,11 @@ Foam::scalar
 Foam::populationBalanceSubModels::growthModels::coolCrysBCFGrowth::Kg
 (
     const scalar&,
+    const label celli,
     const label
 ) const
 {
-    const scalar sigma = sigma_[activeCelli_];
+    const scalar sigma = sigma_[celli];
 
     if (!(sigma > SMALL))
     {
@@ -107,34 +108,6 @@ Foam::populationBalanceSubModels::growthModels::coolCrysBCFGrowth::Kg
     }
 
     return growthLaw(sigma);
-}
-
-
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysBCFGrowth
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const scalarQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
-
-
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysBCFGrowth
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const velocityQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
 }
 
 

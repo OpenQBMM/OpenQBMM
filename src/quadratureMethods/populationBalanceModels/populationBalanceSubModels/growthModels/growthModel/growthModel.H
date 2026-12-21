@@ -147,11 +147,12 @@ public:
 
     // Member Functions
 
-        //- Rate of change of the diameter of a particle of diameter d,
-        //  dd/dt [m/s]
+        //- Rate of change of the diameter of a particle of diameter d in
+        //  a cell, dd/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
         ) const = 0;
 

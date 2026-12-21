@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -29,7 +30,7 @@ License
 #include "coolCrysAreaInhibitionGrowth.H"
 #include "addToRunTimeSelectionTable.H"
 
-#include <cmath>
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -49,6 +50,9 @@ namespace growthModels
 }
 }
 
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
 Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
 ::coolCrysAreaInhibitionGrowth
 (
@@ -56,139 +60,34 @@ Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
     const fvMesh& mesh
 )
 :
-    growthModel(dict, mesh, dimensionedScalar("Cg", dimVelocity, 1.0)),
-    Cg_
+    coolCrysGrowth(dict, mesh),
+    alphaArea_("alphaArea", dimLength, dict),
+    areaPower_(dict.getOrDefault<scalar>("areaPower", 1)),
+    m2_
     (
-        dict.lookupOrDefault
+        mesh.lookupObject<volScalarField>
         (
-            "CgGrowth",
-            dimensionedScalar("CgGrowth", dimLength/dimTime, 1e-6)
+            dict.getOrDefault<word>("m2Name", "moment.2.populationBalance")
         )
-    ),
-    powCoeff_(readScalar(dict.lookup("powCoeff"))),
-    sigmaGrowthCrit_(dict.lookupOrDefault<scalar>("sigmaGrowthCrit", 0.0)),
-    sigmaMax_(dict.lookupOrDefault<scalar>("sigmaMax", 10.0)),
-    maxGrowth_
-    (
-        dict.lookupOrDefault
-        (
-            "maxGrowth",
-            dimensionedScalar("maxGrowth", dimLength/dimTime, 1e-6)
-        )
-    ),
-    m2Name_
-    (
-        dict.lookupOrDefault<word>("m2Name", "moment.2.populationBalance")
-    ),
-    alphaArea_
-    (
-        dict.lookupOrDefault
-        (
-            "alphaArea",
-            dimensionedScalar("alphaArea", dimLength, 1e-4)
-        )
-    ),
-    areaPower_(dict.lookupOrDefault<scalar>("areaPower", 1.0)),
-    sigma_(mesh.lookupObject<volScalarField>("sigma")),
-    activeCelli_(0),
-    m2Ptr_(nullptr),
-    GField_
-    (
-        IOobject
-        (
-            dict.lookupOrDefault<word>("growthRateField", "growthRate"),
-            mesh.time().timeName(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh,
-        dimensionedScalar("zero", dimLength/dimTime, 0.0)
     )
-{
-    if (!mesh.foundObject<volScalarField>(m2Name_))
-    {
-        FatalErrorInFunction
-            << "Required second-moment field '" << m2Name_
-            << "' was not found in the mesh object registry."
-            << exit(FatalError);
-    }
-
-    m2Ptr_ = &mesh.lookupObject<volScalarField>(m2Name_);
-}
-
-Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
-::~coolCrysAreaInhibitionGrowth()
 {}
 
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
 Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
-::Kg
+Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth::Kg
 (
     const scalar& d,
+    const label celli,
     const label environment
 ) const
 {
-    const label celli = activeCelli_;
-    (void)d;
-    (void)environment;
+    const scalar area = alphaArea_.value()*max(m2_[celli], scalar(0));
 
-    if (!std::isfinite(sigma_[celli]))
-    {
-        return 0.0;
-    }
-
-    const scalar sigmaEff =
-        max(min(sigma_[celli], sigmaMax_) - sigmaGrowthCrit_, 0.0);
-
-    if (sigmaEff <= SMALL)
-    {
-        return 0.0;
-    }
-
-    const scalar Gbase = Cg_.value()*Foam::pow(sigmaEff, powCoeff_);
-    const scalar m2 = max((*m2Ptr_)[celli], 0.0);
-    const scalar areaArg = max(alphaArea_.value()*m2, 0.0);
-
-    scalar fArea =
-        1.0/(1.0 + Foam::pow(areaArg, areaPower_));
-
-    fArea = max(min(fArea, 1.0), 0.0);
-
-    scalar G = Gbase*fArea;
-    G = min(G, maxGrowth_.value());
-
-    // This field is for visualization only. When Kg() is called for multiple
-    // QMOM nodes in one cell, the stored value may correspond to the last
-    // visited node rather than a node-weighted average.
-    const_cast<volScalarField&>(GField_)[celli] = G;
-
-    return G;
+    return
+        coolCrysGrowth::Kg(d, celli, environment)/(1 + pow(area, areaPower_));
 }
 
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const scalarQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
 
-Foam::scalar
-Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
-::phaseSpaceConvection
-(
-    const labelList& momentOrder,
-    const label celli,
-    const velocityQuadratureApproximation& quadrature
-)
-{
-    activeCelli_ = celli;
-    return growthModel::phaseSpaceConvection(momentOrder, celli, quadrature);
-}
 // ************************************************************************* //

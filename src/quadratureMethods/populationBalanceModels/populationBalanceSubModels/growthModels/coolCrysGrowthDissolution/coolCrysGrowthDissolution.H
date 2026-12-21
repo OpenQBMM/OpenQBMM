@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -25,17 +26,26 @@ License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::populationBalanceSubModels::growthModels::PruppacherKlett
+    Foam::populationBalanceSubModels::growthModels::coolCrysGrowthDissolution
 
 Description
-    Diffusion-driven growth model. The typical value for Cg is 0.78.
-    
-    Reference
-    \verbatim
-        "Microphysics of Clouds and Precipitation"
-        H R Pruppacher, J D Klett
-        Reidel, Boston, MA, 1980
-    \endverbatim
+    The growth of coolCrysGrowth above saturation, and below it the
+    dissolution
+
+    \f[
+        \frac{d L}{d t} = - C_d |\sigma|^{p_d}.
+    \f]
+
+    A crystal that dissolves becomes smaller but is not removed: the number
+    of crystals does not change.
+
+    \table
+        Property     | Description                          | Required | Default
+        CgDiss       | Coefficient C_d of dissolution [m/s] | yes      |
+        powCoeffDiss | Exponent p_d of dissolution          | yes      |
+    \endtable
+
+    The other entries are those of coolCrysGrowth.
 
 SourceFiles
     coolCrysGrowthDissolution.C
@@ -45,7 +55,7 @@ SourceFiles
 #ifndef coolCrysGrowthDissolution_H
 #define coolCrysGrowthDissolution_H
 
-#include "growthModel.H"
+#include "coolCrysGrowth.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -57,47 +67,31 @@ namespace growthModels
 {
 
 /*---------------------------------------------------------------------------*\
-            Class coolCrysGrowthDissolution Declaration
+                 Class coolCrysGrowthDissolution Declaration
 \*---------------------------------------------------------------------------*/
 
 class coolCrysGrowthDissolution
 :
-    public growthModel
+    public coolCrysGrowth
 {
-private:
-
     // Private data
 
+        //- Coefficient of the rate of dissolution
+        const dimensionedScalar CgDiss_;
 
-        //- Growth rate coefficient
-        dimensionedScalar Cg_;
+        //- Exponent of the undersaturation
+        const scalar powCoeffDiss_;
 
-        //- Power coefficient for growth law
-        scalar powCoeff_;
 
-        dimensionedScalar CgDiss_;
-
-        scalar powCoeffDiss_;
-        
-        //- Oversaturation field (driving force for growth)
-        const volScalarField& sigma_;
-
-        //- Cell being evaluated by phaseSpaceConvection
-        label activeCelli_;
-        
-        //- Growth rate field for output
-        volScalarField GField_;
-
-    
 public:
 
-        //- Runtime type information
-        TypeName("coolCrysGrowthDissolution");
+    //- Runtime type information
+    TypeName("coolCrysGrowthDissolution");
 
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         coolCrysGrowthDissolution
         (
             const dictionary& dict,
@@ -106,32 +100,19 @@ public:
 
 
     //- Destructor
-    virtual ~coolCrysGrowthDissolution();
+    virtual ~coolCrysGrowthDissolution() = default;
 
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the length of a crystal of length d in a cell,
+        //  dL/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
-        ) const override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const scalarQuadratureApproximation& quadrature
-        ) override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const velocityQuadratureApproximation& quadrature
-        ) override;
-
+        ) const;
 };
 
 

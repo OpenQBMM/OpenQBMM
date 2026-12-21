@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,7 +32,24 @@ Class
     Foam::populationBalanceSubModels::nucleationModels::CNTNucleation
 
 Description
-    Classical nucleation theory model.
+    Nuclei of one size, formed at the rate of the classical theory of
+    nucleation,
+
+    \f[
+        J = A \exp\left(-\frac{B}{\sigma^2}\right),
+    \f]
+
+    and none at or below saturation. The relative supersaturation sigma takes
+    the place of ln(1 + sigma), which it equals to the first order. The size
+    is a length.
+
+    \table
+        Property             | Description                  | Required | Default
+        A                    | Rate at large sigma [1/(m^3 s)] | yes   |
+        B                    | Coefficient of the barrier   | yes      |
+        nucleationSize       | Size x_0 of a nucleus        | yes      |
+        supersaturationField | Name of the field sigma      | no       | sigma
+    \endtable
 
 SourceFiles
     CNTNucleation.C
@@ -53,31 +71,32 @@ namespace nucleationModels
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class CNTNucleation Declaration
+                       Class CNTNucleation Declaration
 \*---------------------------------------------------------------------------*/
 
 class CNTNucleation
 :
     public nucleationModel
 {
-private:
-
     // Private data
 
-        //- CNT prefactor
-        dimensionedScalar A_;
+        //- Rate of nucleation without a barrier
+        const dimensionedScalar A_;
 
-        //- CNT barrier coefficient
-        scalar B_;
+        //- Coefficient of the barrier
+        const scalar B_;
 
-        //- Supersaturation field
+        //- Size of a nucleus
+        const dimensionedScalar nucleationSize_;
+
+        //- Relative supersaturation
         const volScalarField& sigma_;
 
-        //- Nucleation rate field for output
-        volScalarField JField_;
 
-        //- Nucleation size
-        dimensionedScalar d_nucleation_;
+    // Private Member Functions
+
+        //- Nuclei formed per unit volume and time in a cell [1/(m^3 s)]
+        virtual scalar rate(const label celli) const;
 
 
 public:
@@ -88,20 +107,22 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         CNTNucleation
         (
             const dictionary& dict,
             const fvMesh& mesh
         );
 
+
     //- Destructor
-    virtual ~CNTNucleation();
+    virtual ~CNTNucleation() = default;
 
 
     // Member Functions
 
-        //- Nucleation source term
+        //- Rate of nucleation times the size of a nucleus to the given
+        //  order, J x_0^k
         virtual scalar nucleationSource
         (
             const label& momentOrder,

@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,7 +32,20 @@ Class
     Foam::populationBalanceSubModels::nucleationModels::areaNucleation
 
 Description
-    Nucleation model with surface-area inhibition.
+    The nucleation of deltaNucleation slowed down by the area of the crystals
+    in the cell, taken as the second moment m_2 of the length,
+
+    \f[
+        J = k_b \sigma^b \exp(-\alpha m_2).
+    \f]
+
+    \table
+        Property     | Description                          | Required | Default
+        alpha        | Coefficient of the area [m]          | yes      |
+        m2Name       | Second moment | no | moment.2.populationBalance
+    \endtable
+
+    The other entries are those of deltaNucleation.
 
 SourceFiles
     areaNucleation.C
@@ -41,7 +55,7 @@ SourceFiles
 #ifndef areaNucleation_H
 #define areaNucleation_H
 
-#include "nucleationModel.H"
+#include "deltaNucleation.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -53,43 +67,26 @@ namespace nucleationModels
 {
 
 /*---------------------------------------------------------------------------*\
-                        Class areaNucleation Declaration
+                       Class areaNucleation Declaration
 \*---------------------------------------------------------------------------*/
 
 class areaNucleation
 :
-    public nucleationModel
+    public deltaNucleation
 {
-private:
-
     // Private data
 
-        //- Nucleation rate coefficient k_b
-        dimensionedScalar kb_;
+        //- Coefficient of the area
+        const dimensionedScalar alpha_;
 
-        //- Power law exponent for supersaturation
-        scalar b_;
-
-        //- Surface-area inhibition coefficient
-        scalar alpha_;
-
-        //- Group name used for moment lookup
-        word momentGroup_;
-
-        //- Resolved second-moment field name
-        word m2Name_;
-
-        //- Supersaturation field
-        const volScalarField& sigma_;
-
-        //- Second moment field
+        //- Second moment of the length
         const volScalarField& m2_;
 
-        //- Nucleation rate field for output
-        volScalarField JField_;
 
-        //- Nucleation size
-        dimensionedScalar d_nucleation_;
+    // Private Member Functions
+
+        //- Nuclei formed per unit volume and time in a cell [1/(m^3 s)]
+        virtual scalar rate(const label celli) const;
 
 
 public:
@@ -100,26 +97,16 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         areaNucleation
         (
             const dictionary& dict,
             const fvMesh& mesh
         );
 
+
     //- Destructor
-    virtual ~areaNucleation();
-
-
-    // Member Functions
-
-        //- Nucleation source term
-        virtual scalar nucleationSource
-        (
-            const label& momentOrder,
-            const label celli,
-            const label environment = 0
-        ) const;
+    virtual ~areaNucleation() = default;
 };
 
 

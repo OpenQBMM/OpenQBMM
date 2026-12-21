@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,85 +32,8 @@ License
 
 #include "solidContentNucleation.H"
 #include "addToRunTimeSelectionTable.H"
-#include <cmath>
 
-namespace
-{
-
-Foam::word resolveSolidContentMomentName
-(
-    const Foam::dictionary& dict,
-    const Foam::fvMesh& mesh,
-    const Foam::word& momentGroup
-)
-{
-    if (dict.found("m3Name"))
-    {
-        const Foam::word configuredName(dict.lookup("m3Name"));
-
-        if (!mesh.foundObject<Foam::volScalarField>(configuredName))
-        {
-            FatalIOErrorInFunction(dict)
-                << "Configured third-moment field '" << configuredName
-                << "' was not found in the mesh object registry."
-                << exit(Foam::FatalIOError);
-        }
-
-        return configuredName;
-    }
-
-    const Foam::word bivariateName
-    (
-        Foam::IOobject::groupName
-        (
-            Foam::IOobject::groupName("moment", "3_0"),
-            momentGroup
-        )
-    );
-
-    if (mesh.foundObject<Foam::volScalarField>(bivariateName))
-    {
-        return bivariateName;
-    }
-
-    const Foam::word legacyBivariateName
-    (
-        Foam::IOobject::groupName
-        (
-            Foam::IOobject::groupName("moment", "30"),
-            momentGroup
-        )
-    );
-
-    if (mesh.foundObject<Foam::volScalarField>(legacyBivariateName))
-    {
-        return legacyBivariateName;
-    }
-
-    const Foam::word legacyName
-    (
-        Foam::IOobject::groupName
-        (
-            Foam::IOobject::groupName("moment", "3"),
-            momentGroup
-        )
-    );
-
-    if (mesh.foundObject<Foam::volScalarField>(legacyName))
-    {
-        return legacyName;
-    }
-
-    FatalIOErrorInFunction(dict)
-        << "No third-moment field was found. Tried bivariate field '"
-        << bivariateName << "' and legacy field '" << legacyName << "'. "
-        << "Set m3Name explicitly to use another field."
-        << exit(Foam::FatalIOError);
-
-    return bivariateName;
-}
-
-}
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -129,75 +53,46 @@ namespace nucleationModels
 }
 }
 
-Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation::solidContentNucleation
+
+// * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * * //
+
+Foam::scalar
+Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation
+::rate(const label celli) const
+{
+    return
+        deltaNucleation::rate(celli)
+       /(1 + pow(max(m3_[celli], scalar(0))/m3Crit_, r_));
+}
+
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
+Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation
+::solidContentNucleation
 (
     const dictionary& dict,
     const fvMesh& mesh
 )
 :
-    nucleationModel(dict, mesh),
-    kb_("kb", inv(dimVolume*dimTime), dict),
-    powCoeff_(readScalar(dict.lookup("powCoeff"))),
-    m3Crit_(readScalar(dict.lookup("m3Crit"))),
-    r_(readScalar(dict.lookup("r"))),
-    momentGroup_(dict.lookupOrDefault<word>("momentGroup", "populationBalance")),
-    m3Name_(resolveSolidContentMomentName(dict, mesh, momentGroup_)),
-    sigma_
-    (
-        mesh.lookupObject<volScalarField>("sigma")
-    ),
+    deltaNucleation(dict, mesh),
+    m3Crit_(dict.get<scalar>("m3Crit")),
+    r_(dict.get<scalar>("r")),
     m3_
     (
-        mesh.lookupObject<volScalarField>(m3Name_)
-    ),
-    JField_
-    (
-        IOobject
+        mesh.lookupObject<volScalarField>
         (
-            "nucleationRate",
-            mesh.time().timeName(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh,
-        dimensionedScalar("zero", inv(dimVolume*dimTime), 0.0)
-    ),
-    d_nucleation_
-    (
-        "d_nucleation",
-        dimLength,
-        dict.lookupOrDefault<scalar>("d_nucleation", dict.lookupOrDefault<scalar>("deltaWidth", 1.0e-6))
+            dict.getOrDefault<word>("m3Name", "moment.3.populationBalance")
+        )
     )
-
-{}
-
-Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation::~solidContentNucleation()
-{}
-
-Foam::scalar
-Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation::nucleationSource
-(
-    const label& momentOrder,
-    const label celli,
-    const label environment
-) const
 {
-    const scalar sigmaVal = sigma_[celli];
-    const scalar d_nucleation = d_nucleation_.value();
-    const scalar inhibition =
-        1.0/(1.0 + std::pow(m3_[celli]/m3Crit_, r_));
-
-    const scalar J =
-        kb_.value()
-      * std::pow(max(sigmaVal, scalar(0)), powCoeff_)
-      * inhibition;
-
-    const scalar nucleationSource = J * std::pow(d_nucleation, momentOrder);
-
-    const_cast<volScalarField&>(JField_)[celli] = J;
-
-    return nucleationSource;
+    if (m3Crit_ <= 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The third moment m3Crit has to be positive." << nl
+            << exit(FatalIOError);
+    }
 }
+
 
 // ************************************************************************* //

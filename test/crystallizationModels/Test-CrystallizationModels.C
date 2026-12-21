@@ -32,14 +32,11 @@ Description
       (K2SO4H2O, KDPH2O, LlysineH2O);
     - competitiveAdsorption and impurityIncorporationModel (CAM, BPS)
       coverage, inhibition, deposit ratio bounds, and zero-impurity limit;
-    - crystallization growthModel, nucleationModel (visibleBoundaryFlux
-      selected as the type crystalPopulationBalance recognises), and volume
-      conservation of the breakup source breakupKernel::nodeSource;
+    - crystallization growthModel and volume conservation of the breakup source
+      breakupKernel::nodeSource;
     - crystallizationPopulationBalanceModel::requiredImpurityFields mapping;
     - realizableOdeSolver explicit Euler hooks (updateMomentsFromQuadrature and
       acceptMomentUpdate);
-    - crystalPopulationBalance source conservation (solveSources false, growth,
-      speciesConsumptionLimit, standalone breakup, and readIfModified);
     - crysImpurityPopulationBalanceX budget-limited explicit Euler acceptance.
 
 \*---------------------------------------------------------------------------*/
@@ -50,7 +47,6 @@ Description
 #include "impurityIncorporationModel.H"
 #include "growthModel.H"
 #include "nucleationModel.H"
-#include "visibleBoundaryFlux.H"
 #include "breakupKernel.H"
 #include "crystallizationPopulationBalanceModel.H"
 #include "quadratureApproximations.H"
@@ -184,13 +180,6 @@ int main(int argc, char *argv[])
     {
         const wordList satNames({"K2SO4H2O", "KDPH2O", "LlysineH2O"});
 
-        volScalarField Thigh
-        (
-            IOobject("Thigh", runTime.timeName(), mesh, IOobject::NO_READ, IOobject::NO_WRITE),
-            mesh,
-            dimensionedScalar("Thigh", dimTemperature, 323.15)
-        );
-
         forAll(satNames, i)
         {
             dictionary d;
@@ -198,18 +187,18 @@ int main(int argc, char *argv[])
 
             autoPtr<solutionSaturationModel> model
             (
-                solutionSaturationModel::New(d, mesh)
+                solutionSaturationModel::New(d)
             );
 
-            const volScalarField cLow(model->Csat(T));
-            const volScalarField cHigh(model->Csat(Thigh));
+            const scalar cLow = model->Csat(298.15);
+            const scalar cHigh = model->Csat(323.15);
 
             check
             (
                 satNames[i] + " positive and increasing with T",
-                std::isfinite(cLow[0])
-             && cLow[0] > 0.0
-             && cHigh[0] > cLow[0]
+                std::isfinite(cLow)
+             && cLow > 0.0
+             && cHigh > cLow
             );
 
             if (satNames[i] == "K2SO4H2O")
@@ -221,7 +210,7 @@ int main(int argc, char *argv[])
                 check
                 (
                     "K2SO4H2O matches default polynomial at 298.15 K",
-                    mag(cLow[0] - expected) <= 1e-10*mag(expected)
+                    mag(cLow - expected) <= 1e-10*mag(expected)
                 );
             }
         }
@@ -232,14 +221,19 @@ int main(int argc, char *argv[])
     k2Dict.add("solutionSaturationModel", word("K2SO4H2O"));
     autoPtr<solutionSaturationModel> satModel
     (
-        solutionSaturationModel::New(k2Dict, mesh)
+        solutionSaturationModel::New(k2Dict)
     );
-    const volScalarField Csat(satModel->Csat(T));
+    const dimensionedScalar Csat
+    (
+        "Csat",
+        dimDensity,
+        satModel->Csat(298.15)
+    );
 
     volScalarField sigma
     (
         IOobject("sigma", runTime.timeName(), mesh, IOobject::NO_READ, IOobject::NO_WRITE),
-        (C - Csat)/max(Csat, dimensionedScalar("minCsat", dimDensity, SMALL))
+        (C - Csat)/Csat
     );
 
     // 2. Competitive adsorption model
@@ -357,7 +351,7 @@ int main(int argc, char *argv[])
         Ci = dimensionedScalar("restoreCi", dimDensity, 2.0);
     }
 
-    // 4. Growth, nucleation (visibleBoundaryFlux), and breakup
+    // 4. Growth and breakup
     {
         dictionary gDict
         (
@@ -379,34 +373,6 @@ int main(int argc, char *argv[])
         (
             "coolCrysGrowth positive rate at positive supersaturation",
             mag(kg - 1e-6*sigma[0]) <= 1e-14
-        );
-
-        dictionary nucDict
-        (
-            IStringStream
-            (
-                "nucleationModel visibleBoundaryFlux;"
-                "amplitude amplitude [0 -3 -1 0 0 0 0] 1e6;"
-                "timeScale 10.0;"
-                "inletMedian inletMedian [0 1 0 0 0 0 0] 50e-6;"
-                "initialUnresolvedM3 1e-5;"
-            )()
-        );
-
-        autoPtr<populationBalanceSubModels::nucleationModel> nuc
-        (
-            populationBalanceSubModels::nucleationModel::New(nucDict, mesh)
-        );
-
-        // crystalPopulationBalance leaves this source out of the solute
-        // coupling by recognising its type
-        check
-        (
-            "visibleBoundaryFlux is selected as a visibleBoundaryFlux",
-            isA<populationBalanceSubModels::nucleationModels::visibleBoundaryFlux>
-            (
-                nuc()
-            )
         );
 
         dictionary brkDict
@@ -445,15 +411,6 @@ int main(int argc, char *argv[])
     // 5. Required impurity field mapping on crystallizationPopulationBalanceModel
     {
         dictionary emptyDict;
-
-        check
-        (
-            "requiredImpurityFields for crystal is empty",
-            crystallizationPopulationBalanceModel::requiredImpurityFields
-            (
-                "crystal", emptyDict
-            ).empty()
-        );
 
         check
         (
@@ -549,7 +506,6 @@ int main(int argc, char *argv[])
         );
     }
 
-    // 7. crystalPopulationBalance conservation, limits, breakup, readIfModified
     IOdictionary populationBalanceProperties
     (
         IOobject
@@ -563,250 +519,11 @@ int main(int argc, char *argv[])
         )
     );
 
-    {
-        const scalar rhopVal = 2666.0;
-        const scalar kvVal = 0.523598775598;
-        const scalar density = rhopVal*kvVal;
-        const scalar dt = runTime.deltaTValue();
-
-        auto makeCrystalDict = [&](const string& extraCoeffs, const string& odeExtra)
-        {
-            return dictionary
-            (
-                IStringStream
-                (
-                    "populationBalanceModel crystal;"
-                    "crystalCoeffs"
-                    "{"
-                    "    sizeDefault 1e-6;"
-                    "    minM0 1.0;"
-                    "    rhop 2666.0;"
-                    "    shapeFactor 0.523598775598;"
-                    "    saturation on;"
-                    "    saturationModel { solutionSaturationModel K2SO4H2O; }"
-                    "    aggregation off;"
-                    "    nucleation off;"
-                    "    diffusionModel { diffusionModel none; }"
-                    "    growthModel"
-                    "    {"
-                    "        growthModel coolCrysSizeEffectGrowth;"
-                    "        minAbscissa 1e-9;"
-                    "        maxAbscissa 2e-3;"
-                    "        CgGrowth CgGrowth [0 1 -1 0 0 0 0] 9e-5;"
-                    "        powCoeff 1.95;"
-                    "        Lc Lc [0 0 1 0 0 0 0] 400e-6;"
-                    "        qSize 4;"
-                    "    }"
-                    "    breakupKernel"
-                    "    {"
-                    "        breakupKernel powerLaw;"
-                    "        Cb Cb [0 0 -1 0 0 0 0] 1;"
-                    "        abscissaExponent 0;"
-                    "        daughterDistribution"
-                    "        {"
-                    "            daughterDistribution symmetricFragmentation;"
-                    "        }"
-                    "    }"
-                  + extraCoeffs
-                  + "    odeCoeffs"
-                    "    {"
-                  + odeExtra
-                  + "        ATol 1e-8;"
-                    "        RTol 1e-4;"
-                    "        fac 0.9;"
-                    "        facMin 0.5;"
-                    "        facMax 2.0;"
-                    "        minLocalDt 1e-6;"
-                    "    }"
-                    "}"
-                )()
-            );
-        };
-
-        // 7a. solveSources false: no solute loss when supersaturated
-        {
-            C = dimensionedScalar("C", dimDensity, 200.0);
-            sigma = (C - Csat)/max(Csat, dimensionedScalar("minCsat", dimDensity, SMALL));
-
-            populationBalanceProperties.clear();
-            populationBalanceProperties.merge
-            (
-                makeCrystalDict
-                (
-                    "speciesCoupled on; growth on; breakup off;",
-                    "solveSources false;"
-                )
-            );
-
-            autoPtr<crystallizationPopulationBalanceModel> pb
-            (
-                crystallizationPopulationBalanceModel::New
-                (
-                    "uniTest",
-                    populationBalanceProperties,
-                    phi
-                )
-            );
-
-            const volScalarField& m3 =
-                mesh.lookupObject<volScalarField>("moment.3.uniTest");
-            const scalar m3Before = m3[0];
-
-            pb->solve();
-
-            check
-            (
-                "crystal solveSources=false yields zero SYact",
-                mag(pb->SYact()[0]) <= SMALL
-            );
-            check
-            (
-                "crystal solveSources=false preserves M3",
-                mag(m3[0] - m3Before) <= 1e-14*m3Before
-            );
-            check
-            (
-                "crystal readIfModified reads crystalCoeffs/odeCoeffs",
-                pb->readIfModified()
-            );
-        }
-
-        // 7b. Coupled growth: exact discrete M3/SYact mass balance
-        {
-            populationBalanceProperties.clear();
-            populationBalanceProperties.merge
-            (
-                makeCrystalDict
-                (
-                    "speciesCoupled on; growth on; breakup off;",
-                    "solveSources true;"
-                )
-            );
-
-            autoPtr<crystallizationPopulationBalanceModel> pb
-            (
-                crystallizationPopulationBalanceModel::New
-                (
-                    "uniTest",
-                    populationBalanceProperties,
-                    phi
-                )
-            );
-
-            const volScalarField& m3 =
-                mesh.lookupObject<volScalarField>("moment.3.uniTest");
-            const scalar m3Before = m3[0];
-
-            pb->solve();
-
-            const scalar solidDelta = density*(m3[0] - m3Before);
-            const scalar liquidDelta = pb->SYact()[0]*dt;
-
-            check
-            (
-                "crystal coupled growth produces positive SYact",
-                liquidDelta > 0.0
-            );
-            check
-            (
-                "crystal coupled growth matches discrete M3 increment",
-                mag(liquidDelta - solidDelta) <= 1e-12*max(solidDelta, SMALL)
-            );
-        }
-
-        // 7c. speciesConsumptionLimit bounds both M3 and SYact conservatively
-        {
-            populationBalanceProperties.clear();
-            populationBalanceProperties.merge
-            (
-                makeCrystalDict
-                (
-                    "speciesConsumptionLimit 1e-5; speciesCoupled on; growth on; breakup off;",
-                    "solveSources true;"
-                )
-            );
-
-            autoPtr<crystallizationPopulationBalanceModel> pb
-            (
-                crystallizationPopulationBalanceModel::New
-                (
-                    "uniTest",
-                    populationBalanceProperties,
-                    phi
-                )
-            );
-
-            const volScalarField& m3 =
-                mesh.lookupObject<volScalarField>("moment.3.uniTest");
-            const scalar m3Before = m3[0];
-
-            pb->solve();
-
-            const scalar expected = 1e-5*C[0];
-            const scalar solidDelta = density*(m3[0] - m3Before);
-            const scalar liquidDelta = pb->SYact()[0]*dt;
-
-            check
-            (
-                "crystal speciesConsumptionLimit caps SYact*dt",
-                mag(liquidDelta - expected) <= 1e-10*expected
-            );
-            check
-            (
-                "crystal speciesConsumptionLimit conserves solid/liquid mass",
-                mag(liquidDelta - solidDelta) <= 1e-12*expected
-            );
-        }
-
-        // 7d. Standalone breakup increases M0 while conserving M3
-        {
-            populationBalanceProperties.clear();
-            populationBalanceProperties.merge
-            (
-                makeCrystalDict
-                (
-                    "speciesCoupled off; growth off; breakup on;",
-                    "solveSources true;"
-                )
-            );
-
-            autoPtr<crystallizationPopulationBalanceModel> pb
-            (
-                crystallizationPopulationBalanceModel::New
-                (
-                    "uniTest",
-                    populationBalanceProperties,
-                    phi
-                )
-            );
-
-            const volScalarField& m0 =
-                mesh.lookupObject<volScalarField>("moment.0.uniTest");
-            const volScalarField& m3 =
-                mesh.lookupObject<volScalarField>("moment.3.uniTest");
-            const scalar m0Before = m0[0];
-            const scalar m3Before = m3[0];
-
-            pb->solve();
-
-            check
-            (
-                "crystal standalone breakup increases M0",
-                m0[0] > m0Before
-            );
-            check
-            (
-                "crystal standalone breakup conserves M3",
-                mag(m3[0] - m3Before) <= 1e-12*m3Before
-            );
-        }
-    }
-
-    // 8. crysImpurityPopulationBalanceX budget-limited explicit Euler acceptance
+    // 7. crysImpurityPopulationBalanceX budget-limited explicit Euler acceptance
     {
         C = dimensionedScalar("C", dimDensity, 150.0);
         Ci = dimensionedScalar("Ci", dimDensity, 2.0);
-        sigma = (C - Csat)/max(Csat, dimensionedScalar("minCsat", dimDensity, SMALL));
+        sigma = (C - Csat)/Csat;
         runTime.setDeltaT(1.0);
 
         populationBalanceProperties.clear();
@@ -833,7 +550,7 @@ int main(int argc, char *argv[])
                     "        growthModel coolCrysGrowth;"
                     "        minAbscissa 1e-9;"
                     "        maxAbscissa 1e-2;"
-                    "        CgGrowth CgGrowth [0 1 -1 0 0 0 0] 1e-6;"
+                    "        Cg Cg [0 1 -1 0 0 0 0] 1e-6;"
                     "        powCoeff 1;"
                     "    }"
                     "    impurityCoeffs"
@@ -910,7 +627,7 @@ int main(int argc, char *argv[])
             totalImpurityTransfer += pb->SIact(0)[0]*dt;
             sigma =
                 (C - Csat)
-               /max(Csat, dimensionedScalar("minCsat", dimDensity, SMALL));
+               /Csat;
         }
 
         const scalar finalHostMass = C[0] + hostFactor*m30[0];

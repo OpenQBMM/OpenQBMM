@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,85 +32,8 @@ License
 
 #include "areaNucleation.H"
 #include "addToRunTimeSelectionTable.H"
-#include <cmath>
 
-namespace
-{
-
-Foam::word resolveAreaMomentName
-(
-    const Foam::dictionary& dict,
-    const Foam::fvMesh& mesh,
-    const Foam::word& momentGroup
-)
-{
-    if (dict.found("m2Name"))
-    {
-        const Foam::word configuredName(dict.lookup("m2Name"));
-
-        if (!mesh.foundObject<Foam::volScalarField>(configuredName))
-        {
-            FatalIOErrorInFunction(dict)
-                << "Configured second-moment field '" << configuredName
-                << "' was not found in the mesh object registry."
-                << exit(Foam::FatalIOError);
-        }
-
-        return configuredName;
-    }
-
-    const Foam::word bivariateName
-    (
-        Foam::IOobject::groupName
-        (
-            Foam::IOobject::groupName("moment", "2_0"),
-            momentGroup
-        )
-    );
-
-    if (mesh.foundObject<Foam::volScalarField>(bivariateName))
-    {
-        return bivariateName;
-    }
-
-    const Foam::word legacyBivariateName
-    (
-        Foam::IOobject::groupName
-        (
-            Foam::IOobject::groupName("moment", "20"),
-            momentGroup
-        )
-    );
-
-    if (mesh.foundObject<Foam::volScalarField>(legacyBivariateName))
-    {
-        return legacyBivariateName;
-    }
-
-    const Foam::word legacyName
-    (
-        Foam::IOobject::groupName
-        (
-            Foam::IOobject::groupName("moment", "2"),
-            momentGroup
-        )
-    );
-
-    if (mesh.foundObject<Foam::volScalarField>(legacyName))
-    {
-        return legacyName;
-    }
-
-    FatalIOErrorInFunction(dict)
-        << "No second-moment field was found. Tried bivariate field '"
-        << bivariateName << "' and legacy field '" << legacyName << "'. "
-        << "Set m2Name explicitly to use another field."
-        << exit(Foam::FatalIOError);
-
-    return bivariateName;
-}
-
-}
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -129,74 +53,38 @@ namespace nucleationModels
 }
 }
 
-Foam::populationBalanceSubModels::nucleationModels::areaNucleation::areaNucleation
+
+// * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * * //
+
+Foam::scalar
+Foam::populationBalanceSubModels::nucleationModels::areaNucleation
+::rate(const label celli) const
+{
+    return
+        deltaNucleation::rate(celli)
+       *exp(-alpha_.value()*max(m2_[celli], scalar(0)));
+}
+
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
+Foam::populationBalanceSubModels::nucleationModels::areaNucleation
+::areaNucleation
 (
     const dictionary& dict,
     const fvMesh& mesh
 )
 :
-    nucleationModel(dict, mesh),
-    kb_("kb", inv(dimVolume*dimTime), dict),
-    b_(readScalar(dict.lookup("b"))),
-    alpha_(readScalar(dict.lookup("alpha"))),
-    momentGroup_(dict.lookupOrDefault<word>("momentGroup", "populationBalance")),
-    m2Name_(resolveAreaMomentName(dict, mesh, momentGroup_)),
-    sigma_
-    (
-        mesh.lookupObject<volScalarField>("sigma")
-    ),
+    deltaNucleation(dict, mesh),
+    alpha_("alpha", dimLength, dict),
     m2_
     (
-        mesh.lookupObject<volScalarField>(m2Name_)
-    ),
-    JField_
-    (
-        IOobject
+        mesh.lookupObject<volScalarField>
         (
-            "nucleationRate",
-            mesh.time().timeName(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh,
-        dimensionedScalar("zero", inv(dimVolume*dimTime), 0.0)
-    ),
-    d_nucleation_
-    (
-        "d_nucleation",
-        dimLength,
-        dict.lookupOrDefault<scalar>("d_nucleation", dict.lookupOrDefault<scalar>("deltaWidth", 1.0e-6))
+            dict.getOrDefault<word>("m2Name", "moment.2.populationBalance")
+        )
     )
-
 {}
 
-Foam::populationBalanceSubModels::nucleationModels::areaNucleation::~areaNucleation()
-{}
-
-Foam::scalar
-Foam::populationBalanceSubModels::nucleationModels::areaNucleation::nucleationSource
-(
-    const label& momentOrder,
-    const label celli,
-    const label environment
-) const
-{
-    const scalar sigmaVal = sigma_[celli];
-    const scalar d_nucleation = d_nucleation_.value();
-    const scalar areaInhibition =
-        std::exp(-alpha_ * max(m2_[celli], scalar(0)));
-
-    const scalar J =
-        kb_.value()
-      * std::pow(max(sigmaVal, scalar(0)), b_)
-      * areaInhibition;
-
-    const scalar nucleationSource = J * std::pow(d_nucleation, momentOrder);
-
-    const_cast<volScalarField&>(JField_)[celli] = J;
-
-    return nucleationSource;
-}
 
 // ************************************************************************* //

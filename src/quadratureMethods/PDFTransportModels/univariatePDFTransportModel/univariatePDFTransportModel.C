@@ -194,6 +194,8 @@ void Foam::PDFTransportModels::univariatePDFTransportModel::solve()
     {
         solveSSPRK2();
 
+        startMomentSources();
+
         quadrature_.updateQuadrature();
 
         if (solveMomentSources())
@@ -232,6 +234,8 @@ void Foam::PDFTransportModels::univariatePDFTransportModel::solve()
         momentEqns[mEqni].relax();
         momentEqns[mEqni].solve();
     }
+
+    startMomentSources();
 
     quadrature_.updateQuadrature();
 

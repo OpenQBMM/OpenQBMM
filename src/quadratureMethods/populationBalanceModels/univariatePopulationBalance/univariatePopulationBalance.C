@@ -62,7 +62,14 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
     const surfaceScalarField& phi
 )
 :
-    univariatePDFTransportModel(name, dict, phi.mesh(), phi, supportType::RPlus),
+    univariatePDFTransportModel
+    (
+        name,
+        dict,
+        phi.mesh(),
+        phi,
+        supportType::RPlus
+    ),
     populationBalanceModel(name, dict, phi),
     odeType(phi.mesh(), dict),
     aggregation_(dict.lookupOrDefault("aggregation", false)),
@@ -79,8 +86,38 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
             dict.subDict("diffusionModel")
         )
     ),
-    nucleationModel_()
+    nucleationModel_(),
+    soluteExchange_()
 {
+    // The growth and the nucleation models read the supersaturation
+    if (dict.found("soluteExchange"))
+    {
+        const volScalarNode& node0 = quadrature_.nodes()[0];
+
+        if
+        (
+            !node0.lengthBased()
+         || node0.useVolumeFraction()
+         || quadrature_.nMoments() < 4
+        )
+        {
+            FatalIOErrorInFunction(dict)
+                << "The exchange with the solute needs a size that is a "
+                << "length, weights that are number densities and the moments "
+                << "up to the third." << nl
+                << exit(FatalIOError);
+        }
+
+        soluteExchange_.reset
+        (
+            new Foam::populationBalanceSubModels::soluteExchange
+            (
+                dict.subDict("soluteExchange"),
+                phi_.mesh()
+            )
+        );
+    }
+
     if (aggregation_)
     {
         aggregationKernel_ =
@@ -145,8 +182,24 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 
 void
 Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
-::updateCellMomentSource(const label)
-{}
+::startMomentSources()
+{
+    if (soluteExchange_)
+    {
+        soluteExchange_->start(quadrature_.moments()(3));
+    }
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
+::updateCellMomentSource(const label celli)
+{
+    if (soluteExchange_)
+    {
+        soluteExchange_->update(celli, quadrature_.moments()(3)[celli]);
+    }
+}
 
 
 Foam::scalar
@@ -276,6 +329,11 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
     }
 
     univariatePDFTransportModel::solve();
+
+    if (soluteExchange_)
+    {
+        soluteExchange_->finish(quadrature_.moments()(3));
+    }
 }
 
 

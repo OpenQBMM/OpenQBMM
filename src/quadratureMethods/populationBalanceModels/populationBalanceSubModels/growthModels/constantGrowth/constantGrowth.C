@@ -80,6 +80,7 @@ Foam::scalar
 Foam::populationBalanceSubModels::growthModels::constantGrowth::Kg
 (
     const scalar& d,
+    const label celli,
     const label environment
 ) const
 {

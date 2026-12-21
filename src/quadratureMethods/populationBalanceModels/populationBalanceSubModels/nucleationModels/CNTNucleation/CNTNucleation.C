@@ -10,6 +10,7 @@
     Copyright (C) 2018 OpenFOAM Foundation
     Copyright (C) 2019-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -31,7 +32,8 @@ License
 
 #include "CNTNucleation.H"
 #include "addToRunTimeSelectionTable.H"
-#include <cmath>
+
+// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
 {
@@ -51,7 +53,23 @@ namespace nucleationModels
 }
 }
 
-Foam::populationBalanceSubModels::nucleationModels::CNTNucleation::CNTNucleation
+
+// * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * * * //
+
+Foam::scalar
+Foam::populationBalanceSubModels::nucleationModels::CNTNucleation
+::rate(const label celli) const
+{
+    const scalar sigma = sigma_[celli];
+
+    return sigma > 0 ? A_.value()*exp(-B_/sqr(sigma)) : 0;
+}
+
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
+Foam::populationBalanceSubModels::nucleationModels::CNTNucleation
+::CNTNucleation
 (
     const dictionary& dict,
     const fvMesh& mesh
@@ -59,54 +77,38 @@ Foam::populationBalanceSubModels::nucleationModels::CNTNucleation::CNTNucleation
 :
     nucleationModel(dict, mesh),
     A_("A", inv(dimVolume*dimTime), dict),
-    B_(readScalar(dict.lookup("B"))),
+    B_(dict.get<scalar>("B")),
+    nucleationSize_("nucleationSize", dimLength, dict),
     sigma_
     (
-        mesh.lookupObject<volScalarField>("sigma")
-    ),
-    JField_
-    (
-        IOobject
+        mesh.lookupObject<volScalarField>
         (
-            "nucleationRate",
-            mesh.time().timeName(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        mesh,
-        dimensionedScalar("zero", inv(dimVolume*dimTime), 0.0)
-    ),
-    d_nucleation_
-    (
-        "d_nucleation",
-        dimLength,
-        dict.lookupOrDefault<scalar>("d_nucleation", dict.lookupOrDefault<scalar>("deltaWidth", 1.0e-6))
+            dict.getOrDefault<word>("supersaturationField", "sigma")
+        )
     )
+{
+    if (nucleationSize_.value() <= 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The crystals that form have to have a size." << nl
+            << exit(FatalIOError);
+    }
+}
 
-{}
 
-Foam::populationBalanceSubModels::nucleationModels::CNTNucleation::~CNTNucleation()
-{}
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::populationBalanceSubModels::nucleationModels::CNTNucleation::nucleationSource
+Foam::populationBalanceSubModels::nucleationModels::CNTNucleation
+::nucleationSource
 (
     const label& momentOrder,
     const label celli,
     const label environment
 ) const
 {
-    const scalar sigmaVal = sigma_[celli];
-    const scalar d_nucleation = d_nucleation_.value();
-    const scalar sigmaEff = max(sigmaVal, SMALL);
-    const scalar J = A_.value()*std::exp(-B_/(sqr(sigmaEff) + SMALL));
-
-    const scalar nucleationSource = J * std::pow(d_nucleation, momentOrder);
-
-    const_cast<volScalarField&>(JField_)[celli] = J;
-
-    return nucleationSource;
+    return rate(celli)*pow(nucleationSize_.value(), momentOrder);
 }
+
 
 // ************************************************************************* //

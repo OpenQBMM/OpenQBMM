@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2015-2018 OpenFOAM Foundation
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is part of OpenFOAM.
@@ -43,80 +44,20 @@ namespace solutionSaturationModels
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
-Foam::solutionSaturationModels::LlysineH2O::LlysineH2O
-(
-    const dictionary& dict,
-    const objectRegistry& db
-)
+Foam::solutionSaturationModels::LlysineH2O::LlysineH2O(const dictionary& dict)
 :
-    solutionSaturationModel(db)
-{}
-
-
-// * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
-
-Foam::solutionSaturationModels::LlysineH2O::~LlysineH2O()
+    A_(dict.getOrDefault<scalar>("A", 3041.7992)),
+    B_(dict.getOrDefault<scalar>("B", -30.1725)),
+    C_(dict.getOrDefault<scalar>("C", 0.0750))
 {}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-
-Foam::tmp<Foam::volScalarField>
-Foam::solutionSaturationModels::LlysineH2O::Csat
-(
-    const volScalarField& T
-) const
+Foam::scalar
+Foam::solutionSaturationModels::LlysineH2O::Csat(const scalar T) const
 {
-    tmp<volScalarField> tCsat
-    (
-        volScalarField::New
-        (
-            "Csat",
-            T.mesh(),
-            dimensionedScalar(dimDensity, 0.0)
-        )
-    );
-
-    volScalarField& Csat = tCsat.ref();
-
-    // Coefficients for L-Lysine Free Base Solubility
-    // Fit Model: S = A + B*T + C*T^2
-    // Unit: kg/m^3
-    // Temperature: Kelvin
-    const scalar A = 3041.7992;
-    const scalar B = -30.1725;
-    const scalar C = 0.0750;
-
-    // 1. Calculate Internal Field
-    forAll(Csat, celli)
-    {
-        // T is already in Kelvin in OpenFOAM
-        scalar TK = T[celli]; 
-        
-        // Direct calculation in kg/m^3
-        // S = 3041.80 - 30.173*T + 0.075*T^2
-        Csat[celli] = A + B*TK + C*pow(TK, 2);
-    }
-
-    // 2. Calculate Boundary Field
-    volScalarField::Boundary& CsatBf = Csat.boundaryFieldRef();
-
-    forAll(Csat.boundaryField(), patchi)
-    {
-        scalarField& Csatp = CsatBf[patchi];
-        const scalarField& Tp = T.boundaryField()[patchi];
-
-        forAll(Csatp, facei)
-        {
-            scalar TK = Tp[facei];
-            
-            // Direct calculation in kg/m^3
-            Csatp[facei] = A + B*TK + C*pow(TK, 2);
-        }
-    }
-
-    return tCsat;
+    return A_ + (B_ + C_*T)*T;
 }
 
 

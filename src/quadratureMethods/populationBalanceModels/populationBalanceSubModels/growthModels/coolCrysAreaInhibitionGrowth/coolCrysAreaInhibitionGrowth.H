@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -28,7 +29,22 @@ Class
     Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
 
 Description
-    Crystal growth model with inhibition driven by the second-moment field.
+    The growth of coolCrysGrowth slowed down by the area of the crystals in
+    the cell, taken as the second moment m_2 of the length,
+
+    \f[
+        \frac{d L}{d t} =
+            \frac{C_g (\sigma - \sigma_c)^p}{1 + (\alpha_A m_2)^q}.
+    \f]
+
+    \table
+        Property     | Description                          | Required | Default
+        alphaArea    | Coefficient alpha_A [m]              | yes      |
+        areaPower    | Exponent q                           | no       | 1
+        m2Name       | Second moment | no | moment.2.populationBalance
+    \endtable
+
+    The other entries are those of coolCrysGrowth.
 
 SourceFiles
     coolCrysAreaInhibitionGrowth.C
@@ -38,7 +54,7 @@ SourceFiles
 #ifndef coolCrysAreaInhibitionGrowth_H
 #define coolCrysAreaInhibitionGrowth_H
 
-#include "growthModel.H"
+#include "coolCrysGrowth.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -50,63 +66,34 @@ namespace growthModels
 {
 
 /*---------------------------------------------------------------------------*\
-            Class coolCrysAreaInhibitionGrowth Declaration
+                Class coolCrysAreaInhibitionGrowth Declaration
 \*---------------------------------------------------------------------------*/
 
 class coolCrysAreaInhibitionGrowth
 :
-    public growthModel
+    public coolCrysGrowth
 {
-private:
-
     // Private data
 
-        //- Growth rate coefficient
-        dimensionedScalar Cg_;
+        //- Coefficient of the area
+        const dimensionedScalar alphaArea_;
 
-        //- Power coefficient for growth law
-        scalar powCoeff_;
+        //- Exponent of the area
+        const scalar areaPower_;
 
-        //- Critical supersaturation for growth onset
-        scalar sigmaGrowthCrit_;
-
-        //- Upper bound for supersaturation used in the growth law
-        scalar sigmaMax_;
-
-        //- Upper bound for the returned growth rate
-        dimensionedScalar maxGrowth_;
-
-        //- Name of the second-moment field
-        word m2Name_;
-
-        //- Area inhibition coefficient
-        dimensionedScalar alphaArea_;
-
-        //- Exponent in the area-inhibition factor
-        scalar areaPower_;
-
-        //- Supersaturation field
-        const volScalarField& sigma_;
-
-        //- Cell being evaluated by phaseSpaceConvection
-        label activeCelli_;
-
-        //- Second-moment field used for inhibition
-        const volScalarField* m2Ptr_;
-
-        //- Growth rate field for output
-        volScalarField GField_;
+        //- Second moment of the length
+        const volScalarField& m2_;
 
 
 public:
 
-        //- Runtime type information
-        TypeName("coolCrysAreaInhibitionGrowth");
+    //- Runtime type information
+    TypeName("coolCrysAreaInhibitionGrowth");
 
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from the dictionary of the model and the mesh
         coolCrysAreaInhibitionGrowth
         (
             const dictionary& dict,
@@ -115,31 +102,19 @@ public:
 
 
     //- Destructor
-    virtual ~coolCrysAreaInhibitionGrowth();
+    virtual ~coolCrysAreaInhibitionGrowth() = default;
 
 
     // Member Functions
 
-        //- Growth model
+        //- Rate of change of the length of a crystal of length d in a cell,
+        //  dL/dt [m/s]
         virtual scalar Kg
         (
             const scalar& d,
+            const label celli,
             const label environment = 0
-        ) const override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const scalarQuadratureApproximation& quadrature
-        ) override;
-
-        virtual scalar phaseSpaceConvection
-        (
-            const labelList& momentOrder,
-            const label celli,
-            const velocityQuadratureApproximation& quadrature
-        ) override;
+        ) const;
 };
 
 
