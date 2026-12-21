@@ -34,10 +34,9 @@ Description
     with a multivariate moment inversion, selected and set up by the
     basicMultivariateMomentInversion dictionary of the quadrature: the
     closures of velocities (CHyQMOM, CHyQMOMPlus), of a size and velocities
-    (sizeCHyQMOM), of conditional means (conditionalMeans, monoKinetic), and
-    of conditional quadratures (conditional, conditionalGQMOM). The
-    dimensions need not be velocities, and both velocity and scalar moment
-    field sets are inverted.
+    (sizeCHyQMOM), of conditional means (conditionalMeans, monoKinetic) and
+    of several scalars (conditional). The dimensions need not be velocities:
+    a set of scalar coordinates is inverted as one with velocities is.
 
     Selected as basicMultivariateFieldMomentInversion. The legacy names
     basicVelocityFieldMomentInversion and, for its dictionary,
@@ -47,10 +46,11 @@ Description
     was clipped to its support, and those whose moments are those of no
     distribution, are counted over all the processors and reported at each
     inversion of the mesh. The last of these are inverted as far as their
-    moments go, and the report says by how far a moment of the conditioning
+    moments go, and the report says by how much the moments miss the moment
+    space: for conditional means, how far a moment of the conditioning
     coordinate, over the one of order zero, lies outside the interval the
-    moments below it allow: the round-off the moments carry out of their
-    own equations, or more.
+    moments below it allow; for several scalars, the largest part of a
+    moment the nodes lose.
 
 SourceFiles
     basicMultivariateFieldMomentInversion.C
@@ -94,22 +94,43 @@ class basicMultivariateFieldMomentInversion
 
         //- Return the moment set used to invert a single cell or face,
         //  allocating it on first use
+        template<class momentFieldSetType>
         multivariateMomentSet& localMomentSet
         (
-            const label nMoments,
-            const List<supportType>& supports
+            const momentFieldSetType& moments
         );
 
-        //- Return the moment set for a scalar moment field set
-        multivariateMomentSet& localMomentSet
+        //- Stop where a set of scalar coordinates has a velocity
+        void checkScalarCoordinates() const;
+
+        //- Invert the moments of the cells and of the patches, and report
+        //  the cells that could not be or were repaired
+        template<class momentFieldSetType, class nodeType>
+        void invertCells
         (
-            const volScalarMomentFieldSet& moments
+            const momentFieldSetType& moments,
+            mappedPtrList<nodeType>& nodes
         );
 
-        //- Return the moment set for a velocity moment field set
-        multivariateMomentSet& localMomentSet
+        //- Invert the moments of the patches, and evaluate the nodes of the
+        //  coupled ones
+        template<class momentFieldSetType, class nodeType>
+        void invertPatches
         (
-            const volVelocityMomentFieldSet& moments
+            const momentFieldSetType& moments,
+            mappedPtrList<nodeType>& nodes
+        );
+
+        //- Invert the moments of a cell. Returns false where they could not
+        //  be, with the nodes emptied if fatalErrorOnFailedRealizabilityTest
+        //  and left as they are otherwise.
+        template<class momentFieldSetType, class nodeType>
+        bool invertCell
+        (
+            const momentFieldSetType& moments,
+            mappedPtrList<nodeType>& nodes,
+            const label celli,
+            const bool fatalErrorOnFailedRealizabilityTest
         );
 
 

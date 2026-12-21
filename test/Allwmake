@@ -16,6 +16,7 @@ wmakeStatus -all momentInversions/univariate
 wmakeStatus momentInversions/multivariate/CHyQMOMDegenerate
 wmakeStatus momentInversions/multivariate/CHyQMOMVariance
 wmakeStatus momentInversions/multivariate/conditionalMomentInversion
+wmakeStatus momentInversions/multivariate/conditionalMomentInversionCases
 wmakeStatus momentInversions/multivariate/conditionalGQMOMMomentInversion
 wmakeStatus momentInversions/multivariate/monoKineticMomentInversion
 wmakeStatus momentInversions/multivariate/conditionalMeansMomentInversion
@@ -26,6 +27,7 @@ wmakeStatus momentInversions/multivariate/TensorProductMomentInversion
 wmakeStatus momentAdvection
 wmakeStatus momentAdvection/univariate
 wmakeStatus momentAdvection/multivariateScalar
+wmakeStatus momentAdvection/multivariateScalarInflow
 wmakeStatus momentAdvection/velocity
 wmakeStatus momentAdvection/fluidVelocity
 

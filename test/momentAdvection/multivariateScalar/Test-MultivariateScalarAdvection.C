@@ -30,7 +30,7 @@ Description
     Checks basicMultivariateFieldMomentInversion on volScalarMomentFieldSet
     and firstOrderKinetic advection on a periodic 1D mesh
     for a bivariate (L, x) scalar quadrature with supports (RPlus ZeroOne)
-    inverted by conditionalGQMOM.
+    inverted by the conditional inversion.
 
 \*---------------------------------------------------------------------------*/
 
@@ -128,7 +128,7 @@ int main(int argc, char *argv[])
         List<supportType>(2, supportType::RPlus)
     );
 
-    // 1. Check per-coordinate supports propagated from conditionalGQMOM dict
+    // 1. Check per-coordinate supports propagated from the dictionary
     check
     (
         "momentSupports returns (RPlus ZeroOne)",

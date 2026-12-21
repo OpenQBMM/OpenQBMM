@@ -288,6 +288,12 @@ public:
             return boundaryTolerance_;
         }
 
+        //- Return the smallest zeta_k accepted over the mean on R+
+        scalar zetaTolerance() const
+        {
+            return zetaTolerance_;
+        }
+
         //- Whether the last moment set inverted had, on [0, 1], a moment
         //  beyond the interval the ones below it allow; the measure
         //  returned is then that of the moments below it

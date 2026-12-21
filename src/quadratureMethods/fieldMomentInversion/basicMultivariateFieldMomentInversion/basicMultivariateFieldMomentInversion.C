@@ -46,6 +46,63 @@ namespace Foam
     );
 }
 
+// * * * * * * * * * * * * * * * Local Functions * * * * * * * * * * * * * * //
+
+namespace Foam
+{
+
+//- Set the velocity of a node in a cell; a scalar node has none
+static void setVelocity
+(
+    volVelocityNode& node,
+    const label celli,
+    const vector& U
+)
+{
+    node.velocityAbscissae()[celli] = U;
+}
+
+
+static void setVelocity(volScalarNode&, const label, const vector&)
+{}
+
+
+//- Set the velocity of a node on a face of a patch
+static void setVelocity
+(
+    volVelocityNode& node,
+    const label patchi,
+    const label facei,
+    const vector& U
+)
+{
+    node.velocityAbscissae().boundaryFieldRef()[patchi][facei] = U;
+}
+
+
+static void setVelocity
+(
+    volScalarNode&,
+    const label,
+    const label,
+    const vector&
+)
+{}
+
+
+//- Evaluate the velocity of a node on the coupled patches
+static void evaluateCoupledVelocity(volVelocityNode& node)
+{
+    node.velocityAbscissae().boundaryFieldRef().evaluateCoupled<void>();
+}
+
+
+static void evaluateCoupledVelocity(volScalarNode&)
+{}
+
+} // End namespace Foam
+
+
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::basicMultivariateFieldMomentInversion::
@@ -90,11 +147,11 @@ Foam::basicMultivariateFieldMomentInversion::
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
+template<class momentFieldSetType>
 Foam::multivariateMomentSet&
 Foam::basicMultivariateFieldMomentInversion::localMomentSet
 (
-    const label nMoments,
-    const List<supportType>& supports
+    const momentFieldSetType& moments
 )
 {
     if (!momentsToInvert_)
@@ -103,20 +160,20 @@ Foam::basicMultivariateFieldMomentInversion::localMomentSet
         (
             new multivariateMomentSet
             (
-                nMoments,
+                moments.size(),
                 momentOrders_,
-                supports,
+                moments.supports(),
                 momentInverter_().smallM0(),
                 momentInverter_().smallZeta()
             )
         );
     }
-    else if (momentsToInvert_().nMoments() != nMoments)
+    else if (momentsToInvert_().nMoments() != moments.size())
     {
         FatalErrorInFunction
             << "The moment field set is inconsistent with the moment set "
             << "used to invert it." << nl
-            << "    Number of moments: " << nMoments
+            << "    Number of moments: " << moments.size()
             << ", expected " << momentsToInvert_().nMoments() << nl
             << exit(FatalError);
     }
@@ -125,389 +182,25 @@ Foam::basicMultivariateFieldMomentInversion::localMomentSet
 }
 
 
-Foam::multivariateMomentSet&
-Foam::basicMultivariateFieldMomentInversion::localMomentSet
-(
-    const volScalarMomentFieldSet& moments
-)
+void Foam::basicMultivariateFieldMomentInversion::checkScalarCoordinates() const
 {
-    return localMomentSet(moments.size(), moments.supports());
-}
-
-
-Foam::multivariateMomentSet&
-Foam::basicMultivariateFieldMomentInversion::localMomentSet
-(
-    const volVelocityMomentFieldSet& moments
-)
-{
-    return localMomentSet(moments.size(), moments.supports());
-}
-
-
-void Foam::basicMultivariateFieldMomentInversion::invert
-(
-    const volScalarMomentFieldSet& moments,
-    mappedPtrList<volScalarNode>& nodes
-)
-{
-    const volScalarField& m0(moments(0));
-
-    checkSmallM0(m0);
-
-    label nFailedCells = 0;
-    label firstFailedCell = -1;
-    label nClippedCells = 0;
-    label nBeyondCells = 0;
-    label firstBeyondCell = -1;
-    scalar worstExcess = 0;
-
-    label sizeIndex = -1;
-    const volScalarField* sizeMomentPtr = nullptr;
-
-    if (momentOrders_.size())
+    if (velocityIndexes_.size() && velocityIndexes_[0] >= 0)
     {
-        const label nDims = momentOrders_[0].size();
-        sizeIndex = 0;
-
-        labelList order(nDims, 0);
-        order[sizeIndex] = 1;
-
-        if (moments.found(order))
-        {
-            sizeMomentPtr = &moments(order);
-        }
-    }
-
-    label nEmptiedCells = 0;
-    scalar lostSizeMoment = 0;
-    scalar heldSizeMoment = 0;
-
-    forAll(m0, celli)
-    {
-        const bool inverted = invertLocalMoments(moments, nodes, celli);
-
-        if (sizeMomentPtr)
-        {
-            const scalar held = (*sizeMomentPtr)[celli];
-
-            scalar carried = 0;
-
-            forAll(nodes, nodei)
-            {
-                const volScalarNode& node = nodes[nodei];
-
-                carried +=
-                    node.weight()[celli]*node.abscissae()[sizeIndex][celli];
-            }
-
-            const scalar V = mesh_.V()[celli];
-
-            heldSizeMoment += held*V;
-
-            if (mag(held - carried) > 1e-12*mag(held) && held != 0)
-            {
-                nEmptiedCells++;
-                lostSizeMoment += (held - carried)*V;
-            }
-        }
-
-        if (!inverted)
-        {
-            if (nFailedCells == 0)
-            {
-                firstFailedCell = celli;
-            }
-
-            nFailedCells++;
-        }
-        else
-        {
-            if (momentInverter_().nClipped() > 0)
-            {
-                nClippedCells++;
-            }
-
-            if (momentInverter_().beyondMomentSpace())
-            {
-                if (nBeyondCells == 0)
-                {
-                    firstBeyondCell = celli;
-                }
-
-                nBeyondCells++;
-
-                worstExcess =
-                    max(worstExcess, momentInverter_().momentSpaceExcess());
-            }
-        }
-    }
-
-    const bool oneMesh = !Pstream::parRun();
-    const label nCells = returnReduce(m0.size(), sumOp<label>());
-
-    reduce(nBeyondCells, sumOp<label>());
-    reduce(worstExcess, maxOp<scalar>());
-    reduce(nClippedCells, sumOp<label>());
-    reduce(nFailedCells, sumOp<label>());
-    reduce(nEmptiedCells, sumOp<label>());
-    reduce(lostSizeMoment, sumOp<scalar>());
-    reduce(heldSizeMoment, sumOp<scalar>());
-
-    if (nEmptiedCells > 0 && mag(lostSizeMoment) > 1e-12*mag(heldSizeMoment))
-    {
-        Info<< "The nodes of " << nEmptiedCells << " of the " << nCells
-            << " cells of the mesh do not carry the first moment of the "
-            << "size their moments hold: " << lostSizeMoment << " of "
-            << heldSizeMoment << " over the mesh is lost in them" << nl
-            << endl;
-    }
-
-    if (nBeyondCells > 0)
-    {
-        WarningInFunction
-            << "In " << nBeyondCells << " of the " << nCells << " cells "
-            << "of the mesh the moments of the conditioning coordinate are "
-            << "those of no distribution," << nl
-            << "    and the quadrature of those cells reproduces only the "
-            << "moments below the one that is not." << nl
-            << "    A moment of that coordinate, over the one of order "
-            << "zero, is outside the interval the ones below it allow" << nl
-            << "    by " << worstExcess << " at the worst." << nl;
-
-        if (oneMesh)
-        {
-            Info<< "    First of them: cell " << firstBeyondCell << nl;
-        }
-
-        Info<< endl;
-    }
-
-    if (nClippedCells > 0)
-    {
-        WarningInFunction
-            << "In " << nClippedCells << " of the " << nCells << " cells "
-            << "of the mesh a conditioned value fell outside its support "
-            << "and was clipped to it." << nl
-            << endl;
-    }
-
-    if (nFailedCells > 0)
-    {
-        WarningInFunction
-            << "The moments of " << nFailedCells << " of the " << nCells
-            << " cells of the mesh could not be inverted, and the "
-            << "quadrature of those cells was set to zero." << nl;
-
-        if (oneMesh)
-        {
-            Info<< "    First of them: cell " << firstFailedCell
-                << ", of zero-order moment " << m0[firstFailedCell] << nl;
-        }
-
-        Info<< endl;
-    }
-
-    invertBoundaryMoments(moments, nodes);
-}
-
-
-void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
-(
-    const volScalarMomentFieldSet& moments,
-    mappedPtrList<volScalarNode>& nodes
-)
-{
-    const volScalarField::Boundary& bf = moments[0].boundaryField();
-
-    multivariateMomentSet& momentsToInvert(localMomentSet(moments));
-
-    label nFailedFaces = 0;
-    label firstFailedPatch = -1;
-    label firstFailedFace = -1;
-
-    forAll(bf, patchi)
-    {
-        const fvPatchScalarField& m0Patch = bf[patchi];
-
-        forAll(m0Patch, facei)
-        {
-            forAll(momentsToInvert, momenti)
-            {
-                const labelList& momentOrder = momentOrders_[momenti];
-
-                momentsToInvert(momentOrder) =
-                    moments(momentOrder).boundaryField()[patchi][facei];
-            }
-
-            const bool inverted = momentInverter_().invert(momentsToInvert);
-
-            if (!inverted)
-            {
-                if (nFailedFaces == 0)
-                {
-                    firstFailedPatch = patchi;
-                    firstFailedFace = facei;
-                }
-
-                nFailedFaces++;
-            }
-
-            const mappedList<scalar>& weights(momentInverter_->weights());
-            const mappedList<scalarList>& abscissae
-            (
-                momentInverter_->abscissae()
-            );
-
-            forAll(nodes, nodei)
-            {
-                const labelList& nodeIndex = nodeIndexes_[nodei];
-                volScalarNode& node = nodes[nodei];
-
-                volScalarField::Boundary& weightBf =
-                    node.weight().boundaryFieldRef();
-
-                weightBf[patchi][facei] =
-                    inverted ? weights(nodeIndex) : Zero;
-
-                const scalarList& nodeAbscissae = abscissae(nodeIndex);
-
-                if (node.abscissae().size() != nodeAbscissae.size())
-                {
-                    FatalErrorInFunction
-                        << "Scalar node " << node.name() << " has "
-                        << node.abscissae().size()
-                        << " scalar abscissa component(s), but the "
-                        << "multivariate inverter returned "
-                        << nodeAbscissae.size() << ". "
-                        << "Coordinates with dimVelocity are classified as "
-                        << "velocity abscissae and require a velocity "
-                        << "quadrature node." << exit(FatalError);
-                }
-
-                forAll(node.abscissae(), cmpt)
-                {
-                    volScalarField::Boundary& abscissaBf =
-                        node.abscissae()[cmpt].boundaryFieldRef();
-
-                    abscissaBf[patchi][facei] =
-                        inverted ? nodeAbscissae[cmpt] : Zero;
-                }
-            }
-        }
-    }
-
-    if (nFailedFaces > 0)
-    {
-        WarningInFunction
-            << "The moments of " << nFailedFaces << " faces of the boundary "
-            << "could not be inverted, and the quadrature of those faces "
-            << "was set to zero." << nl
-            << "    First of them: face " << firstFailedFace << " of patch "
-            << bf[firstFailedPatch].patch().name() << nl
-            << endl;
+        FatalErrorInFunction
+            << "Coordinate " << velocityIndexes_[0] << " of a set of scalar "
+            << "coordinates has the dimensions of a velocity." << nl
+            << "    A velocity is a coordinate of a velocity quadrature "
+            << "alone." << nl
+            << exit(FatalError);
     }
 }
 
 
-bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
+template<class momentFieldSetType, class nodeType>
+void Foam::basicMultivariateFieldMomentInversion::invertCells
 (
-    const volScalarMomentFieldSet& moments,
-    mappedPtrList<volScalarNode>& nodes,
-    const label celli,
-    const bool fatalErrorOnFailedRealizabilityTest
-)
-{
-    multivariateMomentSet& momentsToInvert(localMomentSet(moments));
-
-    forAll(momentsToInvert, momenti)
-    {
-        const labelList& momentOrder = momentOrders_[momenti];
-        momentsToInvert(momentOrder) = moments(momentOrder)[celli];
-    }
-
-    if (!momentInverter_().invert(momentsToInvert))
-    {
-        if (!fatalErrorOnFailedRealizabilityTest)
-        {
-            return false;
-        }
-
-        if (debug)
-        {
-            Pout<< "The moments of cell " << celli << " at "
-                << mesh_.C()[celli] << " could not be inverted:" << nl;
-
-            forAll(momentsToInvert, momenti)
-            {
-                Pout<< "    " << moments[momenti].name() << " "
-                    << moments[momenti][celli] << nl;
-            }
-
-            Pout<< endl;
-        }
-
-        forAll(nodes, nodei)
-        {
-            volScalarNode& node(nodes[nodei]);
-
-            node.weight()[celli] = Zero;
-
-            forAll(node.abscissae(), cmpt)
-            {
-                node.abscissae()[cmpt][celli] = Zero;
-            }
-        }
-
-        return false;
-    }
-
-    if
-    (
-        !fatalErrorOnFailedRealizabilityTest
-     && momentInverter_().beyondMomentSpace()
-    )
-    {
-        return false;
-    }
-
-    const mappedScalarList& weights(momentInverter_().weights());
-    const mappedList<scalarList>& abscissae(momentInverter_().abscissae());
-
-    forAll(nodes, nodei)
-    {
-        const labelList& nodeIndex = nodeIndexes_[nodei];
-        volScalarNode& node(nodes[nodei]);
-
-        node.weight()[celli] = weights(nodeIndex);
-
-        const scalarList& nodeAbscissae = abscissae(nodeIndex);
-
-        if (node.abscissae().size() != nodeAbscissae.size())
-        {
-            FatalErrorInFunction
-                << "Scalar node " << node.name() << " has "
-                << node.abscissae().size()
-                << " scalar abscissa component(s), but the multivariate "
-                << "inverter returned " << nodeAbscissae.size() << ". "
-                << "Coordinates with dimVelocity are classified as velocity "
-                << "abscissae and require a velocity quadrature node."
-                << exit(FatalError);
-        }
-
-        forAll(node.abscissae(), cmpt)
-        {
-            node.abscissae()[cmpt][celli] = nodeAbscissae[cmpt];
-        }
-    }
-
-    return true;
-}
-
-void Foam::basicMultivariateFieldMomentInversion::invert
-(
-    const volVelocityMomentFieldSet& moments,
-    mappedPtrList<volVelocityNode>& nodes
+    const momentFieldSetType& moments,
+    mappedPtrList<nodeType>& nodes
 )
 {
     const volScalarField& m0(moments(0));
@@ -561,7 +254,7 @@ void Foam::basicMultivariateFieldMomentInversion::invert
 
     forAll(m0, celli)
     {
-        const bool inverted = invertLocalMoments(moments, nodes, celli);
+        const bool inverted = invertCell(moments, nodes, celli, true);
 
         if (sizeMomentPtr)
         {
@@ -571,7 +264,7 @@ void Foam::basicMultivariateFieldMomentInversion::invert
 
             forAll(nodes, nodei)
             {
-                const volVelocityNode& node = nodes[nodei];
+                const nodeType& node = nodes[nodei];
 
                 carried +=
                     node.weight()[celli]*node.abscissae()[sizeIndex][celli];
@@ -649,14 +342,10 @@ void Foam::basicMultivariateFieldMomentInversion::invert
     if (nBeyondCells > 0)
     {
         WarningInFunction
-            << "In " << nBeyondCells << " of the " << nCells << " cells "
-            << "of the mesh the moments of the conditioning coordinate are "
-            << "those of no distribution," << nl
-            << "    and the quadrature of those cells reproduces only the "
-            << "moments below the one that is not." << nl
-            << "    A moment of that coordinate, over the one of order "
-            << "zero, is outside the interval the ones below it allow" << nl
-            << "    by " << worstExcess << " at the worst." << nl;
+            << "Moments outside the moment space in " << nBeyondCells
+            << " of " << nCells << " cells, reproduced below the first "
+            << "outside it" << nl
+            << "    largest excess = " << worstExcess << nl;
 
         if (oneMesh)
         {
@@ -691,13 +380,15 @@ void Foam::basicMultivariateFieldMomentInversion::invert
         Info<< endl;
     }
 
-    invertBoundaryMoments(moments, nodes);
+    invertPatches(moments, nodes);
 }
 
-void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
+
+template<class momentFieldSetType, class nodeType>
+void Foam::basicMultivariateFieldMomentInversion::invertPatches
 (
-    const volVelocityMomentFieldSet& moments,
-    mappedPtrList<volVelocityNode>& nodes
+    const momentFieldSetType& moments,
+    mappedPtrList<nodeType>& nodes
 )
 {
     // The patches that bound the domain invert their moments. A coupled
@@ -764,19 +455,21 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
             forAll(weights, nodei)
             {
                 const labelList& nodeIndex = nodeIndexes_[nodei];
-                volVelocityNode& node = nodes[nodei];
+                nodeType& node = nodes[nodei];
 
                 volScalarField::Boundary& weightBf =
                     node.weight().boundaryFieldRef();
 
-                volVectorField::Boundary& velocityAbscissaBf =
-                    node.velocityAbscissae().boundaryFieldRef();
-
                 weightBf[patchi][facei] =
                     inverted ? weights(nodeIndex) : Zero;
 
-                velocityAbscissaBf[patchi][facei] =
-                    inverted ? velocityAbscissae(nodeIndex) : vector::zero;
+                setVelocity
+                (
+                    node,
+                    patchi,
+                    facei,
+                    inverted ? velocityAbscissae(nodeIndex) : vector::zero
+                );
 
                 forAll(node.scalarIndexes(), cmpt)
                 {
@@ -792,15 +485,17 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
 
     forAll(nodes, nodei)
     {
-        volVelocityNode& node = nodes[nodei];
+        nodeType& node = nodes[nodei];
 
-        node.weight().boundaryFieldRef().evaluateCoupled<void>();
-        node.velocityAbscissae().boundaryFieldRef().evaluateCoupled<void>();
+        volScalarField& weight = node.weight();
+        weight.boundaryFieldRef().evaluateCoupled<void>();
+
+        evaluateCoupledVelocity(node);
 
         forAll(node.scalarIndexes(), cmpt)
         {
-            node.abscissae()[cmpt].boundaryFieldRef()
-               .evaluateCoupled<void>();
+            volScalarField& abscissa = node.abscissae()[cmpt];
+            abscissa.boundaryFieldRef().evaluateCoupled<void>();
         }
     }
 
@@ -816,10 +511,12 @@ void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
     }
 }
 
-bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
+
+template<class momentFieldSetType, class nodeType>
+bool Foam::basicMultivariateFieldMomentInversion::invertCell
 (
-    const volVelocityMomentFieldSet& moments,
-    mappedPtrList<volVelocityNode>& nodes,
+    const momentFieldSetType& moments,
+    mappedPtrList<nodeType>& nodes,
     const label celli,
     const bool fatalErrorOnFailedRealizabilityTest
 )
@@ -867,10 +564,10 @@ bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
 
         forAll(nodes, nodei)
         {
-            volVelocityNode& node(nodes[nodei]);
+            nodeType& node(nodes[nodei]);
 
             node.weight()[celli] = Zero;
-            node.velocityAbscissae()[celli] = Zero;
+            setVelocity(node, celli, vector::zero);
 
             forAll(node.scalarIndexes(), cmpt)
             {
@@ -892,10 +589,10 @@ bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
     forAll(nodes, nodei)
     {
         const labelList& nodeIndex = nodeIndexes_[nodei];
-        volVelocityNode& node(nodes[nodei]);
+        nodeType& node(nodes[nodei]);
 
         node.weight()[celli] = weights(nodeIndex);
-        node.velocityAbscissae()[celli] = velocityAbscissae(nodeIndex);
+        setVelocity(node, celli, velocityAbscissae(nodeIndex));
 
         forAll(node.scalarIndexes(), cmpt)
         {
@@ -905,6 +602,85 @@ bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
 
     return true;
 }
+
+
+void Foam::basicMultivariateFieldMomentInversion::invert
+(
+    const volScalarMomentFieldSet& moments,
+    mappedPtrList<volScalarNode>& nodes
+)
+{
+    checkScalarCoordinates();
+    invertCells(moments, nodes);
+}
+
+
+void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
+(
+    const volScalarMomentFieldSet& moments,
+    mappedPtrList<volScalarNode>& nodes
+)
+{
+    checkScalarCoordinates();
+    invertPatches(moments, nodes);
+}
+
+
+bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
+(
+    const volScalarMomentFieldSet& moments,
+    mappedPtrList<volScalarNode>& nodes,
+    const label celli,
+    const bool fatalErrorOnFailedRealizabilityTest
+)
+{
+    return invertCell
+    (
+        moments,
+        nodes,
+        celli,
+        fatalErrorOnFailedRealizabilityTest
+    );
+}
+
+
+void Foam::basicMultivariateFieldMomentInversion::invert
+(
+    const volVelocityMomentFieldSet& moments,
+    mappedPtrList<volVelocityNode>& nodes
+)
+{
+    invertCells(moments, nodes);
+}
+
+
+void Foam::basicMultivariateFieldMomentInversion::invertBoundaryMoments
+(
+    const volVelocityMomentFieldSet& moments,
+    mappedPtrList<volVelocityNode>& nodes
+)
+{
+    invertPatches(moments, nodes);
+}
+
+
+bool Foam::basicMultivariateFieldMomentInversion::invertLocalMoments
+(
+    const volVelocityMomentFieldSet& moments,
+    mappedPtrList<volVelocityNode>& nodes,
+    const label celli,
+    const bool fatalErrorOnFailedRealizabilityTest
+)
+{
+    return invertCell
+    (
+        moments,
+        nodes,
+        celli,
+        fatalErrorOnFailedRealizabilityTest
+    );
+}
+
 
 Foam::scalar Foam::basicMultivariateFieldMomentInversion::smallM0() const
 {

@@ -73,33 +73,61 @@ Foam::multivariateMomentInversions::conditional::conditional
         momentOrders,
         supports_,
         SMALL,
-        SMALL,
+        0,
         Zero
     ),
     conditionalWeights_(nNodes_.size()),
+    conditionalAbscissae_(nNodes_.size()),
     conditionalMoments_(nNodes_.size()),
+    conditionalMagnitudes_(nNodes_.size()),
     invVR_(nNodes_.size() - 1),
+    solvedNodes_(nNodes_.size() - 1),
     momentInverters_(nNodes_.size()),
     smallM0_(SMALL),
-    smallZeta_(SMALL)
+    smallZeta_(0),
+    clipToSupports_(true),
+    nClipped_(0),
+    allRealizable_(true),
+    beyondMomentSpace_(false),
+    momentSpaceExcess_(0)
 {
+    if (supports_.size() != nNodes_.size())
+    {
+        FatalIOErrorInFunction(dict)
+            << "The conditional inversion needs one support for every "
+            << "coordinate." << nl
+            << "    supports = " << supports_.size()
+            << ", coordinates = " << nNodes_.size() << nl
+            << exit(FatalIOError);
+    }
+
     forAll(momentInverters_, dimi)
     {
+        dictionary inverterDict
+        (
+            dict.subDict("basicQuadrature" + Foam::name(dimi))
+        );
+
+        // The zero-order moment of a conditional set is one, not the one the
+        // threshold is given for
+        if (dimi > 0)
+        {
+            inverterDict.remove("smallM0");
+        }
+
         momentInverters_.set
         (
             dimi,
-            univariateMomentInversion::New
-            (
-                dict.subDict("basicQuadrature" + Foam::name(dimi))
-            ).ptr()
+            univariateMomentInversion::New(inverterDict, nNodes_[dimi]).ptr()
         );
 
-        smallM0_ = max(smallM0_, momentInverters_[dimi].smallM0());
         smallZeta_ = max(smallZeta_, momentInverters_[dimi].smallZeta());
-
-        moments_.correctSmallM0(smallM0_);
-        moments_.correctSmallZeta(smallZeta_);
     }
+
+    smallM0_ = momentInverters_[0].smallM0();
+
+    moments_.correctSmallM0(smallM0_);
+    moments_.correctSmallZeta(smallZeta_);
 
     forAll(momentOrders_, mi)
     {
@@ -114,73 +142,82 @@ Foam::multivariateMomentInversions::conditional::conditional
         }
     }
 
-    labelList nNodesCM = nNodes_;
+    checkMomentsAndNodes(dict);
 
     forAll(nNodes_, dimi)
     {
-        label nDimensions = dimi + 1;
+        const label nDimensions = dimi + 1;
         labelList pos(nDimensions);
-        DynamicList<labelList> nodeIndexes;
-        setNodeIndexes(nodeIndexes, nDimensions, nNodes_, 0, pos);
-        label nCmpts = nodeIndexes.size();
+
+        DynamicList<labelList> indexes;
+        setNodeIndexes(indexes, nDimensions, nNodes_, 0, pos);
 
         conditionalWeights_.set
         (
             dimi,
-            new mappedScalarList(nCmpts, nodeIndexes, Zero)
+            new mappedList<scalar>(indexes.size(), indexes, Zero)
         );
-    }
 
-    forAll(conditionalMoments_, dimi)
-    {
-        nNodesCM = nNodes_;
-        nNodesCM[dimi] = 2*nNodes_[dimi];
-
-        label nDimensions = dimi + 1;
-        labelList pos(nDimensions);
-        DynamicList<labelList> conditionalIndexes;
-        setNodeIndexes(conditionalIndexes, nDimensions, nNodesCM, 0, pos);
-
-        label nCmpts = conditionalIndexes.size();
-
-        conditionalMoments_.set
+        conditionalAbscissae_.set
         (
             dimi,
-            new PtrList<mappedList<scalar>>(dimi + 1)
+            new mappedList<scalar>(indexes.size(), indexes, Zero)
         );
 
-        forAll(conditionalMoments_[dimi], dimj)
+        // The last index is the order of the conditional moment, the ones
+        // before it nodes or orders of their directions
+        labelList nOrders(nNodes_);
+        nOrders[dimi] = nPureMoments_[dimi];
+
+        DynamicList<labelList> orders;
+        setNodeIndexes(orders, nDimensions, nOrders, 0, pos);
+
+        conditionalMoments_.set(dimi, new PtrList<mappedList<scalar>>(dimi));
+
+        conditionalMagnitudes_.set
+        (
+            dimi,
+            new PtrList<mappedList<scalar>>(dimi)
+        );
+
+        for (label dimj = 0; dimj < dimi; dimj++)
         {
             conditionalMoments_[dimi].set
             (
                 dimj,
-                new mappedList<scalar>
-                (
-                    nCmpts,
-                    conditionalIndexes,
-                    Zero
-                )
+                new mappedList<scalar>(orders.size(), orders, Zero)
+            );
+
+            conditionalMagnitudes_[dimi].set
+            (
+                dimj,
+                new mappedList<scalar>(orders.size(), orders, Zero)
             );
         }
     }
 
     forAll(invVR_, dimi)
     {
-        label nDimensions = dimi;
-        labelList pos(nDimensions);
-        DynamicList<labelList> VRIndexes;
-        setNodeIndexes(VRIndexes, nDimensions, nNodes_, 0, pos);
-        label nCmpts = VRIndexes.size();
+        labelList pos(dimi);
+
+        DynamicList<labelList> indexes;
+        setNodeIndexes(indexes, dimi, nNodes_, 0, pos);
 
         invVR_.set
         (
             dimi,
             new mappedList<scalarSquareMatrix>
             (
-                nCmpts,
-                VRIndexes,
+                indexes.size(),
+                indexes,
                 scalarSquareMatrix(nNodes_[dimi], scalar(0))
             )
+        );
+
+        solvedNodes_.set
+        (
+            dimi,
+            new mappedList<labelList>(indexes.size(), indexes, labelList())
         );
     }
 }
@@ -194,6 +231,123 @@ Foam::multivariateMomentInversions::conditional::~conditional()
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
+void Foam::multivariateMomentInversions::conditional::checkMomentsAndNodes
+(
+    const dictionary& dict
+)
+{
+    label nAllNodes = 1;
+
+    forAll(nNodes_, dimi)
+    {
+        nAllNodes *= nNodes_[dimi];
+
+        if (nPureMoments_[dimi] < 2)
+        {
+            FatalIOErrorInFunction(dict)
+                << "The conditional inversion needs two moments or more in "
+                << "every direction." << nl
+                << "    direction = " << dimi
+                << ", moments = " << nPureMoments_[dimi] << nl
+                << exit(FatalIOError);
+        }
+
+        // The nodes the rule of the direction gives of its moments, where all
+        // of them are realizable, as those of a uniform distribution on
+        // [0, 1] are on every support
+        label nRuleNodes = nPureMoments_[dimi]/2;
+
+        if (nNodes_[dimi] >= nRuleNodes)
+        {
+            univariateMomentSet uniform(emptyUnivariateSet(dimi, SMALL));
+
+            forAll(uniform, mi)
+            {
+                uniform[mi] = 1.0/(mi + 1);
+            }
+
+            momentInverters_[dimi].calcNQuadratureNodes(uniform);
+            nRuleNodes = momentInverters_[dimi].nNodes();
+        }
+
+        if (nNodes_[dimi] != nRuleNodes)
+        {
+            FatalIOErrorInFunction(dict)
+                << "The nodes of the quadrature are not those the rule of "
+                << "the direction gives of its moments." << nl
+                << "    direction = " << dimi
+                << ", moments = " << nPureMoments_[dimi]
+                << ", nodes = " << nNodes_[dimi]
+                << ", nodes of the rule = " << nRuleNodes << nl
+                << exit(FatalIOError);
+        }
+
+        // The quadrature of a direction others are conditioned on has to
+        // reproduce the moments the conditional systems are written for
+        if (dimi < nNodes_.size() - 1 && nPureMoments_[dimi] < nNodes_[dimi])
+        {
+            FatalIOErrorInFunction(dict)
+                << "A direction others are conditioned on needs as many pure "
+                << "moments as nodes." << nl
+                << "    direction = " << dimi
+                << ", moments = " << nPureMoments_[dimi]
+                << ", nodes = " << nNodes_[dimi] << nl
+                << exit(FatalIOError);
+        }
+
+        labelList nOrders(nNodes_);
+        nOrders[dimi] = nPureMoments_[dimi];
+
+        labelList pos(dimi + 1);
+        DynamicList<labelList> orders;
+        setNodeIndexes(orders, dimi + 1, nOrders, 0, pos);
+
+        for (const labelList& order : orders)
+        {
+            if (!moments_.found(order))
+            {
+                FatalIOErrorInFunction(dict)
+                    << "The conditional inversion needs a moment the set "
+                    << "does not hold." << nl
+                    << "    order = " << order << nl
+                    << exit(FatalIOError);
+            }
+        }
+    }
+
+    if (nodeIndexes_.size() != nAllNodes)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The conditional inversion needs every combination of the "
+            << "nodes of its directions." << nl
+            << "    nodes = " << nodeIndexes_.size()
+            << ", combinations = " << nAllNodes << nl
+            << exit(FatalIOError);
+    }
+}
+
+
+Foam::univariateMomentSet
+Foam::multivariateMomentInversions::conditional::emptyUnivariateSet
+(
+    const label dimi,
+    const scalar smallM0
+) const
+{
+    const univariateMomentInversion& inverter = momentInverters_[dimi];
+
+    return univariateMomentSet
+    (
+        nPureMoments_[dimi],
+        supports_[dimi],
+        smallM0,
+        inverter.smallZeta(),
+        Zero,
+        inverter.nAdditionalQuadraturePoints(nPureMoments_[dimi])
+    );
+}
+
+
 bool Foam::multivariateMomentInversions::conditional::invert
 (
     const multivariateMomentSet& moments
@@ -201,42 +355,29 @@ bool Foam::multivariateMomentInversions::conditional::invert
 {
     reset();
 
-    forAll(invVR_, dimi)
-    {
-        forAll(invVR_[dimi], ai)
-        {
-            invVR_[dimi][ai] = scalarSquareMatrix(nNodes_[dimi]);
-        }
-
-        forAll(conditionalMoments_[dimi], dimj)
-        {
-            forAll(conditionalMoments_[dimi][dimj], ai)
-            {
-                conditionalMoments_[dimi][dimj][ai] = 0.0;
-            }
-        }
-    }
+    nClipped_ = 0;
+    allRealizable_ = true;
+    beyondMomentSpace_ = false;
+    momentSpaceExcess_ = 0;
 
     forAll(conditionalWeights_, dimi)
     {
         forAll(conditionalWeights_[dimi], ai)
         {
-            conditionalWeights_[dimi][ai] = 0.0;
+            conditionalWeights_[dimi][ai] = 0;
+            conditionalAbscissae_[dimi][ai] = 0;
         }
+    }
+
+    if (mag(moments(0)) < smallM0_)
+    {
+        return true;
     }
 
     moments_ = moments;
 
-    // Invert primary direction first
-    labelList pos(nNodes_.size(), 0);
-
-    univariateMomentSet momentsToInvert
-    (
-        nPureMoments_[0],
-        supports_[0],
-        smallM0_,
-        smallZeta_
-    );
+    // The primary direction
+    univariateMomentSet momentsToInvert(emptyUnivariateSet(0, smallM0_));
 
     forAll(momentsToInvert, mi)
     {
@@ -248,81 +389,65 @@ bool Foam::multivariateMomentInversions::conditional::invert
         return false;
     }
 
-    momentInverters_[0].invert(momentsToInvert);
-
-    const scalarList& weights = momentInverters_[0].weights();
-    const scalarList& abscissae = momentInverters_[0].abscissae();
-
-    vi_ = 0;
-    si_ = 0;
-
-    forAll(weights, nodei)
     {
-        conditionalWeights_[0](nodei) = weights[nodei];
+        labelList pos(1, Zero);
+        invertConditionalMoments(0, momentsToInvert, pos);
     }
 
-    forAll(nodeIndexes_, nodei)
-    {
-        label index = nodeIndexes_[nodei][0];
-
-        if (index < weights.size())
-        {
-            weights_[nodei] = weights[index];
-
-            if (velocityIndexes_[vi_] == 0)
-            {
-                velocityAbscissae_[nodei][0] = abscissae[index];
-            }
-            else
-            {
-                abscissae_[nodei][0] = abscissae[index];
-            }
-        }
-    }
-
-    // Solve remaining directions
+    // The directions conditioned on the ones before them
     for (label dimi = 1; dimi < nNodes_.size(); dimi++)
     {
-        //- Set invVR matrices
-        {
-            labelList posVR(dimi, 0);
+        labelList posVR(dimi, Zero);
+        setVR(dimi - 1, posVR, 0);
 
-            if (!setVR(dimi - 1, posVR, 0))
-            {
-                return false;
-            }
-        }
+        labelList pos(dimi + 1, Zero);
 
         for (label dimj = 0; dimj < dimi; dimj++)
         {
-            labelList posC(dimi + 1, 0);
-            cycleAlphaCM(dimi, dimj, 0, posC);
+            cycleAlphaCM(dimi, dimj, 0, pos);
         }
 
-        if (velocityIndexes_[vi_] == dimi - 1)
-        {
-            vi_++;
+        cycleAlphaWheeler(dimi, 0, pos);
+    }
 
-            if (vi_ >= velocityIndexes_.size())
+    // The nodes of the quadrature, from those of every direction
+    forAll(nodeIndexes_, nodei)
+    {
+        const labelList& nodeIndex = nodeIndexes_[nodei];
+
+        scalar weight = 1;
+
+        label vi = 0;
+        label si = 0;
+
+        forAll(nodeIndex, dimi)
+        {
+            const labelList pos(SubList<label>(nodeIndex, dimi + 1));
+            const scalar abscissa = conditionalAbscissae_[dimi](pos);
+
+            weight *= conditionalWeights_[dimi](pos);
+
+            if (vi < nVelocityDimensions_ && velocityIndexes_[vi] == dimi)
             {
-                vi_ = 0;
+                velocityAbscissae_[nodei][vi++] = abscissa;
+            }
+            else
+            {
+                abscissae_[nodei][si++] = abscissa;
             }
         }
-        else
-        {
-            si_++;
-        }
 
-        labelList posW(dimi + 1, 0);
+        weights_[nodei] = weight;
+    }
 
-        if (!cycleAlphaWheeler(dimi, 0, posW))
-        {
-            return false;
-        }
+    if (!allRealizable_)
+    {
+        recordLostMoments();
     }
 
     return true;
 }
+
 
 void Foam::multivariateMomentInversions::conditional::setNodeIndexes
 (
@@ -349,8 +474,167 @@ void Foam::multivariateMomentInversions::conditional::setNodeIndexes
     }
 }
 
-void
-Foam::multivariateMomentInversions::conditional::cycleAlphaCM
+
+void Foam::multivariateMomentInversions::conditional::mergeNodes
+(
+    const label nodei,
+    scalarList& weights,
+    scalarList& abscissae
+)
+{
+    label nearest = -1;
+
+    forAll(weights, nodej)
+    {
+        if
+        (
+            nodej != nodei
+         && weights[nodej] > 0
+         && (
+                nearest < 0
+             || mag(abscissae[nodej] - abscissae[nodei])
+              < mag(abscissae[nearest] - abscissae[nodei])
+            )
+        )
+        {
+            nearest = nodej;
+        }
+    }
+
+    const scalar weight = weights[nodei] + weights[nearest];
+
+    abscissae[nearest] +=
+        (abscissae[nodei] - abscissae[nearest])*(weights[nodei]/weight);
+
+    weights[nearest] = weight;
+    weights[nodei] = 0;
+}
+
+
+void Foam::multivariateMomentInversions::conditional::invertConditionalMoments
+(
+    const label dimi,
+    univariateMomentSet& moments,
+    labelList& pos
+)
+{
+    univariateMomentInversion& inverter = momentInverters_[dimi];
+
+    if (moments.nRealizableMoments(false) < moments.size())
+    {
+        allRealizable_ = false;
+    }
+
+    inverter.invert(moments);
+
+    const scalarList& weights = inverter.weights();
+    const scalarList& abscissae = inverter.abscissae();
+
+    if (weights.size() > nNodes_[dimi])
+    {
+        FatalErrorInFunction
+            << "The inversion of direction " << dimi << " returned "
+            << weights.size() << " nodes, more than the " << nNodes_[dimi]
+            << " the quadrature holds" << nl
+            << abort(FatalError);
+    }
+
+    forAll(weights, nodei)
+    {
+        pos[dimi] = nodei;
+        conditionalWeights_[dimi](pos) = weights[nodei];
+        conditionalAbscissae_[dimi](pos) = abscissae[nodei];
+    }
+}
+
+
+void Foam::multivariateMomentInversions::conditional::recordLostMoments()
+{
+    for (const labelList& order : momentOrders_)
+    {
+        // The last direction of the moment
+        label dimi = 0;
+
+        forAll(order, dimj)
+        {
+            if (order[dimj] > 0)
+            {
+                dimi = dimj;
+            }
+        }
+
+        const univariateMomentInversion& inverter = momentInverters_[dimi];
+        const label nMoments = nPureMoments_[dimi];
+
+        // The moments the quadrature reproduces: a rule of no node beyond
+        // those of Gauss does not use the last of an odd number of moments
+        bool held =
+            order[dimi]
+          < (
+                inverter.nAdditionalQuadraturePoints(nMoments) > 0
+              ? nMoments
+              : 2*(nMoments/2)
+            );
+
+        for (label dimj = 0; dimj < dimi; dimj++)
+        {
+            held = held && order[dimj] < nNodes_[dimj];
+        }
+
+        if (!held)
+        {
+            continue;
+        }
+
+        scalar carried = 0;
+        scalar magnitude = 0;
+
+        for (const labelList& nodeIndex : nodeIndexes_)
+        {
+            scalar term = weights_(nodeIndex);
+
+            for (label dimj = 0; dimj <= dimi; dimj++)
+            {
+                const labelList pos(SubList<label>(nodeIndex, dimj + 1));
+                term *= pow(conditionalAbscissae_[dimj](pos), order[dimj]);
+            }
+
+            carried += term;
+            magnitude += mag(term);
+        }
+
+        const scalar moment = moments_(order);
+        const scalar lost = mag(moment - carried);
+
+        // On R the moment may be zero, and what its terms add up to is not
+        const scalar scale = max(mag(moment), magnitude);
+
+        // What the tolerances of the directions put on the boundary of the
+        // moment space is not lost
+        scalar tolerance = 0;
+
+        for (label dimj = 0; dimj <= dimi; dimj++)
+        {
+            tolerance =
+                max(tolerance, momentInverters_[dimj].boundaryTolerance());
+
+            if (supports_[dimj] == supportType::RPlus)
+            {
+                tolerance =
+                    max(tolerance, momentInverters_[dimj].zetaTolerance());
+            }
+        }
+
+        if (lost > tolerance*scale)
+        {
+            beyondMomentSpace_ = true;
+            momentSpaceExcess_ = max(momentSpaceExcess_, lost/scale);
+        }
+    }
+}
+
+
+void Foam::multivariateMomentInversions::conditional::cycleAlphaCM
 (
     const label dimi,
     const label dimj,
@@ -358,85 +642,77 @@ Foam::multivariateMomentInversions::conditional::cycleAlphaCM
     labelList& pos
 )
 {
-    if (dimj == ai)
+    if (ai == dimj)
     {
-        cycleAlphaCM(dimi, dimj, ai+1, pos);
+        cycleAlphaCM(dimi, dimj, ai + 1, pos);
 
         return;
     }
-    else if (ai < dimi)
+
+    if (ai <= dimi)
     {
-        for (label i = 0; i < nNodes_[ai]; i++)
+        const label n = ai < dimi ? nNodes_[ai] : nPureMoments_[dimi];
+
+        for (label i = 0; i < n; i++)
         {
             pos[ai] = i;
-            cycleAlphaCM(dimi, dimj, ai+1, pos);
+            cycleAlphaCM(dimi, dimj, ai + 1, pos);
         }
 
         return;
     }
-    else if (ai == dimi)
-    {
-        for (label i = 0; i < nPureMoments_[dimi]; i++)
-        {
-            pos[dimi] = i;
-            cycleAlphaCM(dimi, dimj, ai+1, pos);
-        }
 
-        return;
+    mappedList<scalar>& moments = conditionalMoments_[dimi][dimj];
+    mappedList<scalar>& magnitudes = conditionalMagnitudes_[dimi][dimj];
+
+    for (label nodei = 0; nodei < nNodes_[dimj]; nodei++)
+    {
+        pos[dimj] = nodei;
+        moments(pos) = 0;
+        magnitudes(pos) = 0;
     }
-    else
+
+    const labelList posVR(SubList<label>(pos, dimj));
+    const scalarSquareMatrix& invVR = invVR_[dimj](posVR);
+    const labelList& solvedNodes = solvedNodes_[dimj](posVR);
+
+    // The moments of the previous solve, or those of the set
+    scalarList nu(solvedNodes.size());
+    scalarList magNu(solvedNodes.size());
+
+    forAll(nu, k)
     {
-        labelList posVR(max(1, dimj), 0);
+        pos[dimj] = k;
 
-        if (dimj != 0)
+        if (dimj == 0)
         {
-            for (label i = 0; i < posVR.size(); i++)
-            {
-                posVR[i] = pos[i];
-            }
+            nu[k] = moments_(pos);
+            magNu[k] = mag(nu[k]);
         }
-
-        const scalarSquareMatrix& invVR = invVR_[dimj](posVR);
-        label size = invVR.m();
-        scalarRectangularMatrix nu(size, 1, Zero);
-
-        for (label i = 0; i < size; i++)
+        else
         {
-            pos[dimj] = i;
-
-            if (dimj == 0)
-            {
-                labelList posM(nNodes_.size(), 0);
-                for (label mi = 0; mi < pos.size(); mi++)
-                {
-                    posM[mi] = pos[mi];
-                }
-                nu(i, 0) = moments_(posM);
-            }
-            else
-            {
-                nu(i, 0) = conditionalMoments_[dimi][dimj - 1](pos);
-            }
+            nu[k] = conditionalMoments_[dimi][dimj - 1](pos);
+            magNu[k] = conditionalMagnitudes_[dimi][dimj - 1](pos);
         }
+    }
 
-        scalarRectangularMatrix gamma = invVR*nu;
+    forAll(solvedNodes, i)
+    {
+        pos[dimj] = solvedNodes[i];
 
-        for (label i = 0; i < nNodes_[dimj]; i++)
+        scalar& moment = moments(pos);
+        scalar& magnitude = magnitudes(pos);
+
+        forAll(nu, k)
         {
-            pos[dimj] = i;
-            if (i < size)
-            {
-                conditionalMoments_[dimi][dimj](pos) = gamma(i, 0);
-            }
-            else
-            {
-                conditionalMoments_[dimi][dimj](pos) = 0.0;
-            }
+            moment += invVR(i, k)*nu[k];
+            magnitude += mag(invVR(i, k))*magNu[k];
         }
     }
 }
 
-bool Foam::multivariateMomentInversions::conditional::setVR
+
+void Foam::multivariateMomentInversions::conditional::setVR
 (
     const label dimj,
     labelList& pos,
@@ -448,81 +724,120 @@ bool Foam::multivariateMomentInversions::conditional::setVR
         for (label i = 0; i < nNodes_[ai]; i++)
         {
             pos[ai] = i;
-
-            if (!setVR(dimj, pos, ai + 1))
-            {
-                return false;
-            }
+            setVR(dimj, pos, ai + 1);
         }
 
-        return true;
+        return;
     }
-    else
+
+    scalarList weights(nNodes_[dimj]);
+    scalarList abscissae(nNodes_[dimj]);
+
+    // The magnitudes of the moments the nodes come from
+    scalarList magMoments(nNodes_[dimj]);
+
+    forAll(weights, nodei)
     {
-        scalarList weights(nNodes_[dimj], Zero);
-        scalarList x(nNodes_[dimj], Zero);
+        pos[dimj] = nodei;
+        weights[nodei] = conditionalWeights_[dimj](pos);
+        abscissae[nodei] = conditionalAbscissae_[dimj](pos);
 
-        for (label nodei = 0; nodei < nNodes_[dimj]; nodei++)
-        {
-            pos[dimj] = nodei;
-            scalar abscissa = 0.0;
-            scalar weight = conditionalWeights_[dimj](pos);
-            if (velocityIndexes_[vi_] == dimj)
-            {
-                abscissa = velocityAbscissae_(pos)[vi_];
-            }
-            else
-            {
-                abscissa = abscissae_(pos)[si_];
-            }
-
-            x[nodei] = abscissa;
-            weights[nodei] = weight;
-        }
-
-        // The conditional solve all the quadratures share. A node carrying
-        // no weight contributes nothing, and its reciprocal weight is not
-        // finite, so it is left out: the weight is the only criterion, since
-        // zero is an ordinary abscissa, the central node of every symmetric
-        // distribution. Two nodes kept at the same abscissa are a
-        // conditional quadrature that has collapsed, which the inversion
-        // reports rather than solving a singular system.
-        labelList solvedNodes;
-        scalarSquareMatrix invVRSolved;
-
-        if
-        (
-            !Vandermonde::conditionalInverse
-            (
-                x,
-                weights,
-                SMALL,
-                SMALL,
-                solvedNodes,
-                invVRSolved
-            )
-        )
-        {
-            return false;
-        }
-
-        labelList posVR(max(1, dimj), 0);
-
-        if (dimj > 0)
-        {
-            for (label posi = 0; posi < posVR.size(); posi++)
-            {
-                posVR[posi] = pos[posi];
-            }
-        }
-
-        invVR_[dimj](posVR) = invVRSolved;
+        magMoments[nodei] =
+            dimj == 0
+          ? mag(moments_(pos))
+          : conditionalMagnitudes_[dimj][dimj - 1](pos);
     }
 
-    return true;
+    const labelList posVR(SubList<label>(pos, dimj));
+    labelList& solvedNodes = solvedNodes_[dimj](posVR);
+    scalarSquareMatrix& invVR = invVR_[dimj](posVR);
+
+    // The conditional solve all the quadratures share, over the nodes that
+    // carry weight, zero being an ordinary abscissa. Each pass makes one
+    // node of two the solve cannot tell apart, until it can.
+    while (true)
+    {
+        const bool distinct = Vandermonde::conditionalInverse
+        (
+            abscissae,
+            weights,
+            0,
+            VSMALL,
+            solvedNodes,
+            invVR
+        );
+
+        if (solvedNodes.size() < 2)
+        {
+            break;
+        }
+
+        label unresolved = -1;
+
+        if (distinct)
+        {
+            // The round-off of the moments in the weight of each node, over
+            // the weight
+            scalar largest = 1;
+
+            forAll(solvedNodes, i)
+            {
+                scalar roundOff = 0;
+
+                forAll(solvedNodes, k)
+                {
+                    roundOff += SMALL*mag(invVR(i, k))*magMoments[k];
+                }
+
+                if (roundOff >= largest)
+                {
+                    largest = roundOff;
+                    unresolved = solvedNodes[i];
+                }
+            }
+        }
+        else
+        {
+            // The node closest to another, over its abscissa
+            scalar smallest = GREAT;
+
+            forAll(solvedNodes, i)
+            {
+                for (label j = i + 1; j < solvedNodes.size(); j++)
+                {
+                    const scalar xi = abscissae[solvedNodes[i]];
+                    const scalar xj = abscissae[solvedNodes[j]];
+
+                    const scalar distance =
+                        mag(xi - xj)/max(max(mag(xi), mag(xj)), VSMALL);
+
+                    if (distance < smallest)
+                    {
+                        smallest = distance;
+                        unresolved = solvedNodes[i];
+                    }
+                }
+            }
+        }
+
+        if (unresolved < 0)
+        {
+            break;
+        }
+
+        mergeNodes(unresolved, weights, abscissae);
+    }
+
+    forAll(weights, nodei)
+    {
+        pos[dimj] = nodei;
+        conditionalWeights_[dimj](pos) = weights[nodei];
+        conditionalAbscissae_[dimj](pos) = abscissae[nodei];
+    }
 }
 
-bool Foam::multivariateMomentInversions::conditional::cycleAlphaWheeler
+
+void Foam::multivariateMomentInversions::conditional::cycleAlphaWheeler
 (
     const label dimi,
     label ai,
@@ -534,114 +849,110 @@ bool Foam::multivariateMomentInversions::conditional::cycleAlphaWheeler
         for (label i = 0; i < nNodes_[ai]; i++)
         {
             pos[ai] = i;
-
-            // An unrealizable conditional moment set found deeper in the
-            // recursion has to reach invert(), which reports the failed
-            // inversion to the caller
-            if (!cycleAlphaWheeler(dimi, ai + 1, pos))
-            {
-                return false;
-            }
+            cycleAlphaWheeler(dimi, ai + 1, pos);
         }
 
-        return true;
+        return;
     }
-    else
+
+    // The weight of the node the moments are conditioned on
+    scalar weight = 1;
+
+    for (label dimj = 0; dimj < dimi; dimj++)
+    {
+        weight *=
+            conditionalWeights_[dimj]
+            (
+                labelList(SubList<label>(pos, dimj + 1))
+            );
+    }
+
+    // No distribution is conditioned on a node of no weight
+    if (weight <= VSMALL)
+    {
+        return;
+    }
+
+    const supportType support = supports_[dimi];
+
+    const mappedList<scalar>& moments = conditionalMoments_[dimi][dimi - 1];
+
+    pos[dimi] = 1;
+
+    const scalar mean = moments(pos);
+
+    scalar meanInSupport = mean;
+
+    if (support != supportType::R)
+    {
+        meanInSupport = max(meanInSupport, scalar(0));
+    }
+
+    if (support == supportType::ZeroOne)
+    {
+        meanInSupport = min(meanInSupport, scalar(1));
+    }
+
+    // One node at the conditional mean
+    auto setOneNode = [&](const scalar abscissa)
     {
         pos[dimi] = 0;
-        scalar cm0 = conditionalMoments_[dimi][dimi - 1](pos);
+        conditionalWeights_[dimi](pos) = 1;
+        conditionalAbscissae_[dimi](pos) = abscissa;
+    };
 
-        if (mag(cm0) < SMALL)
-        {
-            for (label nodei = 0; nodei < nNodes_[dimi]; nodei++)
-            {
-                pos[dimi] = nodei;
-                conditionalWeights_[dimi](pos) = cm0/nNodes_[dimi];
-            }
+    if (meanInSupport != mean)
+    {
+        setOneNode(clipToSupports_ ? meanInSupport : mean);
 
-            forAll(nodeIndexes_, nodei)
-            {
-                const labelList& nodeIndex = nodeIndexes_[nodei];
-                pos[dimi] = nodeIndex[dimi];
+        // Counted by what it changes of the mean of the cell
+        labelList order(dimi + 1, Zero);
+        order[dimi] = 1;
 
-                if (compare(pos, nodeIndex))
-                {
-                    weights_[nodei] /= nNodes_[dimi];
-                }
-            }
-
-            return true;
-        }
-
-        univariateMomentSet momentsToInvert
+        if
         (
-            nPureMoments_[dimi],
-            supports_[dimi],
-            smallM0_,
-            smallZeta_
-        );
-
-        forAll(momentsToInvert, mi)
+            clipToSupports_
+         && weight*mag(mean - meanInSupport)
+          > momentInverters_[dimi].boundaryTolerance()*mag(moments_(order))
+        )
         {
-            pos[dimi] = mi;
-            momentsToInvert[mi] = conditionalMoments_[dimi][dimi - 1](pos);
+            nClipped_++;
+        }
+        else
+        {
+            allRealizable_ = false;
         }
 
-        if (!momentsToInvert.isRealizable(false))
-        {
-            return false;
-        }
-
-        momentInverters_[dimi].invert(momentsToInvert);
-        const scalarList& weights = momentInverters_[dimi].weights();
-        const scalarList& abscissae = momentInverters_[dimi].abscissae();
-
-        forAll(weights, nodei)
-        {
-            pos[dimi] = nodei;
-            conditionalWeights_[dimi](pos) = weights[nodei];
-        }
-
-        forAll(nodeIndexes_, nodei)
-        {
-            const labelList& nodeIndex = nodeIndexes_[nodei];
-            label index = nodeIndex[dimi];
-            pos[dimi] = index;
-
-            bool sameNode = compare(pos, nodeIndex);
-
-            if (index < weights.size() && sameNode)
-            {
-                weights_[nodei] *= weights[index];
-
-                if (velocityIndexes_[vi_] == dimi)
-                {
-                    velocityAbscissae_[nodei][vi_] = abscissae[index];
-                }
-                else
-                {
-                    abscissae_[nodei][si_] = abscissae[index];
-                }
-            }
-            else if (sameNode && nodei != 0)
-            {
-                // The direction carries fewer quadrature nodes than the
-                // case declares, so this one has nothing to be weighted
-                // by. Node zero is left alone: when the direction carries
-                // none at all it is the only one that keeps a weight, and
-                // zeroing it too would lose what the node set holds.
-                weights_[nodei] = 0;
-            }
-        }
-
-        return true;
+        return;
     }
+
+    univariateMomentSet momentsToInvert(emptyUnivariateSet(dimi, SMALL));
+
+    momentsToInvert[0] = 1;
+
+    for (label mi = 1; mi < nPureMoments_[dimi]; mi++)
+    {
+        pos[dimi] = mi;
+        momentsToInvert[mi] = moments(pos);
+    }
+
+    if (!momentsToInvert.isRealizable(false))
+    {
+        setOneNode(mean);
+        allRealizable_ = false;
+
+        return;
+    }
+
+    invertConditionalMoments(dimi, momentsToInvert, pos);
 }
+
 
 Foam::scalar Foam::multivariateMomentInversions::conditional::smallM0() const
 {
     return smallM0_;
 }
+
 
 Foam::scalar Foam::multivariateMomentInversions::conditional::smallZeta() const
 {

@@ -88,7 +88,7 @@ Foam::univariateMomentAdvection::univariateMomentAdvection
             (
                 IOobject
                 (
-                    fieldName("divMoment", {momenti}),
+                    fieldName("divMoment", moments_[momenti].cmptOrders()),
                     moments_(0).mesh().time().timeName(),
                     moments_(0).mesh(),
                     IOobject::NO_READ,

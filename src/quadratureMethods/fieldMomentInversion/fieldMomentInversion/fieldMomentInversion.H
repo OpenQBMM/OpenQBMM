@@ -159,8 +159,8 @@ public:
 
         //- The support of each of the nDimensions dimensions: a size on R+
         //  and the velocities on R for a velocity quadrature, those of the
-        //  model for a univariate one and for conditional means, and those
-        //  its dictionary lists for conditionalGQMOM
+        //  model for a univariate one and for conditional means, those of
+        //  its dictionary for the conditional one
         static List<supportType> momentSupports
         (
             const dictionary& dict,

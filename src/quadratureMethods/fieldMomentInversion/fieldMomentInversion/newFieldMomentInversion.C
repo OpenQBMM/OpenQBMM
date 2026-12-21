@@ -448,8 +448,7 @@ Foam::List<Foam::supportType> Foam::fieldMomentInversion::momentSupports
     // Every dimension on the reals unless the closure says otherwise
     List<supportType> supports(nDimensions, supportType::R);
 
-    const dictionary& inversionDict = multivariateInversionDict(dict);
-    const word type(inversionDict.lookup("type"));
+    const word type(multivariateInversionDict(dict).lookup("type"));
 
     // Conditional means are taken on the supports of the model, which is
     // what the closure of a mixture fraction and its compositions needs
@@ -458,24 +457,15 @@ Foam::List<Foam::supportType> Foam::fieldMomentInversion::momentSupports
         return modelSupports;
     }
 
-    // The conditional quadrature of GQMOM is taken on the supports its
-    // dictionary lists for its coordinates, which it requires
-    if (type == "conditionalGQMOM")
+    // The conditional quadrature names the support of every coordinate in its
+    // dictionary
+    if (type == "conditional")
     {
-        const List<supportType> dictSupports
-        (
-            wordListToSupportTypeList(inversionDict.lookup("supports"))
-        );
-
-        if (dictSupports.size() != nDimensions)
-        {
-            FatalIOErrorInFunction(inversionDict)
-                << "supports has " << dictSupports.size()
-                << " entries, expected " << nDimensions << nl
-                << exit(FatalIOError);
-        }
-
-        return dictSupports;
+        return
+            wordListToSupportTypeList
+            (
+                multivariateInversionDict(dict).lookup("supports")
+            );
     }
 
     if (type == "sizeCHyQMOM" || type == "monoKinetic")

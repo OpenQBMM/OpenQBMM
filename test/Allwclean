@@ -13,6 +13,7 @@ wclean all momentInversions
 wclean momentAdvection
 wclean momentAdvection/univariate
 wclean momentAdvection/multivariateScalar
+wclean momentAdvection/multivariateScalarInflow
 wclean momentAdvection/velocity
 wclean univariateQuadratureApproximation
 wclean Vandermonde

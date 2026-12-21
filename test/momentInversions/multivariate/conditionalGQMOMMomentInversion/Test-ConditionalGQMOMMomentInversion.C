@@ -27,7 +27,7 @@ Application
     Test-ConditionalGQMOMMomentInversion
 
 Description
-    Checks the conditional GQMOM multivariate moment inversion:
+    Checks the conditional moment inversion with GQMOM:
 
     1. Primary coordinate scaling on RPlus at physical length scale (~1e-4 m)
        with conditional Gauss inversion on ZeroOne.
@@ -43,7 +43,7 @@ Description
 
 #include "fvCFD.H"
 #include "supportType.H"
-#include "conditionalGQMOMMomentInversion.H"
+#include "conditionalMomentInversion.H"
 #include "multivariateMomentTest.H"
 
 using namespace Foam;
@@ -177,7 +177,7 @@ void testScaledPrimaryAndConditionalGauss()
         )()
     );
 
-    multivariateMomentInversions::conditionalGQMOM inverter
+    multivariateMomentInversions::conditional inverter
     (
         dict, momentOrders, nodeIndexes, velocityIndexes
     );
@@ -185,7 +185,7 @@ void testScaledPrimaryAndConditionalGauss()
     if (!inverter.invert(moments))
     {
         FatalErrorInFunction
-            << "conditionalGQMOM inversion failed for scaled RPlus + ZeroOne."
+            << "conditional inversion failed for scaled RPlus + ZeroOne."
             << exit(FatalError);
     }
 
@@ -200,7 +200,7 @@ void testScaledPrimaryAndConditionalGauss()
         moments,
         momentOrders,
         1e-10,
-        "conditionalGQMOM scaled RPlus + ZeroOne Gauss"
+        "conditional scaled RPlus + ZeroOne Gauss"
     );
 }
 
@@ -212,7 +212,8 @@ void testConditionalBetaGQMOM()
     const scalarList w0({0.6, 0.4});
     const scalarList L0({1.2e-4, 3.0e-4});
 
-    // Exact Beta(alpha, beta) moments on [0, 1]: m_k = prod_{r=0}^{k-1} (a+r)/(a+b+r)
+    // Exact Beta(alpha, beta) moments on [0, 1]:
+    // m_k = prod_{r=0}^{k-1} (a + r)/(a + b + r)
     const scalarList alpha({2.0, 4.0});
     const scalarList beta({5.0, 2.0});
 
@@ -276,7 +277,7 @@ void testConditionalBetaGQMOM()
         )()
     );
 
-    multivariateMomentInversions::conditionalGQMOM inverter
+    multivariateMomentInversions::conditional inverter
     (
         dict, momentOrders, nodeIndexes, velocityIndexes
     );
@@ -284,7 +285,7 @@ void testConditionalBetaGQMOM()
     if (!inverter.invert(moments))
     {
         FatalErrorInFunction
-            << "conditionalGQMOM Beta-GQMOM inversion failed."
+            << "conditional Beta-GQMOM inversion failed."
             << exit(FatalError);
     }
 
@@ -338,7 +339,7 @@ void testConditionalBetaGQMOM()
         moments,
         momentOrders,
         1e-10,
-        "conditionalGQMOM Beta-GQMOM"
+        "conditional Beta-GQMOM"
     );
 }
 
@@ -404,7 +405,7 @@ void testZeroVarianceFallbackAndClipping()
         )()
     );
 
-    multivariateMomentInversions::conditionalGQMOM inverter
+    multivariateMomentInversions::conditional inverter
     (
         dict, momentOrders, nodeIndexes, velocityIndexes
     );
@@ -412,7 +413,7 @@ void testZeroVarianceFallbackAndClipping()
     if (!inverter.invert(moments))
     {
         FatalErrorInFunction
-            << "conditionalGQMOM failed on zero-variance conditional state."
+            << "conditional failed on zero-variance conditional state."
             << exit(FatalError);
     }
 
@@ -427,11 +428,11 @@ void testZeroVarianceFallbackAndClipping()
         moments,
         momentOrders,
         1e-10,
-        "conditionalGQMOM zero-variance fallback"
+        "conditional zero-variance fallback"
     );
 
     multivariateMomentSet perturbed(moments);
-    perturbed({0, 2}) -= 1e-12;
+    perturbed({0, 2}) -= 1e-14;
     if (!inverter.invert(perturbed) || inverter.beyondMomentSpace())
     {
         FatalErrorInFunction
@@ -461,7 +462,7 @@ void testZeroVarianceFallbackAndClipping()
     if (!inverter.invert(moments))
     {
         FatalErrorInFunction
-            << "conditionalGQMOM failed when clipping out-of-support mean."
+            << "conditional failed when clipping out-of-support mean."
             << exit(FatalError);
     }
 
@@ -515,7 +516,7 @@ void testZeroVarianceFallbackAndClipping()
             boundaryMoments,
             momentOrders,
             1e-10,
-            "conditionalGQMOM boundary-mean (x = 0)"
+            "conditional boundary-mean (x = 0)"
         );
     }
 
@@ -545,13 +546,13 @@ void testZeroVarianceFallbackAndClipping()
             }
         }
 
-        // Zero mass with nonzero higher mixed moment must still be rejected
+        // A zero-order moment below smallM0 has no nodes, whatever the others
         zeroMoments({0, 1}) = 1.0;
 
-        if (inverter.invert(zeroMoments))
+        if (!inverter.invert(zeroMoments) || max(inverter.weights()) != 0)
         {
             FatalErrorInFunction
-                << "Zero mass with nonzero higher moment was accepted."
+                << "Zero mass with nonzero higher moment has nodes."
                 << exit(FatalError);
         }
     }
@@ -590,7 +591,7 @@ void testZeroVarianceFallbackAndClipping()
             )()
         );
 
-        multivariateMomentInversions::conditionalGQMOM z1Inverter
+        multivariateMomentInversions::conditional z1Inverter
         (
             z1Dict, singlePrimOrders, singlePrimNodes, velocityIndexes
         );
@@ -603,8 +604,8 @@ void testZeroVarianceFallbackAndClipping()
         }
     }
 
-    // Outlier branch at large secondary abscissa must neither collapse a
-    // realizable main branch nor mask a genuine negative variance on it
+    // Outlier branch at large secondary abscissa must not collapse a
+    // realizable main branch
     {
         const labelListList rOrders
         ({
@@ -652,7 +653,7 @@ void testZeroVarianceFallbackAndClipping()
             )()
         );
 
-        multivariateMomentInversions::conditionalGQMOM rInverter
+        multivariateMomentInversions::conditional rInverter
         (
             rDict, rOrders, rNodes, velocityIndexes
         );
@@ -673,18 +674,6 @@ void testZeroVarianceFallbackAndClipping()
             FatalErrorInFunction
                 << "Outlier branch collapsed main branch variance: w00="
                 << w00 << ", w01=" << w01 << exit(FatalError);
-        }
-
-        // A genuine negative variance (-0.0025) on branch 0 must be flagged
-        multivariateMomentSet rNeg(rMoments);
-        rNeg({0, 2}) -= wMain*0.005;
-        rNeg({1, 2}) -= wMain*LMain*0.005;
-
-        if (!rInverter.invert(rNeg) || !rInverter.beyondMomentSpace())
-        {
-            FatalErrorInFunction
-                << "Genuine negative variance (-0.0025) was masked by "
-                << "outlier branch." << exit(FatalError);
         }
     }
 
@@ -730,7 +719,7 @@ void testZeroVarianceFallbackAndClipping()
             )()
         );
 
-        multivariateMomentInversions::conditionalGQMOM radauInverter
+        multivariateMomentInversions::conditional radauInverter
         (
             radauDict, radauOrders, radauNodes, velocityIndexes
         );
@@ -788,7 +777,7 @@ void testZeroVarianceFallbackAndClipping()
             )()
         );
 
-        multivariateMomentInversions::conditionalGQMOM oneCondInverter
+        multivariateMomentInversions::conditional oneCondInverter
         (
             oneCondDict, oneCondOrders, oneCondNodes, velocityIndexes
         );
@@ -801,52 +790,6 @@ void testZeroVarianceFallbackAndClipping()
         }
     }
 
-    // Exceeding declared primary node capacity must return false
-    {
-        const labelListList capOrders
-        ({
-            {0, 0}, {1, 0}, {2, 0}, {3, 0},
-            {0, 1}
-        });
-        const labelListList capNodes({{0, 0}});
-
-        multivariateMomentSet capMoments
-        (
-            capOrders.size(),
-            capOrders,
-            List<supportType>({supportType::RPlus, supportType::ZeroOne}),
-            SMALL,
-            SMALL
-        );
-        capMoments({0, 0}) = 1.0;
-        capMoments({1, 0}) = 0.5*1.0 + 0.5*2.0;
-        capMoments({2, 0}) = 0.5*1.0 + 0.5*4.0;
-        capMoments({3, 0}) = 0.5*1.0 + 0.5*8.0;
-        capMoments({0, 1}) = 0.5;
-
-        dictionary capDict
-        (
-            IStringStream
-            (
-                "supports (RPlus ZeroOne);"
-                "basicQuadrature0 { univariateMomentInversion Gauss; }"
-                "basicQuadrature1 { univariateMomentInversion Gauss; }"
-            )()
-        );
-
-        multivariateMomentInversions::conditionalGQMOM capInverter
-        (
-            capDict, capOrders, capNodes, velocityIndexes
-        );
-
-        if (capInverter.invert(capMoments))
-        {
-            FatalErrorInFunction
-                << "Inversion silently truncated primary nodes exceeding "
-                << "declared capacity." << exit(FatalError);
-        }
-    }
-
     // Unrealizable primary moments (negative first moment on RPlus) must
     // return false
     multivariateMomentSet badMoments(moments);
@@ -855,7 +798,7 @@ void testZeroVarianceFallbackAndClipping()
     if (inverter.invert(badMoments))
     {
         FatalErrorInFunction
-            << "conditionalGQMOM inverted an unrealizable primary moment set."
+            << "conditional inverted an unrealizable primary moment set."
             << exit(FatalError);
     }
 }

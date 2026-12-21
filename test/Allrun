@@ -110,9 +110,10 @@ runTest ./momentInversions/multivariate/TensorProductMomentInversion \
 runTest ./momentInversions/multivariate/conditionalMomentInversion \
     Test-ConditionalMomentInversion
 
-# Conditional GQMOM inversion with primary RPlus scaling, added GQMOM nodes
-# in the secondary ZeroOne direction, single-node zero-variance fallback,
-# and support clipping
+# The same inversion on the sets a transported distribution meets, with Gauss
+# and GQMOM: pure streams, one size, nodes of no weight, means outside their
+# support, and the cases it refuses
+runTest . Test-ConditionalMomentInversionCases
 runTest . Test-ConditionalGQMOMMomentInversion
 
 # Self-contained: it builds its own moment sets rather than reading a
@@ -145,10 +146,14 @@ runTest ./momentAdvection/univariate/cases/zetaZeroOne \
 runTest ./momentAdvection/univariate/cases/zetaSSPRK2 \
     Test-UnivariateAdvection
 
-# Multivariate scalar field inversion and first-order kinetic scalar advection
-# on a periodic 1D mesh with conditionalGQMOM on (RPlus ZeroOne)
+# The moments of a size and a composition, inverted with the conditional
+# quadrature: on a periodic line, then through an inlet and an outlet, where
+# two processors give the moments of one to the bit
 runTest ./momentAdvection/multivariateScalar/case \
     Test-MultivariateScalarAdvection
+
+runTest ./momentAdvection/multivariateScalarInflow \
+    ./Allrun
 
 # The kinetic velocity schemes and every boundary condition of theirs, on
 # beams whose transport is known exactly: crossing beams shift by a cell

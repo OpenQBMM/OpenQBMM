@@ -8,7 +8,7 @@
     Code created 2014-2018 by Alberto Passalacqua
     Contributed 2018-07-31 to the OpenFOAM Foundation
     Copyright (C) 2018 OpenFOAM Foundation
-    Copyright (C) 2019-2023 Alberto Passalacqua
+    Copyright (C) 2019-2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -30,14 +30,20 @@ Class
     Foam::univariateAdvection::firstOrderKinetic
 
 Description
-    First-order moment advection with kinetic scheme.
+    First-order kinetic transport of the moments of a distribution of one
+    scalar coordinate or more. The moments of a cell are inverted into nodes,
+    and the nodes are interpolated upwind on the two sides of every face; the
+    flux of a moment through a face is the moment of the owner side times the
+    outflow of the flux phi and the one of the neighbour side times its
+    inflow, so that the moments of a cell stay realizable up to a Courant
+    number of one where phi is divergence-free.
 
-    The nodes of the quadrature are upwinded to the faces, where the moments
-    are rebuilt from them. A univariate quadrature is rebuilt with the
-    Gaussian quadrature of its moments. A scalar quadrature of more than one
-    dimension is rebuilt with all of its nodes, inverted with the
-    basicMultivariateMomentInversion of the dictionary of the scheme or, where
-    that gives none, of the quadrature.
+    The moments of one coordinate are inverted into as many nodes as they
+    determine, with the basicMomentInversion of the dictionary of the scheme.
+    Those of more than one are inverted into all the nodes of the quadrature,
+    with the basicMultivariateMomentInversion of the dictionary of the scheme
+    or, where it has none, with that of the quadrature. The Courant number
+    of one holds where the quadrature reproduces every transported moment.
 
 SourceFiles
     firstOrderKineticUnivariateAdvection.C

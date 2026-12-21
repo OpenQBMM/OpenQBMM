@@ -1,0 +1,151 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Description
+#     The transport of the moments of two scalar coordinates through an inlet
+#     and an outlet (Test-MultivariateScalarInflow), run serial and on two
+#     processors. The moments written after 24 steps are equal in the two runs
+#     in every cell to the bit (compareParallel.py of
+#     test/vdfTransportFoamParallel). The edges of the cells are powers of two
+#     in metres, so that their volumes are exact.
+#
+#     The same case with the second coordinate in m/s, which a set of scalar
+#     coordinates cannot hold, stops with its message.
+#
+#     With three nodes of six moments in both coordinates, on R+, the mixture
+#     of the populations loses a part of its moments: the transport reports it,
+#     and the test stops on their balance over the mesh.
+#
+#     The runs are made in a temporary directory, removed at the end.
+#
+#------------------------------------------------------------------------------
+
+failStep()
+{
+    echo "$1 failed; the end of its log:"
+    tail -20 "$2"
+    exit 1
+}
+
+# Two processes on one core, as runParallel of OpenFOAM starts them
+mpiOptions=
+
+case "$FOAM_MPI" in
+(*openmpi*)
+    mpiOptions=--oversubscribe
+    ;;
+esac
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/multivariateScalarInflow.XXXXXX") \
+ || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+compare="$PWD/../../vdfTransportFoamParallel/compareParallel.py"
+
+# The moments of order k in the size and q in the second coordinate, of the
+# dimensions of a number density times m^k and, where the second coordinate is
+# a velocity, (m/s)^q
+setMoments()
+{
+    _case="$1"
+    _velocity="$2"
+    _orders="${3:-0_0 1_0 2_0 3_0 0_1 1_1 0_2 1_2 0_3 1_3}"
+
+    mkdir "$_case/0"
+
+    for orders in $_orders
+    do
+        k=${orders%_*}
+        q=$((_velocity*${orders#*_}))
+
+        sed -e "s/ORDERS/$orders/" \
+            -e "s/DIMENSIONS/[0 $((k + q - 3)) -$q 0 0 0 0]/" \
+            "$_case/moment.template" > "$_case/0/moment.$orders.population"
+    done
+}
+
+for name in serial parallel velocity loss
+do
+    cp -r case "$run/$name"
+done
+
+cd "$run" || exit 1
+
+setMoments serial 0
+setMoments parallel 0
+setMoments velocity 1
+setMoments loss 0 "0_0 1_0 2_0 3_0 4_0 5_0 \
+    0_1 1_1 2_1 \
+    0_2 1_2 2_2 \
+    0_3 1_3 2_3 \
+    0_4 1_4 2_4 \
+    0_5 1_5 2_5"
+
+mv loss/quadratureProperties.loss \
+    loss/constant/quadratureProperties.population
+
+(
+    cd serial \
+ && blockMesh \
+ && Test-MultivariateScalarInflow
+) > log.serial 2>&1 || failStep "The serial run" log.serial
+
+grep 'error = ' log.serial
+
+(
+    cd parallel \
+ && blockMesh \
+ && decomposePar \
+ && mpirun $mpiOptions -n 2 Test-MultivariateScalarInflow -parallel \
+        < /dev/null \
+ && reconstructPar -latestTime
+) > log.parallel 2>&1 || failStep "The parallel run" log.parallel
+
+"${QBMM_PYTHON:-python3}" "$compare" serial parallel || exit 1
+
+if (cd velocity && blockMesh && Test-MultivariateScalarInflow) \
+    > log.velocity 2>&1
+then
+    echo "The set with a velocity did not stop"
+    exit 1
+fi
+
+grep -q 'has the dimensions of a velocity' log.velocity \
+ || failStep "The set with a velocity" log.velocity
+
+echo "  set with a velocity refused  passed"
+
+if (cd loss && blockMesh && Test-MultivariateScalarInflow) > log.loss 2>&1
+then
+    echo "The nodes of the mixture lost no moment"
+    exit 1
+fi
+
+if ! grep -q 'Moments outside the moment space in' log.loss \
+ || ! grep -q 'Failed: balance of the moments over the mesh' log.loss
+then
+    failStep "The mixture that loses moments" log.loss
+fi
+
+echo "  loss of the moments of a mixture reported  passed"
+
+#------------------------------------------------------------------------------

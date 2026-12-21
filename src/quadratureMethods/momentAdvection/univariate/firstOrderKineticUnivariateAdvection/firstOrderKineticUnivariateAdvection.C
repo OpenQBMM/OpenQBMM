@@ -87,8 +87,6 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
     ),
     momentFieldInverter_()
 {
-    // A quadrature of more than one dimension is rebuilt on the faces with
-    // all of its nodes
     if (nDimensions_ > 1)
     {
         nNodes_ = quadrature.nodeIndexes().size();
@@ -191,7 +189,7 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
         );
     }
 
-    // Setting face values of moments, by position in the set
+    // Setting face values of moments, by their position in the set
     forAll(momentsNei_, momenti)
     {
         momentsNei_.set
@@ -240,26 +238,22 @@ Foam::univariateAdvection::firstOrderKinetic::firstOrderKinetic
     }
     else
     {
-        // A quadrature of more than one dimension is inverted with the
-        // multivariate inversion of that dictionary, or with that of the
-        // quadrature where the scheme does not give one of its own
-        const dictionary& inversionDict =
-            (
-                dict.found("basicMultivariateMomentInversion")
-             || dict.found("basicVelocityMomentInversion")
-            )
-          ? dict
-          : static_cast<const dictionary&>(quadrature);
+        const dictionary& quadratureDict = quadrature;
 
         momentFieldInverter_.reset
         (
             new basicMultivariateFieldMomentInversion
             (
-                inversionDict,
+                (
+                    dict.found("basicMultivariateMomentInversion")
+                 || dict.found("basicVelocityMomentInversion")
+                )
+              ? dict
+              : quadratureDict,
                 moments_[0].mesh(),
                 quadrature.momentOrders(),
                 quadrature.nodeIndexes(),
-                labelList(1, -1)
+                nodes_()[0].velocityIndexes()
             )
         );
     }
@@ -340,8 +334,11 @@ void Foam::univariateAdvection::firstOrderKinetic::interpolateNodes()
 Foam::scalar
 Foam::univariateAdvection::firstOrderKinetic::realizableCo() const
 {
-    // Returning 1 because the restriction of this scheme is the same CFL
-    // condition of the main scheme.
+    // Realizable up to a Courant number of one where the flux is
+    // divergence-free, and of 1 - delta/2 otherwise, delta the net outflow
+    // of the step over the volume of the cell. In more than one dimension
+    // this holds where the nodes reproduce every transported moment, which
+    // the conditional inversion reports where it does not.
     return 1.0;
 }
 
