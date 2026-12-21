@@ -19,7 +19,7 @@ FoamFile
 
 dimensions      [1 -3 0 0 0 0 0];
 
-internalField   nonuniform List<scalar> 4 (145.2658838234879 116.2127070587903 112.7263258470266 208.1829012531265);
+internalField   nonuniform List<scalar> 4 (141.4604437517002 116.2127070587903 113.0913996720532 195.6139275022218);
 
 boundaryField
 {

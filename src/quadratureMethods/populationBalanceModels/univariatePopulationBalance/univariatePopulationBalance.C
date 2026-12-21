@@ -124,8 +124,8 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
         {
             FatalIOErrorInFunction(dict)
                 << "The exchange with the solute needs a size that is a "
-                << "length, weights that are number densities and the moments "
-                << "up to the third." << nl
+                << "length, weights that are number densities and the third "
+                << "moment of the size in the set." << nl
                 << exit(FatalIOError);
         }
 
@@ -147,6 +147,17 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
                 dict.subDict("aggregationKernel"),
                 phi_.mesh()
             );
+
+        if (growth_)
+        {
+            aggregationKernel_->setGrowthRate
+            (
+                [this](const scalar d, const label celli)
+                {
+                    return growthRate(d, celli);
+                }
+            );
+        }
     }
 
     if (breakup_)
@@ -189,6 +200,14 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
+
+Foam::scalar
+Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
+::growthRate(const scalar d, const label celli) const
+{
+    return growth_ ? growthModel_->rate(d, celli) : 0;
+}
+
 
 const Foam::volScalarMoment&
 Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance

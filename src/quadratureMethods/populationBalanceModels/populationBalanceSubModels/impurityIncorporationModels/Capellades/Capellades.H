@@ -36,7 +36,8 @@ Description
     The slope is given in SI units here [s/m]; the published regressions use
     G in um/s, so a published slope in s/um is multiplied by 1e6. The
     correlation was fitted to product-averaged compositions; using it for the
-    composition of each deposit is an additional assumption.
+    composition of each deposit is an additional assumption. A negative
+    coefficient is taken as zero.
 
     \verbatim
         impurityIncorporationModel Capellades;

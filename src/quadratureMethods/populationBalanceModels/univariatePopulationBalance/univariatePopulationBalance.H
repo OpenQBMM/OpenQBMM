@@ -172,6 +172,10 @@ protected:
         );
 
 
+        //- Rate of growth of a particle of diameter d in a cell; zero without
+        //  growth
+        virtual scalar growthRate(const scalar d, const label celli) const;
+
         //- The moment of the given orders, a fatal error where the set does not
         //  hold it
         const volScalarMoment& moment(const labelList& order) const;

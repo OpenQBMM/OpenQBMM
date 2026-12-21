@@ -52,11 +52,6 @@ univariateCoeffs
             Lstar_sigmaY    1.35;
             Mg              1.66;
             sigmag          1.73;
-
-            growthModel
-            {
-                $....growthModel;
-            }
         }
     }
 

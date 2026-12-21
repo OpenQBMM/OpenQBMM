@@ -66,8 +66,9 @@ Description
 
     The entries of the law are in the same dictionary. The concentration is
     the field the solver transports, or is read from the time directory where
-    it has none. The ratio of the mass of impurity to that of the crystals is
-    written as the field impurityRatio.\<name\>.
+    it has none, as that of the solute (soluteExchange). The ratio of the mass
+    of impurity to that of the crystals is written as the field
+    impurityRatio.\<name\>.
 
 SourceFiles
     crystalImpurity.C
@@ -114,6 +115,9 @@ class crystalImpurity
         //  volume
         scalarField mass_;
 
+        //- Concentration at the start of the step
+        scalarField C0_;
+
         //- Mass of impurity over that of the crystals
         volScalarField ratio_;
 
@@ -143,12 +147,6 @@ public:
     // Member Functions
 
         //- Law of incorporation
-        impurityIncorporationModel& incorporation()
-        {
-            return incorporation_();
-        }
-
-        //- Law of incorporation
         const impurityIncorporationModel& incorporation() const
         {
             return incorporation_();
@@ -169,6 +167,10 @@ public:
         {
             C_[celli] = mass_[celli] - solute_.crystalMass()*m31;
         }
+
+        //- Set the ratio written to that of the moment m31 and the third
+        //  moment m3 of the length
+        void updateRatio(const volScalarField& m31, const volScalarField& m3);
 
         //- End the step at the moment m31 and the third moment m3 of the
         //  length

@@ -45,27 +45,18 @@ namespace solutionSaturationModels
 
 Foam::solutionSaturationModels::KDPH2O::KDPH2O(const dictionary& dict)
 :
-    rhoSolution_("rhoSolution", dimDensity, dict)
-{
-    if (rhoSolution_.value() <= 0)
-    {
-        FatalIOErrorInFunction(dict)
-            << "The density rhoSolution has to be positive." << nl
-            << exit(FatalIOError);
-    }
-}
+    solventSolubility(dict)
+{}
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::solutionSaturationModels::KDPH2O::Csat(const scalar T) const
+Foam::solutionSaturationModels::KDPH2O::wSat(const scalar T) const
 {
     const scalar TC = T - 273.15;
 
-    const scalar w = (9.3027e-5*TC - 9.7629e-5)*TC + 0.2087;
-
-    return rhoSolution_.value()*w/(1 + w);
+    return (9.3027e-5*TC - 9.7629e-5)*TC + 0.2087;
 }
 
 

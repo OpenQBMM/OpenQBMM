@@ -61,9 +61,15 @@ partitionControlled::partitionControlled
 {
     if (dict.found("inhibitionModel"))
     {
+        // The law gives the growth factor alone, and what it would
+        // incorporate is not read
+        dictionary inhibitionDict(dict.subDict("inhibitionModel"));
+        inhibitionDict.add("eta", scalar(0));
+        inhibitionDict.add("rhoi", scalar(0));
+
         inhibition_ = impurityIncorporationModel::New
         (
-            dict.subDict("inhibitionModel"),
+            inhibitionDict,
             mesh,
             solute,
             impurity
@@ -122,17 +128,6 @@ partitionControlled::latticeDepositRatio
     return
         max(partitionCoefficient(celli, growthRate), scalar(0))
        *concentrationRatio(celli);
-}
-
-
-void
-Foam::populationBalanceSubModels::impurityIncorporationModels::
-partitionControlled::preUpdate()
-{
-    if (inhibition_)
-    {
-        inhibition_->preUpdate();
-    }
 }
 
 

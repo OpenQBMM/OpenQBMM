@@ -59,15 +59,14 @@ Description
     The crystals of a solution that does not grow
     them do not aggregate.
 
-    The growth rate is that of the law of the dictionary growthModel, which
-    has to be that of the case, at the size of the pair.
+    The growth rate is that of the crystals of the case, impurities included
+    (growingCrystals), at the size of the pair.
 
     \table
         Property     | Description                          | Required | Default
         Lstar_sigmaY | Strength of a bridge [N/m]           | yes      |
         Mg           | Geometric mean M_g                   | yes      |
         sigmag       | Geometric standard deviation, above 1 | yes     |
-        growthModel  | Dictionary of the growth law         | yes      |
     \endtable
 
     The dissipation rate, the viscosity and the density can be given as well
@@ -102,11 +101,6 @@ Usage
             Lstar_sigmaY    1.35;
             Mg              1.66;
             sigmag          1.73;
-
-            growthModel
-            {
-                $....growthModel;
-            }
         }
     }
     \endverbatim
@@ -119,9 +113,7 @@ SourceFiles
 #ifndef HounslowEfficiency_H
 #define HounslowEfficiency_H
 
-#include "coalescenceEfficiencyKernel.H"
-#include "turbulentShear.H"
-#include "growthModel.H"
+#include "growingCrystals.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -140,7 +132,7 @@ namespace coalescenceEfficiencyKernels
 
 class Hounslow
 :
-    public coalescenceEfficiencyKernel
+    public growingCrystals
 {
     // Private data
 
@@ -152,13 +144,6 @@ class Hounslow
 
         //- Geometric standard deviation of the Mumtaz number
         const scalar sigmag_;
-
-        //- Shear rate and viscosity of the solution
-        turbulentShear shear_;
-
-        //- Law of growth
-        autoPtr<growthModel> growthModel_;
-
 
 
 public:
@@ -183,15 +168,6 @@ public:
 
 
     // Member Functions
-
-        //- False: the shear rate is taken by preUpdate
-        virtual bool requiresUpdate() const
-        {
-            return false;
-        }
-
-        //- Take the shear rate of the step
-        virtual void preUpdate();
 
         //- Efficiency of the collisions of two crystals [-]
         virtual scalar Pc

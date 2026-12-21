@@ -694,13 +694,17 @@ runTest ./vdfPhaseModel/caseVolumeFractionMass \
 runTest ./soluteExchange/case \
     Test-SoluteExchange
 
+# The same with the explicit Euler scheme
+runTest ./soluteExchange/explicitCase \
+    Test-SoluteExchange
+
 # The same with crystals that aggregate and break: the mass is conserved
 runTest ./soluteExchange/aggregatingCase \
     Test-SoluteExchange
 
 # The mass of the crystals needs the third moment of their length
 runFailingTest ./soluteExchange/refusedCase \
-    Test-SoluteExchange "up to the third" 60
+    Test-SoluteExchange "third moment of the size in the set" 60
 
 # The laws of incorporation of impurities, and crystals that take them as they
 # grow and return them as they dissolve, against the closed equations of their
@@ -713,6 +717,15 @@ runTest ./crystalImpurity/conditional \
 
 # The same crystals aggregating and breaking in a saturated solution
 runTest ./crystalImpurity/aggregatingCase \
+    Test-CrystalImpurity
+
+# Aggregation with an efficiency that depends on the growth rate, which the
+# impurity reduces
+runTest ./crystalImpurity/efficiencyCase \
+    Test-CrystalImpurity
+
+# The crystals carried by a flow, into a cell that has none
+runTest ./crystalImpurity/flowCase \
     Test-CrystalImpurity
 
 if [ "$nFail" -gt 0 ]

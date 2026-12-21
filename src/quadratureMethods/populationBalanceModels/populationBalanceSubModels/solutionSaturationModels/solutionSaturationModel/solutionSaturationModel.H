@@ -32,7 +32,16 @@ Class
 Description
     Abstract base class of the solubilities: the concentration C_sat of the
     solute at saturation, in kilograms per unit volume of the solution, as a
-    function of the temperature.
+    function of the temperature, and the relative supersaturation
+
+    \f[
+        \sigma = \frac{C}{C_\mathrm{sat}} - 1
+    \f]
+
+    the laws of growth and nucleation are written on. The solubilities known
+    per mass of solvent take the two concentrations of sigma on that basis
+    (solventSolubility). The constants of a law have to be those of the basis
+    of the solubility it is used with.
 
 SourceFiles
     solutionSaturationModel.C
@@ -99,6 +108,17 @@ public:
 
         //- Concentration at saturation [kg/m^3] at the temperature T [K]
         virtual scalar Csat(const scalar T) const = 0;
+
+        //- Relative supersaturation at the concentration C, for the
+        //  concentration at saturation Csat [-]
+        virtual scalar supersaturation
+        (
+            const scalar C,
+            const scalar Csat
+        ) const
+        {
+            return C/Csat - 1;
+        }
 
 
     // Member Operators

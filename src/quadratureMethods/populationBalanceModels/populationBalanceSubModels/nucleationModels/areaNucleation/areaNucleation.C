@@ -32,6 +32,7 @@ License
 
 #include "areaNucleation.H"
 #include "addToRunTimeSelectionTable.H"
+#include "sizeMoment.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -77,13 +78,7 @@ Foam::populationBalanceSubModels::nucleationModels::areaNucleation
 :
     deltaNucleation(dict, mesh),
     alpha_("alpha", dimLength, dict),
-    m2_
-    (
-        mesh.lookupObject<volScalarField>
-        (
-            dict.getOrDefault<word>("m2Name", "moment.2.populationBalance")
-        )
-    )
+    m2_(sizeMoment(dict, mesh, 2))
 {}
 
 

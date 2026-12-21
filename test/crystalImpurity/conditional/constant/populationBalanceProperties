@@ -73,8 +73,6 @@ crystalImpurityCoeffs
             inhibitionModel
             {
                 impurityIncorporationModel  KubotaMullin;
-                eta             1;
-                rhoi            1;
                 K               0.5;
                 beta            5;
             }

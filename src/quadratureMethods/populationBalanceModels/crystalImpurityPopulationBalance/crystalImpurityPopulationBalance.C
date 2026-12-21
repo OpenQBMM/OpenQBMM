@@ -97,6 +97,21 @@ crystalImpurityPopulationBalance::readNode
 
 Foam::scalar
 Foam::PDFTransportModels::populationBalanceModels::
+crystalImpurityPopulationBalance::growthRate
+(
+    const scalar L,
+    const label celli
+) const
+{
+    const scalar G = univariatePopulationBalance::growthRate(L, celli);
+
+    // The impurities slow growth down, not dissolution
+    return G > 0 ? growthFactor_*G : G;
+}
+
+
+Foam::scalar
+Foam::PDFTransportModels::populationBalanceModels::
 crystalImpurityPopulationBalance::growthSource
 (
     const labelList& momentOrder,
@@ -125,9 +140,7 @@ crystalImpurityPopulationBalance::growthSource
             continue;
         }
 
-        // The impurities slow growth down, not dissolution
-        const scalar G0 = growthModel_->rate(L, celli);
-        const scalar G = G0 > 0 ? growthFactor_*G0 : G0;
+        const scalar G = growthRate(L, celli);
 
         if (G == 0)
         {
@@ -450,6 +463,8 @@ crystalImpurityPopulationBalance::crystalImpurityPopulationBalance
             )
         );
 
+        impurities_[j].updateRatio(moment(massOrders_[j]), moment(thirdOrder_));
+
         j++;
     }
 }
@@ -461,11 +476,6 @@ void
 Foam::PDFTransportModels::populationBalanceModels::
 crystalImpurityPopulationBalance::solve()
 {
-    forAll(impurities_, j)
-    {
-        impurities_[j].incorporation().preUpdate();
-    }
-
     univariatePopulationBalance::solve();
 
     forAll(impurities_, j)

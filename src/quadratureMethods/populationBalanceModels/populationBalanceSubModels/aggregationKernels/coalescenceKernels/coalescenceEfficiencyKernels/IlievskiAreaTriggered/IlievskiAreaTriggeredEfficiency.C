@@ -28,6 +28,7 @@ License
 
 #include "IlievskiAreaTriggeredEfficiency.H"
 #include "addToRunTimeSelectionTable.H"
+#include "sizeMoment.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -71,13 +72,7 @@ coalescenceEfficiencyKernels::IlievskiAreaTriggered::IlievskiAreaTriggered
     (
         dimensionedScalar::getOrDefault("m2Offset", dict, inv(dimLength), 0)
     ),
-    m2_
-    (
-        mesh.lookupObject<volScalarField>
-        (
-            dict.getOrDefault<word>("m2Name", "moment.2.populationBalance")
-        )
-    )
+    m2_(sizeMoment(dict, mesh, 2))
 {
     if
     (

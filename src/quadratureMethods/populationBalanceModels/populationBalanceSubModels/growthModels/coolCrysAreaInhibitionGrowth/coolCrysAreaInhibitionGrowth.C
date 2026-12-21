@@ -29,6 +29,7 @@ License
 
 #include "coolCrysAreaInhibitionGrowth.H"
 #include "addToRunTimeSelectionTable.H"
+#include "sizeMoment.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -63,13 +64,7 @@ Foam::populationBalanceSubModels::growthModels::coolCrysAreaInhibitionGrowth
     coolCrysGrowth(dict, mesh),
     alphaArea_("alphaArea", dimLength, dict),
     areaPower_(dict.getOrDefault<scalar>("areaPower", 1)),
-    m2_
-    (
-        mesh.lookupObject<volScalarField>
-        (
-            dict.getOrDefault<word>("m2Name", "moment.2.populationBalance")
-        )
-    )
+    m2_(sizeMoment(dict, mesh, 2))
 {}
 
 

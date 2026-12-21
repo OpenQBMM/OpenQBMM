@@ -45,6 +45,7 @@ Foam::populationBalanceSubModels::crystalImpurity::crystalImpurity
     nucleusRatio_(dict.getOrDefault<scalar>("nucleusRatio", 0)),
     incorporation_(impurityIncorporationModel::New(dict, mesh, solute, C_)),
     mass_(mesh.nCells(), Zero),
+    C0_(C_.primitiveField()),
     ratio_
     (
         IOobject
@@ -74,6 +75,11 @@ Foam::populationBalanceSubModels::crystalImpurity::crystalImpurity
             << C_.dimensions() << " and not those of a density." << nl
             << exit(FatalIOError);
     }
+
+    if (ownC_)
+    {
+        ownC_->oldTime();
+    }
 }
 
 
@@ -84,7 +90,25 @@ void Foam::populationBalanceSubModels::crystalImpurity::start
     const volScalarField& m31
 )
 {
-    mass_ = C_.primitiveField() + solute_.crystalMass()*m31.primitiveField();
+    soluteExchange::restart(ownC_);
+
+    C0_ = C_.primitiveField();
+    mass_ = C0_ + solute_.crystalMass()*m31.primitiveField();
+}
+
+
+void Foam::populationBalanceSubModels::crystalImpurity::updateRatio
+(
+    const volScalarField& m31,
+    const volScalarField& m3
+)
+{
+    forAll(ratio_, celli)
+    {
+        ratio_[celli] = m3[celli] > 0 ? m31[celli]/m3[celli] : 0;
+    }
+
+    ratio_.correctBoundaryConditions();
 }
 
 
@@ -98,23 +122,18 @@ void Foam::populationBalanceSubModels::crystalImpurity::finish
     {
         update(celli, m31[celli]);
 
-        if (C_[celli] < -ROOTSMALL*mass_[celli])
-        {
-            FatalErrorInFunction
-                << "The crystals of cell " << celli << " took more of the "
-                << "impurity " << C_.name() << " than there is: its "
-                << "concentration is " << C_[celli] << " kg/m^3. The step is "
-                << "too long for the explicit integration of the sources; "
-                << "set solveOde." << nl
-                << exit(FatalError);
-        }
-
-        ratio_[celli] =
-            m3[celli] > 0 ? m31[celli]/m3[celli] : 0;
+        soluteExchange::checkConcentration
+        (
+            C_,
+            celli,
+            C0_[celli],
+            solute_.crystalMass()*m31[celli]
+        );
     }
 
     C_.correctBoundaryConditions();
-    ratio_.correctBoundaryConditions();
+
+    updateRatio(m31, m3);
 }
 
 

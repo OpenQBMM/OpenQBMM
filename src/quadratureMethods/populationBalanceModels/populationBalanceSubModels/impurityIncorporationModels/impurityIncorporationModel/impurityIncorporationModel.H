@@ -230,11 +230,6 @@ public:
 
     // Member Functions
 
-        //- Advance what the law integrates itself, once per time step before
-        //  the sources are computed; nothing by default
-        virtual void preUpdate()
-        {}
-
         //- Fraction of the surface of the crystals of a cell the impurity
         //  covers [-]
         scalar coverage(const label celli) const

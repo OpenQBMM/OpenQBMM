@@ -32,21 +32,15 @@ Description
     Solubility of potassium sulfate in water, in grams per kilogram of water,
 
     \f[
-        1000 w = A + B T + C T^2,
+        1000 w_\mathrm{sat} = A + B T + C T^2,
     \f]
 
     with T in K. The coefficients A, B and C can be given in the dictionary;
     by default they are -688.302247, 3.59000071 and -0.00294146913, within
     1% of the tabulated solubility from 0 to 80 degrees Celsius.
 
-    The concentration at saturation is that of the solution,
-
-    \f[
-        C_\mathrm{sat} = \rho \frac{w}{1 + w},
-    \f]
-
-    with \f$\rho\f$ the density of the saturated solution, the entry
-    rhoSolution, taken as constant.
+    The density of the solution is the entry rhoSolution
+    (solventSolubility).
 
 SourceFiles
     K2SO4H2O.C
@@ -56,7 +50,7 @@ SourceFiles
 #ifndef solutionSaturationModels_K2SO4H2O_H
 #define solutionSaturationModels_K2SO4H2O_H
 
-#include "solutionSaturationModel.H"
+#include "solventSolubility.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -71,7 +65,7 @@ namespace solutionSaturationModels
 
 class K2SO4H2O
 :
-    public solutionSaturationModel
+    public solventSolubility
 {
     // Private data
 
@@ -80,9 +74,14 @@ class K2SO4H2O
         const scalar B_;
         const scalar C_;
 
-        //- Density of the saturated solution
-        const dimensionedScalar rhoSolution_;
 
+protected:
+
+    // Protected Member Functions
+
+        //- Mass of solute per mass of solvent at saturation at the
+        //  temperature T [K]
+        virtual scalar wSat(const scalar T) const;
 
 
 public:
@@ -99,12 +98,6 @@ public:
 
     //- Destructor
     virtual ~K2SO4H2O() = default;
-
-
-    // Member Functions
-
-        //- Concentration at saturation [kg/m^3] at the temperature T [K]
-        virtual scalar Csat(const scalar T) const;
 };
 
 

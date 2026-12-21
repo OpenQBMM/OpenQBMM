@@ -63,12 +63,10 @@ coalescenceEfficiencyKernels::Hounslow::Hounslow
     const word& continuousPhase
 )
 :
-    coalescenceEfficiencyKernel(dict, mesh, continuousPhase),
+    growingCrystals(dict, mesh, continuousPhase),
     LstarSigmaY_("Lstar_sigmaY", dimForce/dimLength, dict),
     Mg_(dict.get<scalar>("Mg")),
-    sigmag_(dict.get<scalar>("sigmag")),
-    shear_(dict, mesh, continuousPhase, true),
-    growthModel_(growthModel::New(dict.subDict("growthModel"), mesh))
+    sigmag_(dict.get<scalar>("sigmag"))
 {
     if (LstarSigmaY_.value() <= 0 || Mg_ <= 0 || sigmag_ <= 1)
     {
@@ -82,13 +80,6 @@ coalescenceEfficiencyKernels::Hounslow::Hounslow
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::populationBalanceSubModels::aggregationKernels::
-coalescenceEfficiencyKernels::Hounslow::preUpdate()
-{
-    shear_.update();
-}
-
-
 Foam::scalar Foam::populationBalanceSubModels::aggregationKernels::
 coalescenceEfficiencyKernels::Hounslow::Pc
 (
@@ -98,24 +89,35 @@ coalescenceEfficiencyKernels::Hounslow::Pc
     const label celli
 ) const
 {
-    const scalar G = growthModel_->Kg(sqrt(d1*d2), celli);
+    const scalar G = growthRate_(sqrt(d1*d2), celli);
 
     if (G <= 0)
     {
         return 0;
     }
 
-    // The tension the shear puts on the bridge
-    const scalar tension = sqr(shear_.rate(celli))*shear_.mu(celli)*d1*d2;
+    // The Mumtaz number over its geometric mean, as the ratio of the strength
+    // of the bridge to the tension the shear puts on it
+    const scalar strength = LstarSigmaY_.value()*G;
+    const scalar tension =
+        Mg_*sqr(shear_.rate(celli))*shear_.mu(celli)*d1*d2;
+
+    if (strength <= 0)
+    {
+        return 0;
+    }
 
     if (tension <= 0)
     {
         return 1;
     }
 
-    const scalar M = LstarSigmaY_.value()*G/tension;
-
-    return 0.5*(1 + erf(log(M/Mg_)/(sqrt(2.0)*log(sigmag_))));
+    return
+        0.5
+       *(
+            1
+          + erf((log(strength) - log(tension))/(sqrt(2.0)*log(sigmag_)))
+        );
 }
 
 

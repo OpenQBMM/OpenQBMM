@@ -83,6 +83,7 @@ SourceFiles
 #include "dimensionedTypes.H"
 #include "runTimeSelectionTables.H"
 #include "quadratureApproximations.H"
+#include <functional>
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -138,6 +139,10 @@ protected:
 
 public:
 
+    //- The rate of growth of a particle of a given diameter in a cell [m/s]
+    typedef std::function<scalar(const scalar, const label)>
+        growthRateFunction;
+
     //- Runtime type information
     TypeName("aggregationKernel");
 
@@ -183,6 +188,11 @@ public:
 
 
     // Member Functions
+
+        //- Take the rate of growth of the particles of the population
+        //  balance, for the kernels that depend on it; nothing by default
+        virtual void setGrowthRate(const growthRateFunction&)
+        {}
 
         //- Update the fields the kernel reads, once per time step before
         //  the sources are computed

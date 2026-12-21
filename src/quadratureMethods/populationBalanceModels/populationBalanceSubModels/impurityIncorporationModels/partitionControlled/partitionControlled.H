@@ -34,9 +34,11 @@ Description
 
         r_inc = K Ci/C
 
-    with Ci and C the dissolved mass concentrations (the molar masses cancel
+    with K, zero where a correlation gives a negative one, and with Ci and C
+    the dissolved mass concentrations (the molar masses cancel
     when both ratios share one basis). The growth factor is taken from an
-    optional adsorption model; without it the crystals grow at G_0.
+    optional adsorption model, whose coefficients of incorporation are not
+    needed; without it the crystals grow at G_0.
 
     \verbatim
 
@@ -132,12 +134,6 @@ public:
 
     //- Destructor
     virtual ~partitionControlled() = default;
-
-
-    // Member Functions
-
-        //- Advance what the inhibition model integrates itself
-        virtual void preUpdate() override;
 };
 
 

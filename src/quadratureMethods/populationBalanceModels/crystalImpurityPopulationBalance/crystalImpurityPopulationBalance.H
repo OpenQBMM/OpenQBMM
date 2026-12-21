@@ -230,6 +230,10 @@ class crystalImpurityPopulationBalance
             const scalarQuadratureApproximation& quadrature
         ) const;
 
+        //- Rate of growth of a crystal of length L in a cell, slowed down by
+        //  the impurities
+        virtual scalar growthRate(const scalar L, const label celli) const;
+
         //- Start the exchange with the solution from the moments transported
         virtual void startMomentSources();
 

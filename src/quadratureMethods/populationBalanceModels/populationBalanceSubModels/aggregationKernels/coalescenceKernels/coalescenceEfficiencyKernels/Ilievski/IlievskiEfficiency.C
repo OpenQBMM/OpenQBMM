@@ -28,6 +28,7 @@ License
 
 #include "IlievskiEfficiency.H"
 #include "addToRunTimeSelectionTable.H"
+#include "sizeMoment.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -63,26 +64,12 @@ coalescenceEfficiencyKernels::Ilievski::Ilievski
     const word& continuousPhase
 )
 :
-    coalescenceEfficiencyKernel(dict, mesh, continuousPhase),
+    growingCrystals(dict, mesh, continuousPhase),
     psi0_(dict.get<scalar>("psi0")),
     CIlievski_(dict.get<scalar>("CIlievski")),
     Utip_("Utip", dimVelocity, dict),
-    shear_(dict, mesh, continuousPhase, true),
-    growthModel_(growthModel::New(dict.subDict("growthModel"), mesh)),
-    m0_
-    (
-        mesh.lookupObject<volScalarField>
-        (
-            dict.getOrDefault<word>("m0Name", "moment.0.populationBalance")
-        )
-    ),
-    m1_
-    (
-        mesh.lookupObject<volScalarField>
-        (
-            dict.getOrDefault<word>("m1Name", "moment.1.populationBalance")
-        )
-    )
+    m0_(sizeMoment(dict, mesh, 0)),
+    m1_(sizeMoment(dict, mesh, 1))
 {
     if (psi0_ < 0 || psi0_ > 1 || CIlievski_ < 0 || Utip_.value() <= 0)
     {
@@ -95,13 +82,6 @@ coalescenceEfficiencyKernels::Ilievski::Ilievski
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
-
-void Foam::populationBalanceSubModels::aggregationKernels::
-coalescenceEfficiencyKernels::Ilievski::preUpdate()
-{
-    shear_.update();
-}
-
 
 Foam::scalar Foam::populationBalanceSubModels::aggregationKernels::
 coalescenceEfficiencyKernels::Ilievski::Pc
@@ -118,21 +98,20 @@ coalescenceEfficiencyKernels::Ilievski::Pc
     }
 
     const scalar L10 = m1_[celli]/m0_[celli];
-    const scalar G = growthModel_->Kg(L10, celli);
+    const scalar G = growthRate_(L10, celli);
 
     if (G <= 0)
     {
         return 0;
     }
 
-    return
-        psi0_
-       /(
-            1
-          + CIlievski_*pow(shear_.mu(celli), 1.5)
-           *pow(sqr(shear_.rate(celli))/Utip_.value(), 2.25)
-           *pow3(L10/G)
-        );
+    // Written so that it stays finite as the growth rate vanishes
+    const scalar growth = pow3(G/L10);
+    const scalar shear =
+        CIlievski_*pow(shear_.mu(celli), 1.5)
+       *pow(sqr(shear_.rate(celli))/Utip_.value(), 2.25);
+
+    return shear > 0 ? psi0_*growth/(growth + shear) : psi0_;
 }
 
 

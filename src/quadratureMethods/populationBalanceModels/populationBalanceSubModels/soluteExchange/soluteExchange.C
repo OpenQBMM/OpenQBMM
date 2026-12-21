@@ -54,8 +54,11 @@ void Foam::populationBalanceSubModels::soluteExchange::updateSaturation()
 
 void Foam::populationBalanceSubModels::soluteExchange::updateSupersaturation()
 {
-    sigma_.primitiveFieldRef() =
-        C_.primitiveField()/Csat_.primitiveField() - 1;
+    forAll(sigma_, celli)
+    {
+        sigma_[celli] =
+            saturationModel_->supersaturation(C_[celli], Csat_[celli]);
+    }
 
     sigma_.correctBoundaryConditions();
 }
@@ -124,7 +127,8 @@ Foam::populationBalanceSubModels::soluteExchange::soluteExchange
         dimensionedScalar(dimless, Zero),
         zeroGradientFvPatchScalarField::typeName
     ),
-    mass_(mesh.nCells(), Zero)
+    mass_(mesh.nCells(), Zero),
+    C0_(C_.primitiveField())
 {
     if (rhoCrystal_ <= 0 || shapeFactor_ <= 0)
     {
@@ -140,6 +144,12 @@ Foam::populationBalanceSubModels::soluteExchange::soluteExchange
             << "The concentration " << C_.name() << " has the dimensions "
             << C_.dimensions() << " and not those of a density." << nl
             << exit(FatalIOError);
+    }
+
+    // The value every solution of a time step starts from
+    if (ownC_)
+    {
+        ownC_->oldTime();
     }
 
     updateSaturation();
@@ -178,12 +188,52 @@ Foam::populationBalanceSubModels::soluteExchange::readField
 }
 
 
+void Foam::populationBalanceSubModels::soluteExchange::restart
+(
+    const autoPtr<volScalarField>& ownC
+)
+{
+    if (ownC)
+    {
+        volScalarField& C = const_cast<volScalarField&>(ownC());
+
+        C.primitiveFieldRef() = scalarField(C.oldTime().primitiveField());
+    }
+}
+
+
+void Foam::populationBalanceSubModels::soluteExchange::checkConcentration
+(
+    const volScalarField& C,
+    const label celli,
+    const scalar C0,
+    const scalar crystalMass
+)
+{
+    // The inversion can change the mass of the crystals, at each of its
+    // calls, by about 1e-6 of it
+    if (C[celli] < min(C0, scalar(0)) - 1e-4*(mag(C0) + mag(crystalMass)))
+    {
+        FatalErrorInFunction
+            << "The crystals of cell " << celli << " took more of "
+            << C.name() << " than there is: its concentration went from "
+            << C0 << " to " << C[celli] << " kg/m^3." << nl
+            << "    With solveOde off, the time step is too long for the "
+            << "explicit integration of the sources." << nl
+            << exit(FatalError);
+    }
+}
+
+
 void Foam::populationBalanceSubModels::soluteExchange::start
 (
     const volScalarField& m3
 )
 {
-    mass_ = C_.primitiveField() + crystalMass_*m3.primitiveField();
+    restart(ownC_);
+
+    C0_ = C_.primitiveField();
+    mass_ = C0_ + crystalMass_*m3.primitiveField();
 
     updateSaturation();
     updateSupersaturation();
@@ -199,15 +249,7 @@ void Foam::populationBalanceSubModels::soluteExchange::finish
     {
         update(celli, m3[celli]);
 
-        if (C_[celli] < -ROOTSMALL*mass_[celli])
-        {
-            FatalErrorInFunction
-                << "The crystals of cell " << celli << " took more solute "
-                << "than there is: the concentration is " << C_[celli]
-                << " kg/m^3. The step is too long for the explicit "
-                << "integration of the sources; set solveOde." << nl
-                << exit(FatalError);
-        }
+        checkConcentration(C_, celli, C0_[celli], crystalMass_*m3[celli]);
     }
 
     C_.correctBoundaryConditions();

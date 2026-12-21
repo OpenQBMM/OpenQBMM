@@ -32,6 +32,7 @@ License
 
 #include "solidContentNucleation.H"
 #include "addToRunTimeSelectionTable.H"
+#include "sizeMoment.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -78,13 +79,7 @@ Foam::populationBalanceSubModels::nucleationModels::solidContentNucleation
     deltaNucleation(dict, mesh),
     m3Crit_(dict.get<scalar>("m3Crit")),
     r_(dict.get<scalar>("r")),
-    m3_
-    (
-        mesh.lookupObject<volScalarField>
-        (
-            dict.getOrDefault<word>("m3Name", "moment.3.populationBalance")
-        )
-    )
+    m3_(sizeMoment(dict, mesh, 3))
 {
     if (m3Crit_ <= 0)
     {

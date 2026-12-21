@@ -46,8 +46,10 @@ Description
        \f[
            \frac{d m_k}{d t} = k G(\sigma) m_{k - 1} + J(\sigma) x_0^k,
            \quad
-           \sigma = \frac{M - \rho_c k_v m_3}{C_\mathrm{sat}} - 1,
+           C = M - \rho_c k_v m_3,
        \f]
+
+       with sigma the supersaturation of C per mass of solvent,
 
        a closed set, which the test integrates with a classical fourth-order
        Runge-Kutta scheme on steps short enough for its error to be
@@ -61,6 +63,12 @@ Description
        1e-6, the mass of the solute and the crystals has to stay the same to
        1e-12, and the supersaturation must not change sign. The cell at
        saturation has to stay as it is.
+
+       Every other step is solved twice, as by a solver with outer iterations,
+       and has to give the same result.
+
+    The case explicitCase integrates the sources with the explicit Euler
+    scheme on steps of 0.1 s, and meets the reference to a relative 5e-3.
 
     The case aggregatingCase is the same with crystals that aggregate and
     break. The moments are then not closed: the mass has to be conserved, the
@@ -115,6 +123,16 @@ dictionary dictOf(const string& entries)
 }
 
 
+//- Relative supersaturation on the mass of solvent, for the density of the
+//  solution of the cases
+scalar supersaturation(const scalar C, const scalar Csat)
+{
+    const scalar rho = 1080;
+
+    return (C/(rho - C))/(Csat/(rho - Csat)) - 1;
+}
+
+
 //- The aggregation and breakup laws against their formulas
 label checkKernels(const fvMesh& mesh, volScalarField& sigma)
 {
@@ -131,7 +149,7 @@ label checkKernels(const fvMesh& mesh, volScalarField& sigma)
     (
         IOobject("m1Test", mesh.time().timeName(), mesh),
         mesh,
-        dimensionedScalar(inv(sqr(dimLength)), 1.2e6)
+        dimensionedScalar(inv(sqr(dimLength)), 0.9e6)
     );
 
     volScalarField m2
@@ -173,12 +191,6 @@ label checkKernels(const fvMesh& mesh, volScalarField& sigma)
         "psi0 0.009; CIlievski 6.25e-19; Utip 0.8;"
         "m0Name m0Test; m1Name m1Test; m2Name m2Test;"
         "psiBoostMax 0.1; alphaAreaAgg 0.002; areaPowerAgg 2; m2Offset 50;"
-        "growthModel"
-        "{"
-        "    growthModel coolCrysSizeEffectGrowth;"
-        "    supersaturationField sigmaTest;"
-        "    Cg 2e-6; powCoeff 1.5; Lc 2e-4; qSize 3;"
-        "}"
     );
 
     const scalar d1 = 3e-5;
@@ -287,6 +299,14 @@ label checkKernels(const fvMesh& mesh, volScalarField& sigma)
                     )
                 );
 
+                law->setGrowthRate
+                (
+                    [&](const scalar d, const label celli)
+                    {
+                        return growth(sigma[celli], d);
+                    }
+                );
+
                 law->preUpdate();
 
                 if (shearCase == 2)
@@ -308,7 +328,7 @@ label checkKernels(const fvMesh& mesh, volScalarField& sigma)
                     const scalar G = growth(s, Foam::sqrt(d1*d2));
                     const scalar M = 1.25*G/(sqr(rate)*mu*d1*d2);
 
-                    const scalar L10 = 1.2e-4;
+                    const scalar L10 = 9e-5;
                     const scalar G10 = growth(s, L10);
 
                     const scalar Ilievski =
@@ -365,6 +385,39 @@ label checkKernels(const fvMesh& mesh, volScalarField& sigma)
                 );
             }
         }
+    }
+
+    // A growth rate that vanishes: no crystal aggregates, and nothing
+    // overflows
+    for (const word& name : wordList({"Hounslow", "Ilievski"}))
+    {
+        autoPtr<populationBalanceSubModels::aggregationKernel> law
+        (
+            kernel
+            (
+                "aggregationKernel coalescence; frequency SaffmanTurner;"
+                "efficiency " + name + ";" + shearEntries + efficiencyEntries
+            )
+        );
+
+        law->setGrowthRate
+        (
+            [](const scalar, const label)
+            {
+                return 1e-227;
+            }
+        );
+
+        law->preUpdate();
+
+        nFailed += check
+        (
+            name + " as the growth rate vanishes",
+            law->Ka(d1, d2, Zero, 0),
+            0,
+            1,
+            1e-30
+        );
     }
 
     // Breakup by shear, with the dissipation rate given and that of the model
@@ -469,7 +522,7 @@ label checkLaws(const fvMesh& mesh)
         "nucleationSize nucleationSize [0 1 0 0 0 0 0] 1e-6;"
         "kb kb [0 -3 -1 0 0 0 0] 1e8; powCoeff 2;"
         "alpha alpha [0 1 0 0 0 0 0] 1e-3; m2Name m2Test;"
-        "m3Crit 0.01; r 2; m3Name m3Test;"
+        "m3Crit 0.01; r 3; m3Name m3Test;"
         "A A [0 -3 -1 0 0 0 0] 1e9; B 0.05;"
         "kp0 kp0 [0 -3 -1 0 0 0 0] 1e12; Ep Ep [1 2 -2 0 -1 0 0] 2e4;"
         "ke 0.03;"
@@ -482,7 +535,11 @@ label checkLaws(const fvMesh& mesh)
     forAll(sigmas, i)
     {
         const scalar s = sigmas[i];
-        sigma = dimensionedScalar(dimless, s);
+
+        // In one cell alone, for a law to read that of the cell
+        const label celli = i % mesh.nCells();
+        sigma = dimensionedScalar(dimless, -0.7);
+        sigma[celli] = s;
 
         const scalar power = s > 0.01 ? 2e-6*Foam::pow(s - 0.01, 1.5) : 0;
 
@@ -517,7 +574,7 @@ label checkLaws(const fvMesh& mesh)
             (
                 growthNames[lawi] + " at sigma = " + Foam::name(s),
                 populationBalanceSubModels::growthModel::New(dict, mesh)
-                    ->Kg(L, 0),
+                    ->Kg(L, celli),
                 growthRates[lawi],
                 max(mag(growthRates[lawi]), scalar(1e-20)),
                 1e-12
@@ -539,7 +596,7 @@ label checkLaws(const fvMesh& mesh)
         ({
             J,
             J*Foam::exp(-0.4),
-            J/5,
+            J/9,
             s > 0 ? 1e9*Foam::exp(-0.05/sqr(s)) : 0,
             s > 0
           ? 1e12*Foam::exp(-2e4/(R*310))
@@ -562,7 +619,7 @@ label checkLaws(const fvMesh& mesh)
             (
                 nucleationNames[lawi] + " at sigma = " + Foam::name(s),
                 populationBalanceSubModels::nucleationModel::New(dict, mesh)
-                    ->nucleationSource(3, 0),
+                    ->nucleationSource(3, celli),
                 nucleationRates[lawi]*1e-18,
                 max(nucleationRates[lawi]*1e-18, scalar(1e-40)),
                 1e-9
@@ -602,6 +659,35 @@ label checkLaws(const fvMesh& mesh)
         );
     }
 
+    // The tabulated solubility of potassium sulfate at 20 degrees Celsius,
+    // 11.1 g in 100 g of water, and the supersaturation on that basis
+    const dictionary K2SO4Dict
+    (
+        dictOf("solutionSaturationModel K2SO4H2O; rhoSolution 1080;")
+    );
+    autoPtr<solutionSaturationModel> K2SO4
+    (
+        solutionSaturationModel::New(K2SO4Dict)
+    );
+
+    nFailed += check
+    (
+        "K2SO4H2O at 20 C against the tabulated value",
+        K2SO4->Csat(293.15),
+        1080*0.111/1.111,
+        1080*0.111/1.111,
+        1e-2
+    );
+
+    nFailed += check
+    (
+        "supersaturation of 0.12 kg/kg over 0.1 kg/kg",
+        K2SO4->supersaturation(1080*0.12/1.12, 1080*0.1/1.1),
+        0.2,
+        1,
+        1e-13
+    );
+
     return nFailed;
 }
 
@@ -620,7 +706,7 @@ scalarList momentRates
     const dictionary& growthDict = coeffs.subDict("growthModel");
     const dictionary& nucleationDict = coeffs.subDict("nucleationModel");
 
-    const scalar sigma = (mass - crystalMass*m[3])/Csat - 1;
+    const scalar sigma = supersaturation(mass - crystalMass*m[3], Csat);
 
     const scalar Cg = dimensionedScalar("Cg", growthDict).value();
     const scalar CgDiss = dimensionedScalar("CgDiss", growthDict).value();
@@ -750,6 +836,11 @@ int main(int argc, char *argv[])
 
     const bool aggregating = coeffs.get<Switch>("aggregation");
 
+    const scalar tolerance =
+        coeffs.subDict("odeCoeffs").getOrDefault<Switch>("solveOde", true)
+      ? 1e-6
+      : 5e-3;
+
     const label nMoments = 6;
 
     List<scalarList> moments(mesh.nCells(), scalarList(nMoments));
@@ -776,6 +867,12 @@ int main(int argc, char *argv[])
     {
         runTime++;
         populationBalance->solve();
+
+        // The outer iterations of a solver: the step is the same
+        if (runTime.timeIndex() % 2)
+        {
+            populationBalance->solve();
+        }
     }
 
     const scalar endTime = runTime.value();
@@ -809,7 +906,7 @@ int main(int argc, char *argv[])
                     )[celli],
                     moments[celli][k],
                     moments[celli][k],
-                    1e-6
+                    tolerance
                 );
             }
         }

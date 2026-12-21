@@ -43,6 +43,7 @@ SourceFiles
 #include "volFields.H"
 #include "dimensionedTypes.H"
 #include "runTimeSelectionTables.H"
+#include <functional>
 #include "fvc.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -124,6 +125,15 @@ public:
 
 
     // Member Functions
+
+        //- Take the rate of growth of the particles of the population
+        //  balance [m/s], from their diameter and the cell; nothing by
+        //  default
+        virtual void setGrowthRate
+        (
+            const std::function<scalar(const scalar, const label)>&
+        )
+        {}
 
         //- Take what the kernel reads itself at the start of the step
         virtual void preUpdate()

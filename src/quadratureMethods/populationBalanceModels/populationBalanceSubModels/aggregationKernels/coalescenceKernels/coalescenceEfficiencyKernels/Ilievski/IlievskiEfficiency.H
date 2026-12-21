@@ -47,8 +47,8 @@ Description
     units. For gibbsite psi_0 = 4.2e-4 and C = 6.25e-19. The crystals of a
     solution that does not grow them do not aggregate.
 
-    The growth rate is that of the law of the dictionary growthModel, which
-    has to be that of the case. The weights of the quadrature are number
+    The growth rate is that of the crystals of the case, impurities included
+    (growingCrystals). The weights of the quadrature are number
     densities and its size a length.
 
     \table
@@ -56,7 +56,6 @@ Description
         psi0         | Efficiency without shear psi_0 | yes      |
         CIlievski    | Coefficient C                  | yes      |
         Utip         | Speed of the tip [m/s]         | yes      |
-        growthModel  | Dictionary of the growth law   | yes      |
         m0Name       | Moment m_0         | no | moment.0.populationBalance
         m1Name       | Moment m_1         | no | moment.1.populationBalance
     \endtable
@@ -81,9 +80,7 @@ SourceFiles
 #ifndef IlievskiEfficiency_H
 #define IlievskiEfficiency_H
 
-#include "coalescenceEfficiencyKernel.H"
-#include "turbulentShear.H"
-#include "growthModel.H"
+#include "growingCrystals.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -102,7 +99,7 @@ namespace coalescenceEfficiencyKernels
 
 class Ilievski
 :
-    public coalescenceEfficiencyKernel
+    public growingCrystals
 {
     // Private data
 
@@ -115,16 +112,9 @@ class Ilievski
         //- Speed of the tip of the impeller
         const dimensionedScalar Utip_;
 
-        //- Shear rate and viscosity of the solution
-        turbulentShear shear_;
-
-        //- Law of growth
-        autoPtr<growthModel> growthModel_;
-
         //- Moments of order zero and one of the length
         const volScalarField& m0_;
         const volScalarField& m1_;
-
 
 
 public:
@@ -149,15 +139,6 @@ public:
 
 
     // Member Functions
-
-        //- False: the shear rate is taken by preUpdate
-        virtual bool requiresUpdate() const
-        {
-            return false;
-        }
-
-        //- Take the shear rate of the step
-        virtual void preUpdate();
 
         //- Efficiency of the collisions of two crystals [-]
         virtual scalar Pc

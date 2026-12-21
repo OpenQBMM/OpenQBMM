@@ -64,7 +64,9 @@ Description
        and every moment of the set has to be theirs.
 
        The mass of the solute and that of every impurity, in the solution and
-       in the crystals, have to stay the same.
+       in the crystals, have to stay the same. Every other step is solved
+       twice, as by a solver with outer iterations, and has to give the same
+       result.
 
     3. In the case aggregatingCase the solution is saturated, and the same
        crystals aggregate and break into halves at constant rates. The change
@@ -73,6 +75,18 @@ Description
        Over the long steps that follow, the number of crystals and the moment
        of order six of the length obey equations of their own, and the mass of
        the crystals and of the impurity do not change.
+
+       In the case efficiencyCase the solution grows the crystals, and they
+       aggregate with the efficiency of Hounslow, which depends on the rate
+       of growth: that of crystals the impurity slows down, by a quarter to
+       all of it.
+
+    4. In the case flowCase the solution goes round four cells. At saturation
+       the moments have to follow the first-order upwind transport, exact for
+       every moment of the set, into a cell that has no crystals and, by
+       round-off, a concentration of the impurity below zero. The crystals
+       then grow, and the solute and the impurities of the domain have to
+       stay the same.
 
     Run from the directory of the case.
 
@@ -112,6 +126,27 @@ label check
 dictionary dictOf(const string& entries)
 {
     return dictionary(IStringStream(entries)());
+}
+
+
+//- Relative supersaturation on the mass of solvent, for the density of the
+//  solution of the cases
+scalar supersaturation(const scalar C, const scalar Csat)
+{
+    const scalar rho = 1080;
+
+    return (C/(rho - C))/(Csat/(rho - Csat)) - 1;
+}
+
+
+//- Concentration at saturation of potassium sulfate, for the density of the
+//  solution of the cases
+scalar saturation(const scalar T)
+{
+    const scalar w =
+        1e-3*(-688.302247 + 3.59000071*T - 0.00294146913*sqr(T));
+
+    return 1080*w/(1 + w);
 }
 
 
@@ -182,10 +217,6 @@ label checkLaws
         const scalar effectT =
             s.sigma > 0 ? 4.6*thetaT/(s.T*s.sigma) : GREAT;
 
-        // Slow adsorption, over the first step from a clean surface
-        const scalar thetaS =
-            theta*(1 - Foam::exp(-mesh.time().deltaTValue()/600));
-
         // Competitive adsorption, and adsorption on the mole fraction
         const scalar thetaC = 2*s.Ci/(1 + 2*s.Ci + 0.01*s.C);
         const scalar X =
@@ -219,7 +250,7 @@ label checkLaws
 
         const wordList names
         ({
-            "KubotaMullin", "slowAdsorption", "CabreraVermilyea",
+            "KubotaMullin", "CabreraVermilyea",
             "Bliznakov", "Davey", "CAM", "BPS", "Schutt", "Quon",
             "Capellades", "Miura", "MaedaMajumderBorsos"
         });
@@ -227,7 +258,6 @@ label checkLaws
         const List<string> entries
         ({
             adsorption + "K 80; beta 4.6; deltaG 2e3;",
-            adsorption + "K 80; tau 600; alpha 0.7;",
             adsorption + "K 80; beta 4.6;",
             adsorption + "K 80; limitingGrowthRatio 0.2;",
             adsorption
@@ -236,7 +266,7 @@ label checkLaws
             adsorption + "Ki 2; Ks 0.01;",
             "keq 0.05; deltaB 1e-5; D 1e-9;"
             "inhibitionModel { impurityIncorporationModel KubotaMullin;"
-            "eta 1; rhoi 1; K 80; beta 4.6; }",
+            "K 80; beta 4.6; }",
             "xHsat 0.03; xIsat 0.01; deltaH 1.2e4; deltaB 1e-5; D 1e-9;",
             "a 2; b 0.05;",
             "a 2.633e7; b -0.133;",
@@ -249,7 +279,6 @@ label checkLaws
         const scalarList factors
         ({
             max(1 - effectT, scalar(0)),
-            1 - 0.7*thetaS,
             Foam::sqrt(max(1 - 2*effect, scalar(0))),
             1 - 0.8*theta,
             1/(1 + KX),
@@ -261,7 +290,6 @@ label checkLaws
         const scalarList deposits
         ({
             full*thetaT,
-            full*thetaS,
             full*theta,
             full*theta,
             full*KX/(1 + KX),
@@ -296,8 +324,6 @@ label checkLaws
                 )
             );
 
-            law->preUpdate();
-
             nFailed += check
             (
                 names[lawi] + ", growth factor in cell " + Foam::name(celli),
@@ -318,6 +344,27 @@ label checkLaws
         }
     }
 
+    // A coefficient a correlation gives below zero
+    const dictionary dict
+    (
+        dictOf("impurityIncorporationModel Capellades; a 2.633e7; b -0.133;")
+    );
+
+    nFailed += check
+    (
+        "Capellades, deposit ratio at a low growth rate",
+        populationBalanceSubModels::impurityIncorporationModel::New
+        (
+            dict,
+            mesh,
+            solute,
+            Ci
+        )->depositRatio(0, 1e-9),
+        0,
+        1,
+        0
+    );
+
     return nFailed;
 }
 
@@ -331,16 +378,17 @@ void kinetics
     const scalar T,
     const scalar Csat,
     const scalar crystalMass,
+    const scalar beta,
     scalar& sigma,
     scalar& G,
     scalarList& deposit
 )
 {
-    sigma = C/Csat - 1;
+    sigma = supersaturation(C, Csat);
 
     // Growth factors: Kubota and Mullin with the first impurity, competitive
     // adsorption with the second
-    scalar factor = KubotaMullin(cellState{C, Ci[0], T, sigma}, 0.5, 5);
+    scalar factor = KubotaMullin(cellState{C, Ci[0], T, sigma}, 0.5, beta);
     scalar theta = 0;
 
     if (Ci.size() > 1)
@@ -448,9 +496,20 @@ int main(int argc, char *argv[])
         populationBalanceProperties.subDict("crystalImpurityCoeffs");
 
     const bool aggregating = coeffs.get<Switch>("aggregation");
+    const bool colliding =
+        aggregating
+     && coeffs.subDict("aggregationKernel").get<word>("aggregationKernel")
+     == "coalescence";
+    const bool flowing = coeffs.getOrDefault<Switch>("flowing", false);
+
+    // Constant of the inhibition by the first impurity
+    const scalar beta =
+        coeffs.subDict("impurities").begin()->dict()
+       .subDict("inhibitionModel").get<scalar>("beta");
+
     const label nImpurities = coeffs.subDict("impurities").size();
 
-    if (!aggregating)
+    if (!aggregating && !flowing)
     {
         const populationBalanceSubModels::soluteExchange solute
         (
@@ -475,7 +534,7 @@ int main(int argc, char *argv[])
         nFailed += checkLaws(mesh, solute, Ci);
     }
 
-    Info<< nl << "Check " << (aggregating ? 3 : 2)
+    Info<< nl << "Check " << (flowing ? 4 : aggregating ? 3 : 2)
         << ": crystals and impurities in four cells" << endl;
 
     autoPtr<populationBalanceModel> populationBalance
@@ -558,7 +617,7 @@ int main(int argc, char *argv[])
 
         mass[celli] =
             C[celli] + crystalMass*start[celli][position(3, 0, 0)];
-        Csat[celli] = C[celli]/(1 + sigma[celli]);
+        Csat[celli] = saturation(T[celli]);
 
         forAll(Ci, j)
         {
@@ -580,49 +639,130 @@ int main(int argc, char *argv[])
         runTime++;
         populationBalance->solve();
 
-        forAll(moments, mi)
+        forAll(start, celli)
         {
-            const label p = orders[mi][0];
-            const label k = orders[mi][1];
+            scalar s = 0;
+            scalar G = 0;
+            scalarList deposit;
 
-            scalar rate =
-                Kb*(Foam::pow(2.0, 1 - p/3.0) - 1)*c.moment(p, k);
+            kinetics
+            (
+                mass[celli] - crystalMass*c.moment(3, 0),
+                scalarList
+                (
+                    1,
+                    impurityMass[celli][0] - crystalMass*c.moment(3, 1)
+                ),
+                T[celli],
+                Csat[celli],
+                crystalMass,
+                beta,
+                s,
+                G,
+                deposit
+            );
 
-            scalar scale = mag(rate);
-
-            forAll(c.n, a)
+            if (mag(s) < 1e-12)
             {
-                forAll(c.n, b)
-                {
-                    const scalar va = pow3(c.L[a]);
-                    const scalar vb = pow3(c.L[b]);
-                    const scalar r = (va*c.r[a] + vb*c.r[b])/(va + vb);
-
-                    const scalar pairs = 0.5*Ka*c.n[a]*c.n[b];
-                    const scalar born =
-                        Foam::pow(va + vb, p/3.0)*Foam::pow(r, k);
-
-                    rate +=
-                        pairs
-                       *(
-                            born
-                          - Foam::pow(c.L[a], p)*Foam::pow(c.r[a], k)
-                          - Foam::pow(c.L[b], p)*Foam::pow(c.r[b], k)
-                        );
-
-                    scale += pairs*born;
-                }
+                G = 0;
             }
 
-            nFailed += check
-            (
-                "rate of moment (" + Foam::name(p) + "," + Foam::name(k)
-              + ")",
-                (moments[mi][0] - start[0][mi])/h,
-                rate,
-                scale,
-                1e-4
-            );
+            Info<< nl << "  Cell " << celli << ", growth rate " << G << endl;
+
+            // Kernel of a pair: constant, or that of Hounslow in the shear
+            // of the case
+            const auto kernel = [&](const scalar L1, const scalar L2)
+            {
+                if (!colliding)
+                {
+                    return Ka;
+                }
+
+                if (G <= 0)
+                {
+                    return scalar(0);
+                }
+
+                const scalar rate = Foam::sqrt(0.03/1e-6);
+                const scalar M = 1.35*G/(sqr(rate)*1e-3*L1*L2);
+
+                return
+                    0.01*0.1618*rate*pow3(L1 + L2)
+                   *0.5
+                   *(
+                        1
+                      + Foam::erf
+                        (
+                            Foam::log(M/1.66)
+                           /(Foam::sqrt(2.0)*Foam::log(1.73))
+                        )
+                    );
+            };
+
+            forAll(moments, mi)
+            {
+                const label p = orders[mi][0];
+                const label k = orders[mi][1];
+
+                scalar rate = 0;
+
+                if (!colliding)
+                {
+                    rate = Kb*(Foam::pow(2.0, 1 - p/3.0) - 1)*c.moment(p, k);
+                }
+
+                scalar scale = mag(rate);
+
+                forAll(c.n, a)
+                {
+                    const scalar grown =
+                        c.n[a]*G*Foam::pow(c.L[a], p - 1)
+                       *(
+                            p*Foam::pow(c.r[a], k)
+                          + (
+                                k > 0 && G > 0
+                              ? 3*k*Foam::pow(c.r[a], k - 1)
+                               *(deposit[0] - c.r[a])
+                              : 0
+                            )
+                        );
+
+                    rate += grown;
+                    scale += mag(grown);
+
+                    forAll(c.n, b)
+                    {
+                        const scalar va = pow3(c.L[a]);
+                        const scalar vb = pow3(c.L[b]);
+                        const scalar r = (va*c.r[a] + vb*c.r[b])/(va + vb);
+
+                        const scalar pairs =
+                            0.5*kernel(c.L[a], c.L[b])*c.n[a]*c.n[b];
+                        const scalar born =
+                            Foam::pow(va + vb, p/3.0)*Foam::pow(r, k);
+
+                        rate +=
+                            pairs
+                           *(
+                                born
+                              - Foam::pow(c.L[a], p)*Foam::pow(c.r[a], k)
+                              - Foam::pow(c.L[b], p)*Foam::pow(c.r[b], k)
+                            );
+
+                        scale += pairs*born;
+                    }
+                }
+
+                nFailed += check
+                (
+                    "rate of moment (" + Foam::name(p) + "," + Foam::name(k)
+                  + ")",
+                    (moments[mi][celli] - start[celli][mi])/h,
+                    rate,
+                    max(scale, 1e-7*c.moment(p, k)),
+                    1e-3
+                );
+            }
         }
 
         forAll(start, celli)
@@ -636,17 +776,150 @@ int main(int argc, char *argv[])
         runTime.setDeltaT(60);
     }
 
+    if (flowing)
+    {
+        // A step at rest: the cell without crystals, where the impurity is
+        // below zero by round-off, stays as it is
+        runTime++;
+        populationBalance->solve();
+
+        // The solution goes round the four cells, half a cell in a step
+        const scalar Co = 0.5;
+        const labelList ring({0, 1, 3, 2});
+        const scalar V = mesh.V()[0];
+
+        forAll(phi, facei)
+        {
+            const label from = ring.find(mesh.owner()[facei]);
+            const label to = ring.find(mesh.neighbour()[facei]);
+
+            phi[facei] =
+                (to == (from + 1) % 4 ? 1 : -1)*Co*V
+               /runTime.deltaTValue();
+        }
+
+        volScalarField& solute = mesh.lookupObjectRef<volScalarField>("C");
+
+        const auto total = [&](const label j)
+        {
+            scalar sum = 0;
+
+            forAll(solute, celli)
+            {
+                sum +=
+                    j < 0
+                  ? solute[celli]
+                  + crystalMass*moments[position(3, 0, 0)][celli]
+                  : Ci[j][celli]
+                  + crystalMass*moments[position(3, 1, j)][celli];
+            }
+
+            return sum;
+        };
+
+        // At saturation nothing but the flow moves the crystals
+        for (label stepi = 0; stepi < 4; stepi++)
+        {
+            const List<scalarField> before(start);
+
+            forAll(ring, i)
+            {
+                start[ring[i]] =
+                    (1 - Co)*before[ring[i]]
+                  + Co*before[ring[(i + 3) % 4]];
+            }
+
+            runTime++;
+            populationBalance->solve();
+        }
+
+        forAll(start, celli)
+        {
+            forAll(moments, mi)
+            {
+                nFailed += check
+                (
+                    "moment (" + Foam::name(orders[mi][0]) + ","
+                  + Foam::name(orders[mi][1]) + ") of impurity "
+                  + Foam::name(orders[mi][2] + 1) + " in cell "
+                  + Foam::name(celli),
+                    moments[mi][celli],
+                    start[celli][mi],
+                    max
+                    (
+                        mag(start[celli][mi]),
+                        1e-9*start[celli][position(orders[mi][0], 0, 0)]
+                    ),
+                    1e-9
+                );
+            }
+        }
+
+        // Then they grow, and what they take leaves the solution, whatever the
+        // number of times a step is solved
+        forAll(solute, celli)
+        {
+            solute[celli] *= 1.1;
+        }
+
+        const scalar soluteMass = total(-1);
+        const scalar firstMass = total(0);
+        const scalar secondMass = total(1);
+        const scalar m30 = sum(moments[position(3, 0, 0)].primitiveField());
+
+        for (label stepi = 0; stepi < 4; stepi++)
+        {
+            runTime++;
+            populationBalance->solve();
+            populationBalance->solve();
+        }
+
+        nFailed += check
+        (
+            "crystals that grew by more than 1%",
+            min
+            (
+                sum(moments[position(3, 0, 0)].primitiveField())/m30,
+                scalar(1.01)
+            ),
+            1.01,
+            1,
+            0
+        );
+
+        nFailed += check
+        (
+            "solute of the domain", total(-1), soluteMass, soluteMass, 1e-12
+        );
+        nFailed += check
+        (
+            "impurity 1 of the domain", total(0), firstMass, firstMass, 1e-12
+        );
+        nFailed += check
+        (
+            "impurity 2 of the domain", total(1), secondMass, secondMass, 1e-12
+        );
+
+        runTime.setEndTime(runTime.value());
+    }
+
     const scalar startTime = runTime.value();
 
-    while (runTime.run())
+    while (!flowing && runTime.run())
     {
         runTime++;
         populationBalance->solve();
+
+        // The outer iterations of a solver: the step is the same
+        if (runTime.timeIndex() % 2)
+        {
+            populationBalance->solve();
+        }
     }
 
     const scalar time = runTime.value() - startTime;
 
-    forAll(start, celli)
+    for (label celli = 0; !flowing && celli < nCells; celli++)
     {
         Info<< nl << "  Cell " << celli << ", sigma " << sigma[celli] << endl;
 
@@ -676,6 +949,7 @@ int main(int argc, char *argv[])
                 T[celli],
                 Csat[celli],
                 crystalMass,
+                beta,
                 s,
                 G,
                 deposit
@@ -684,7 +958,12 @@ int main(int argc, char *argv[])
 
         scalarField expected(m0);
 
-        if (aggregating)
+        if (colliding)
+        {
+            // Only the masses are known
+            expected = -1;
+        }
+        else if (aggregating)
         {
             // The number of crystals, and the moment of order six
             const label zero = position(0, 0, 0);
@@ -843,8 +1122,11 @@ int main(int argc, char *argv[])
         if (!aggregating)
         {
             const scalar sigma0 =
-                (mass[celli] - crystalMass*m0[position(3, 0, 0)])/Csat[celli]
-              - 1;
+                supersaturation
+                (
+                    mass[celli] - crystalMass*m0[position(3, 0, 0)],
+                    Csat[celli]
+                );
 
             nFailed += check
             (

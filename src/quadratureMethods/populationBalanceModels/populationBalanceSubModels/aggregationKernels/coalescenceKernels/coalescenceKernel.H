@@ -161,6 +161,12 @@ public:
             return false;
         }
 
+        //- Give the efficiency the rate of growth of the particles
+        virtual void setGrowthRate(const growthRateFunction& rate)
+        {
+            efficiency_->setGrowthRate(rate);
+        }
+
         //- Update the frequency and the efficiency from the continuous
         //  phase once per time step; its thermo and turbulence model are
         //  looked up only where one of the two requires the update

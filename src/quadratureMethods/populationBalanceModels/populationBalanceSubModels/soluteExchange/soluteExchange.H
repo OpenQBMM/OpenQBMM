@@ -54,10 +54,13 @@ Description
         \sigma = \frac{C - C_\mathrm{sat}(T)}{C_\mathrm{sat}(T)}
     \f]
 
-    of the stage they are evaluated at: growth ends at saturation whatever
-    the step, and the tolerances of the integration hold for the solute as
-    for the crystals. The temperature, and with it C_sat, is that of the
-    start of the step.
+    of the stage they are evaluated at: with the adaptive integration of the
+    sources growth ends at saturation whatever the step, and its tolerances
+    hold for the solute as for the crystals. With the explicit Euler scheme
+    (solveOde off) the sources are those of the start of the step, which has
+    to be short against the growth. The temperature, and with it C_sat, is
+    that of the start of the step. The basis of sigma is that of the
+    solubility (solutionSaturationModel).
 
     M is taken from the moments as transported, before they are inverted, so
     that any change of m_3 by the inversion returns to the solute.
@@ -77,9 +80,10 @@ Description
     \endtable
 
     The concentration and the temperature are the fields of the solver, which
-    must transport them before it solves the population balance. Those the
-    solver does not have are read from the time directory: the temperature
-    then stays the same, and only the crystals change the concentration.
+    must transport them, from their values at the start of the time step,
+    before every solution of the population balance. Those the solver does not
+    have are read from the time directory: the temperature then stays the
+    same, and only the crystals change the concentration.
 
 SourceFiles
     soluteExchange.C
@@ -143,6 +147,9 @@ class soluteExchange
         //- Mass of the solute and the crystals per unit volume
         scalarField mass_;
 
+        //- Concentration at the start of the step
+        scalarField C0_;
+
 
     // Private Member Functions
 
@@ -176,6 +183,22 @@ public:
         (
             const word& name,
             const fvMesh& mesh
+        );
+
+        //- Set a concentration read from the time directory back to its
+        //  value at the start of the time step, which every solution of the
+        //  population balance in the step starts from
+        static void restart(const autoPtr<volScalarField>& ownC);
+
+        //- Stop where the exchange took the concentration C of a cell below
+        //  zero, or further below it, from C0 by more than the inversion of
+        //  the moments moves the mass the crystals hold
+        static void checkConcentration
+        (
+            const volScalarField& C,
+            const label celli,
+            const scalar C0,
+            const scalar crystalMass
         );
 
         //- Concentration of the solute [kg/m^3]
@@ -237,7 +260,8 @@ public:
 inline void soluteExchange::update(const label celli, const scalar m3)
 {
     C_[celli] = mass_[celli] - crystalMass_*m3;
-    sigma_[celli] = C_[celli]/Csat_[celli] - 1;
+    sigma_[celli] =
+        saturationModel_->supersaturation(C_[celli], Csat_[celli]);
 }
 
 
