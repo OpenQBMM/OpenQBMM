@@ -6,6 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Copyright (C) 2021-2023 Alberto Passalacqua
+    Copyright (C) 2026 Junjie Li
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.

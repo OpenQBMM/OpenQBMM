@@ -6,7 +6,7 @@
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
     Code created 2023 by Your Name
-    Copyright (C) 2023 Your Organization
+    Copyright (C) 2026 Junjie Li
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.

@@ -5,6 +5,8 @@
     \\  /    A nd           | OpenQBMM - www.openqbmm.org
      \\/     M anipulation  |
 -------------------------------------------------------------------------------
+    Copyright (C) 2026 Junjie Li
+-------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
 
