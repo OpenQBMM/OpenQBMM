@@ -1,0 +1,55 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | OpenQBMM - www.openqbmm.org
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      quadratureProperties.population;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fieldMomentInversion    basicMultivariateFieldMomentInversion;
+
+basicMultivariateMomentInversion
+{
+    type                conditionalGQMOM;
+    supports            (RPlus ZeroOne);
+
+    basicQuadrature0
+    {
+        univariateMomentInversion   Gauss;
+    }
+
+    basicQuadrature1
+    {
+        univariateMomentInversion   Gauss;
+    }
+}
+
+moments
+(
+    (0 0) (1 0) (2 0) (3 0)
+    (0 1) (1 1)
+    (0 2) (1 2)
+    (0 3) (1 3)
+);
+
+nodes
+(
+    (0 0) (0 1)
+    (1 0) (1 1)
+);
+
+momentAdvection
+{
+    univariateMomentAdvection   firstOrderKinetic;
+}
+
+// ************************************************************************* //

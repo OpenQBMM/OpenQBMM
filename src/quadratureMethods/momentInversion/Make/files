@@ -16,6 +16,7 @@ multivariate/multivariateMomentInversion/multivariateMomentInversion.C
 multivariate/multivariateMomentInversion/newMultivariateMomentInversion.C
 multivariate/conditionalMeans/conditionalMeansMomentInversion.C
 multivariate/conditional/conditionalMomentInversion.C
+multivariate/conditionalGQMOM/conditionalGQMOMMomentInversion.C
 multivariate/CHyQMOM/CHyQMOMMomentInversion.C
 multivariate/CHyQMOMPlus/CHyQMOMPlusMomentInversion.C
 multivariate/sizeCHyQMOM/sizeCHyQMOMMomentInversions.C
