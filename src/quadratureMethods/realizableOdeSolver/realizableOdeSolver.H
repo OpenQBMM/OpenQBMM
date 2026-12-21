@@ -172,6 +172,22 @@ protected:
         //- Calculate source term for moment equation in the specified cell
         virtual void updateCellMomentSource(const label celli) = 0;
 
+        //- Whether local quadrature updates rebuild primary moments from nodes
+        //  during ODE sub-stepping. Models with exact primary-moment
+        //  invariants (e.g. coupled multivariate crystallization) override this
+        //  to return false.
+        virtual bool updateMomentsFromQuadrature() const
+        {
+            return true;
+        }
+
+        //- Additional acceptance test for a completed local step. Returning
+        //  false halves the local step through the realizability-recovery path.
+        virtual bool acceptMomentUpdate(const label celli)
+        {
+            return true;
+        }
+
         //- Calculate source term for moment equation in the specified cell
         virtual scalar cellMomentSource
         (

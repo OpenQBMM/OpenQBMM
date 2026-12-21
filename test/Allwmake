@@ -70,6 +70,7 @@ wmakeStatus univariateMomentAdvection/setMoments1D
 wmakeStatus univariateMomentAdvection/setMoments2D
 wmakeStatus compressibleFluxes
 wmakeStatus ButcherTables
+wmakeStatus crystallizationModels
 
 reportStatus
 
