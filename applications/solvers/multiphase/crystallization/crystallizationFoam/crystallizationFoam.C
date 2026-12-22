@@ -7,7 +7,7 @@
 -------------------------------------------------------------------------------
     Copyright (C) 2011-2017 OpenFOAM Foundation
     Copyright (C) 2019 OpenCFD Ltd.
-    Copyright (C) 2026 OpenQBMM contributors
+    Copyright (C) 2026 Junjie Li
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
