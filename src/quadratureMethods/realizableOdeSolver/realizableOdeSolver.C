@@ -197,108 +197,21 @@ void Foam::realizableOdeSolver<momentType, nodeType>::updateMomentScales
 
 
 template<class momentType, class nodeType>
-void Foam::realizableOdeSolver<momentType, nodeType>::minimumStepReached
+void Foam::realizableOdeSolver<momentType, nodeType>::findScaleMoments
 (
-    const label celli,
-    const scalar localDt,
-    const scalar globalDt,
-    const scalar maxDt,
-    const scalarList& cellMoments,
-    const string& why
-) const
-{
-    FatalErrorInFunction
-        << "The local step of cell " << celli << " fell below its floor of "
-        << minLocalDt_ << " of the global step: " << why.c_str() << "."
-        << nl
-        << "    local step " << localDt << ", global step " << globalDt << nl;
-
-    if (maxDt < GREAT)
-    {
-        FatalError
-            << "    longest step that nodes about to vanish allow " << maxDt
-            << nl;
-    }
-
-    FatalError
-        << "    moments at the start of the substep: " << cellMoments << nl
-        << abort(FatalError);
-}
-
-
-template<class momentType, class nodeType>
-void Foam::realizableOdeSolver<momentType, nodeType>::solve
-(
-    quadratureType& quadrature,
-    const label environment
+    const labelListList& momentOrders,
+    labelList& scaleMoments,
+    labelList& scaleWeights,
+    label& zerothMoment
 )
 {
-    if (!solveSources_)
-    {
-        return;
-    }
-
-    momentFieldSetType& moments(quadrature.moments());
-    label nMoments = quadrature.nMoments();
-    scalar globalDt = mesh_.time().deltaT().value();
-    const labelListList& momentOrders = quadrature.momentOrders();
-
-    // The floor of the local step is a fraction of the global one, so that
-    // it means the same number of halvings whatever the step of the case
-    const scalar minLocalDt = minLocalDt_*globalDt;
-
-    //- Use Euler explicit to update moments due to sources
-    if (!solveOde_)
-    {
-        forAll(moments[0], celli)
-        {
-            updateCellMomentSource(celli);
-
-            // The sources of all the moments are those of the state at the
-            // start of the step: a source that reads the moments, as the
-            // mixing kernels do, must not find some of them advanced
-            scalarList cellSources(nMoments, Zero);
-
-            forAll(moments, mi)
-            {
-                cellSources[mi] =
-                    cellMomentSource
-                    (
-                        momentOrders[mi],
-                        celli,
-                        quadrature,
-                        environment
-                    );
-            }
-
-            forAll(moments, mi)
-            {
-                moments[mi][celli] += globalDt*cellSources[mi];
-            }
-
-            quadrature.updateLocalQuadrature(celli, true);
-            quadrature.updateLocalMoments(celli);
-        }
-
-        forAll(moments, mi)
-        {
-            moments[mi].correctBoundaryConditions();
-        }
-
-        quadrature.updateBoundaryQuadrature();
-
-        return;
-    }
-
-    Info << "Solving source terms in realizable ODE solver." << endl;
-
     // The moment that gives the scale of each coordinate, and the moment
     // that is the weight of the population, looked up once for the set
     const label nDimensions = momentOrders[0].size();
 
-    labelList scaleMoments(nDimensions, -1);
-    labelList scaleWeights(nDimensions, -1);
-    label zerothMoment = -1;
+    scaleMoments = labelList(nDimensions, -1);
+    scaleWeights = labelList(nDimensions, -1);
+    zerothMoment = -1;
 
     forAll(momentOrders, mi)
     {
@@ -382,29 +295,242 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
             }
         }
     }
+}
 
-    scalarList coordinateScales(nDimensions, scalar(1));
+
+template<class momentType, class nodeType>
+void Foam::realizableOdeSolver<momentType, nodeType>::minimumStepReached
+(
+    const label celli,
+    const scalar localDt,
+    const scalar globalDt,
+    const scalar maxDt,
+    const scalarList& cellMoments,
+    const string& why
+) const
+{
+    FatalErrorInFunction
+        << "The local step of cell " << celli << " fell below its floor of "
+        << minLocalDt_ << " of the global step: " << why.c_str() << "."
+        << nl
+        << "    local step " << localDt << ", global step " << globalDt << nl;
+
+    if (maxDt < GREAT)
+    {
+        FatalError
+            << "    longest step that nodes about to vanish allow " << maxDt
+            << nl;
+    }
+
+    FatalError
+        << "    moments at the start of the substep: " << cellMoments << nl
+        << abort(FatalError);
+}
+
+
+template<class momentType, class nodeType>
+void Foam::realizableOdeSolver<momentType, nodeType>::solve
+(
+    quadratureType& quadrature,
+    const label environment
+)
+{
+    UPtrList<quadratureType> quadratures(1);
+    quadratures.set(0, &quadrature);
+
+    solve(quadratures, environment);
+}
+
+
+template<class momentType, class nodeType>
+void Foam::realizableOdeSolver<momentType, nodeType>::solve
+(
+    UPtrList<quadratureType>& quadratures,
+    const label environment
+)
+{
+    if (!solveSources_)
+    {
+        return;
+    }
+
+    const scalar globalDt = mesh_.time().deltaT().value();
+
+    // The moments of all the quadratures in one list, with their orders, the
+    // quadrature of each and the first of every quadrature
+    label nMoments = 0;
+    labelList firstMoment(quadratures.size());
+
+    forAll(quadratures, qi)
+    {
+        firstMoment[qi] = nMoments;
+        nMoments += quadratures[qi].nMoments();
+    }
+
+    UPtrList<momentType> moments(nMoments);
+    labelListList momentOrders(nMoments);
+    labelList quadratureOf(nMoments);
+
+    forAll(quadratures, qi)
+    {
+        momentFieldSetType& quadratureMoments = quadratures[qi].moments();
+
+        forAll(quadratureMoments, mi)
+        {
+            const label i = firstMoment[qi] + mi;
+
+            moments.set(i, &quadratureMoments[mi]);
+            momentOrders[i] = quadratures[qi].momentOrders()[mi];
+            quadratureOf[i] = qi;
+        }
+    }
+
+    // The scales of the moments are those of the population of each quadrature
+    labelListList scaleMoments(quadratures.size());
+    labelListList scaleWeights(quadratures.size());
+    labelList zerothMoment(quadratures.size());
+    List<scalarList> coordinateScales(quadratures.size());
+    List<scalarList> quadratureMoments(quadratures.size());
+    List<scalarList> quadratureScales(quadratures.size());
+
+    forAll(quadratures, qi)
+    {
+        const labelListList& orders = quadratures[qi].momentOrders();
+
+        findScaleMoments
+        (
+            orders,
+            scaleMoments[qi],
+            scaleWeights[qi],
+            zerothMoment[qi]
+        );
+
+        coordinateScales[qi] = scalarList(orders[0].size(), scalar(1));
+        quadratureMoments[qi] = scalarList(orders.size(), Zero);
+        quadratureScales[qi] = scalarList(orders.size(), scalar(1));
+    }
+
+    // Whether a cell holds no population the inversion of its quadrature takes
+    // into account
+    const auto empty = [&](const label qi, const label celli)
+    {
+        if (zerothMoment[qi] < 0)
+        {
+            return false;
+        }
+
+        const scalar m0 = quadratures[qi].moments()[zerothMoment[qi]][celli];
+
+        return m0 >= 0 && m0 < quadratures[qi].smallM0();
+    };
+
+    // Invert the moments of a cell in every quadrature, and return whether
+    // all are realizable. The inversion refuses the moments of a population
+    // the cell does not hold: beside another one they stand for no nodes
+    const auto updateQuadratures = [&](const label celli, const bool keep)
+    {
+        bool realizable = true;
+
+        forAll(quadratures, qi)
+        {
+            if (quadratures.size() > 1 && empty(qi, celli))
+            {
+                forAll(quadratures[qi].nodes(), nodei)
+                {
+                    quadratures[qi].nodes()[nodei].weight()[celli] = 0;
+                }
+            }
+            else if (!quadratures[qi].updateLocalQuadrature(celli, keep))
+            {
+                realizable = false;
+            }
+        }
+
+        return realizable;
+    };
+
+    // Set the moments of a cell to those of the nodes in every quadrature.
+    // Those of a population too small to have nodes are left as they are, so
+    // that what the other gives it adds up until it has them
+    const auto updateMoments = [&](const label celli)
+    {
+        forAll(quadratures, qi)
+        {
+            if (quadratures.size() == 1 || !empty(qi, celli))
+            {
+                quadratures[qi].updateLocalMoments(celli);
+            }
+        }
+    };
+
+    // The floor of the local step is a fraction of the global one, so that
+    // it means the same number of halvings whatever the step of the case
+    const scalar minLocalDt = minLocalDt_*globalDt;
+
+    //- Use Euler explicit to update moments due to sources
+    if (!solveOde_)
+    {
+        forAll(moments[0], celli)
+        {
+            updateCellMomentSource(celli);
+
+            // The sources of all the moments are those of the state at the
+            // start of the step: a source that reads the moments, as the
+            // mixing kernels do, must not find some of them advanced
+            scalarList cellSources(nMoments, Zero);
+
+            forAll(moments, mi)
+            {
+                cellSources[mi] =
+                    cellMomentSource
+                    (
+                        momentOrders[mi],
+                        celli,
+                        quadratures[quadratureOf[mi]],
+                        environment
+                    );
+            }
+
+            forAll(moments, mi)
+            {
+                moments[mi][celli] += globalDt*cellSources[mi];
+            }
+
+            updateQuadratures(celli, true);
+            updateMoments(celli);
+        }
+
+        forAll(moments, mi)
+        {
+            moments[mi].correctBoundaryConditions();
+        }
+
+        forAll(quadratures, qi)
+        {
+            quadratures[qi].updateBoundaryQuadrature();
+        }
+
+        return;
+    }
+
+    Info << "Solving source terms in realizable ODE solver." << endl;
+
     scalarList momentScales(nMoments, scalar(1));
-
-    // The coordinates that are the components of the velocity, none for a
-    // quadrature of scalars
-    const labelList& velocityIndexes =
-        quadrature.nodes()[0].velocityIndexes();
 
     forAll(moments[0], celli)
     {
         //Info << "OLD MOMENTS" << moments << endl;
 
         // Storing old moments to recover from failed step
-        quadrature.updateLocalQuadrature(celli);
-        quadrature.updateLocalMoments(celli);
+        updateQuadratures(celli, true);
+        updateMoments(celli);
 
         // The nodes the state at the start of the step leaves without
         // particles
         if (removeNodes(celli))
         {
-            quadrature.updateLocalMoments(celli);
-            quadrature.updateLocalQuadrature(celli);
+            updateMoments(celli);
+            updateQuadratures(celli, true);
         }
 
         scalarList oldMoments(nMoments, Zero);
@@ -418,18 +544,59 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
 
         // The scale the tolerances of the cell are measured against, from
         // the state it enters the step with
-        updateMomentScales
-        (
-            momentOrders,
-            scaleMoments,
-            scaleWeights,
-            zerothMoment,
-            moments.supports(),
-            velocityIndexes,
-            oldMoments,
-            coordinateScales,
-            momentScales
-        );
+        forAll(quadratures, qi)
+        {
+            forAll(quadratureMoments[qi], mi)
+            {
+                quadratureMoments[qi][mi] = oldMoments[firstMoment[qi] + mi];
+            }
+
+            // The coordinates that are the components of the velocity are
+            // none for a quadrature of scalars
+            updateMomentScales
+            (
+                quadratures[qi].momentOrders(),
+                scaleMoments[qi],
+                scaleWeights[qi],
+                zerothMoment[qi],
+                quadratures[qi].moments().supports(),
+                quadratures[qi].nodes()[0].velocityIndexes(),
+                quadratureMoments[qi],
+                coordinateScales[qi],
+                quadratureScales[qi]
+            );
+
+        }
+
+        // A population the cell does not hold has no scale of its own: it
+        // takes that of another one of the same moments
+        forAll(quadratures, qi)
+        {
+            label scaleOf = qi;
+
+            if (quadratures.size() > 1 && empty(qi, celli))
+            {
+                forAll(quadratures, qj)
+                {
+                    if
+                    (
+                        !empty(qj, celli)
+                     && quadratures[qj].momentOrders()
+                     == quadratures[qi].momentOrders()
+                    )
+                    {
+                        scaleOf = qj;
+                        break;
+                    }
+                }
+            }
+
+            forAll(quadratureScales[qi], mi)
+            {
+                momentScales[firstMoment[qi] + mi] =
+                    quadratureScales[scaleOf][mi];
+            }
+        }
 
         //- Local time
         scalar localT(0);
@@ -475,7 +642,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                         (
                             order,
                             celli,
-                            quadrature,
+                            quadratures[quadratureOf[mi]],
                             environment
                         );
 
@@ -514,7 +681,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                         moments[mi][celli] = oldMoments[mi];
                     }
 
-                    quadrature.updateLocalQuadrature(celli);
+                    updateQuadratures(celli, true);
 
                     localT = globalDt;
                     timeComplete = true;
@@ -522,9 +689,9 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 }
 
                 realizableUpdate1 =
-                        quadrature.updateLocalQuadrature(celli, false);
+                        updateQuadratures(celli, false);
 
-                quadrature.updateLocalMoments(celli);
+                updateMoments(celli);
 
                 // Second moment update
                 updateCellMomentSource(celli);
@@ -538,7 +705,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                         (
                             order,
                             celli,
-                            quadrature,
+                            quadratures[quadratureOf[mi]],
                             environment
                         );
 
@@ -550,9 +717,9 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 }
 
                 realizableUpdate2 =
-                    quadrature.updateLocalQuadrature(celli, false);
+                    updateQuadratures(celli, false);
 
-                quadrature.updateLocalMoments(celli);
+                updateMoments(celli);
 
                 // Third moment update
                 updateCellMomentSource(celli);
@@ -566,7 +733,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                         (
                             order,
                             celli,
-                            quadrature,
+                            quadratures[quadratureOf[mi]],
                             environment
                         );
 
@@ -580,9 +747,9 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 }
 
                 realizableUpdate3 =
-                    quadrature.updateLocalQuadrature(celli, false);
+                    updateQuadratures(celli, false);
 
-                quadrature.updateLocalMoments(celli);
+                updateMoments(celli);
 
                 if
                 (
@@ -607,7 +774,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                     }
 
                     // Updating local quadrature with old moments
-                    quadrature.updateLocalQuadrature(celli);
+                    updateQuadratures(celli, true);
 
                     localDt /= 2.0;
 
@@ -709,8 +876,8 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 // The moments without the nodes removed, and their nodes
                 if (removeNodes(celli))
                 {
-                    quadrature.updateLocalMoments(celli);
-                    quadrature.updateLocalQuadrature(celli);
+                    updateMoments(celli);
+                    updateQuadratures(celli, true);
                 }
 
                 forAll(oldMoments, mi)
@@ -765,7 +932,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 }
 
                 // Updating local quadrature with old moments
-                quadrature.updateLocalQuadrature(celli);
+                updateQuadratures(celli, true);
             }
         }
     }
@@ -775,7 +942,10 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
         moments[mi].correctBoundaryConditions();
     }
 
-    quadrature.updateBoundaryQuadrature();
+    forAll(quadratures, qi)
+    {
+        quadratures[qi].updateBoundaryQuadrature();
+    }
 }
 
 

@@ -201,20 +201,11 @@ void Foam::PDFTransportModels::univariatePDFTransportModel::solveSSPRK2()
 }
 
 
-void Foam::PDFTransportModels::univariatePDFTransportModel::solve()
+void Foam::PDFTransportModels::univariatePDFTransportModel::transport()
 {
     if (SSPRK2_)
     {
         solveSSPRK2();
-
-        startMomentSources();
-
-        quadrature_.updateQuadrature();
-
-        if (solveMomentSources())
-        {
-            this->explicitMomentSource();
-        }
 
         return;
     }
@@ -247,6 +238,12 @@ void Foam::PDFTransportModels::univariatePDFTransportModel::solve()
         momentEqns[mEqni].relax();
         momentEqns[mEqni].solve();
     }
+}
+
+
+void Foam::PDFTransportModels::univariatePDFTransportModel::solve()
+{
+    transport();
 
     startMomentSources();
 

@@ -137,6 +137,10 @@ public:
 
         //-Edit
 
+            //- Transport the moments over the step, without their sources
+            //  and without inverting them
+            void transport();
+
             //- Solve univariate PDF transport equation
             virtual void solve();
 };

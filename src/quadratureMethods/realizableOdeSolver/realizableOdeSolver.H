@@ -53,6 +53,14 @@ Description
     realizable moment set or cannot meet the tolerances ends the run rather
     than shrinking its step without end.
 
+    Several quadratures can be integrated together, as those of populations
+    that exchange particles. They go through the same stages with one local
+    step, whose error is that of all their moments, and a step is accepted if
+    all the sets are realizable. A population whose zeroth moment is below
+    smallM0 of its inversion has no nodes; beside another one its moments are
+    kept, so that what it receives adds up, and its scale is that of the
+    other.
+
     Every stage evaluates the sources of all the moments at one state, and
     advances the moments only once it has them all. This matters to a source
     that is closed in the moments and reads them, as the mixing kernels are
@@ -159,6 +167,23 @@ protected:
             scalarList& momentScales
         ) const;
 
+        //- Find the moment that gives the scale of each coordinate, that of
+        //  its weight, and the zeroth moment of a set
+        static void findScaleMoments
+        (
+            const labelListList& momentOrders,
+            labelList& scaleMoments,
+            labelList& scaleWeights,
+            label& zerothMoment
+        );
+
+        //- Do not write the local step, for a model whose sources another
+        //  integrates
+        void doNotWriteLocalDt()
+        {
+            localDt_.writeOpt(IOobject::NO_WRITE);
+        }
+
         //- Stop the run: the local step of a cell fell below its floor
         void minimumStepReached
         (
@@ -173,7 +198,8 @@ protected:
         //- Calculate source term for moment equation in the specified cell
         virtual void updateCellMomentSource(const label celli) = 0;
 
-        //- Calculate source term for moment equation in the specified cell
+        //- Calculate source term for moment equation in the specified cell,
+        //  for a moment of one of the quadratures the solver integrates
         virtual scalar cellMomentSource
         (
             const labelList& momentOrder,
@@ -218,6 +244,16 @@ public:
 
         //- Solve univariate PDF transport equation
         void solve(quadratureType& quadrature, const label environment);
+
+        //- Integrate the sources of the moments of several quadratures
+        //  together: they go through the same stages with one local step,
+        //  whose error is that of all their moments, and a step is accepted
+        //  only if all are realizable
+        void solve
+        (
+            UPtrList<quadratureType>& quadratures,
+            const label environment
+        );
 
         //- Read coefficients from dictionary
         void read(const dictionary& dict);
