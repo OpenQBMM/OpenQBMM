@@ -61,7 +61,14 @@ Description
        impurity and no nucleation, the crystals are of three sizes, and those
        of each size of two ratios that differ by a factor of three. The test
        integrates the length and the ratio of these six classes of crystals,
-       and every moment of the set has to be theirs.
+       and every moment of the set has to be theirs. The case conditionalTwo
+       has a second impurity, of another ratio in every class.
+
+       In the case conditionalNucleation the crystals form as well, a class of
+       them in every step of the integration of the test. The moments of the
+       length and the mass of the impurity have to be those of the classes;
+       the other moments of the ratio depend on the closure of the quadrature
+       of four sizes, and have to be within 10% of them.
 
        The mass of the solute and that of every impurity, in the solution and
        in the crystals, have to stay the same. Every other step is solved
@@ -434,31 +441,58 @@ void integrate
 }
 
 
-//- The initial crystals of the cases: number density, length and ratio of the
-//  impurity in units of its mean
+//- Classes of crystals, each of one length and one ratio of every impurity,
+//  at the start those of the cases
 struct crystals
 {
-    scalarList n;
-    scalarList L;
-    scalarList r;
+    DynamicList<scalar> n;
+    DynamicList<scalar> L;
+    List<DynamicList<scalar>> r;
 
     crystals()
     :
-        n({1e9, 1e9, 1.5e9, 1.5e9, 0.5e9, 0.5e9}),
-        L({6e-5, 6e-5, 1e-4, 1e-4, 1.5e-4, 1.5e-4}),
-        r({1e-5, 3e-5, 1e-5, 3e-5, 1e-5, 3e-5})
-    {}
+        n(scalarList({1e9, 1e9, 1.5e9, 1.5e9, 0.5e9, 0.5e9})),
+        L(scalarList({6e-5, 6e-5, 1e-4, 1e-4, 1.5e-4, 1.5e-4})),
+        r(2)
+    {
+        r[0] = scalarList({1e-5, 3e-5, 1e-5, 3e-5, 1e-5, 3e-5});
+        r[1] = scalarList({2e-6, 4e-6, 1e-6, 5e-6, 3e-6, 2e-6});
+    }
 
-    scalar moment(const scalar p, const label k) const
+    //- Moment of orders p in the length, k and l in the ratios
+    scalar moment(const scalar p, const label k, const label l = 0) const
     {
         scalar m = 0;
 
         forAll(n, i)
         {
-            m += n[i]*Foam::pow(L[i], p)*Foam::pow(r[i], k);
+            m +=
+                n[i]*Foam::pow(L[i], p)
+               *Foam::pow(r[0][i], k)*Foam::pow(r[1][i], l);
         }
 
         return m;
+    }
+
+    //- Grow every class by dL, the layer having the ratios given, or
+    //  dissolve it
+    void grow(const scalar dL, const scalarList& deposit)
+    {
+        forAll(n, i)
+        {
+            const scalar L0 = L[i];
+            L[i] += dL;
+
+            if (dL > 0)
+            {
+                const scalar kept = pow3(L0/L[i]);
+
+                forAll(deposit, j)
+                {
+                    r[j][i] = kept*r[j][i] + (1 - kept)*deposit[j];
+                }
+            }
+        }
     }
 };
 
@@ -547,22 +581,22 @@ int main(int argc, char *argv[])
         )
     );
 
-    // The moments of the set, of order p in the length and k in the ratio of
-    // impurity j
+    // The moments of the set, of order p in the length and k and l in the
+    // ratios of the impurities
     DynamicList<FixedList<label, 3>> orders;
     UPtrList<const volScalarField> moments;
 
-    for (label k = 0; k < 4; k++)
+    for (label l = 0; l < (nImpurities > 1 ? 4 : 1); l++)
     {
-        for (label j = 0; j < (k == 0 ? 1 : nImpurities); j++)
+        for (label k = 0; k < 4; k++)
         {
             for (label p = 0; p < 10; p++)
             {
-                word name("moment." + Foam::name(p));
+                word name("moment." + Foam::name(p) + "_" + Foam::name(k));
 
-                for (label i = 0; i < nImpurities; i++)
+                if (nImpurities > 1)
                 {
-                    name += "_" + Foam::name(i == j ? k : 0);
+                    name += "_" + Foam::name(l);
                 }
 
                 const volScalarField* momentPtr =
@@ -573,17 +607,35 @@ int main(int argc, char *argv[])
 
                 if (momentPtr)
                 {
-                    orders.append(FixedList<label, 3>({p, k, j}));
+                    orders.append(FixedList<label, 3>({p, k, l}));
                     moments.append(momentPtr);
                 }
             }
         }
     }
 
+    // The place of the moment of order p in the length and k in the ratio of
+    // impurity j
     const auto position = [&](const label p, const label k, const label j)
     {
-        return orders.find(FixedList<label, 3>({p, k, j}));
+        return
+            orders.find
+            (
+                FixedList<label, 3>({p, j == 0 ? k : 0, j == 1 ? k : 0})
+            );
     };
+
+    const auto nameOf = [&](const label mi)
+    {
+        return
+            "moment (" + Foam::name(orders[mi][0]) + ","
+          + Foam::name(orders[mi][1]) + "," + Foam::name(orders[mi][2]) + ")";
+    };
+
+    // Whether the set holds the means of the ratios alone
+    const bool means = position(0, 1, 0) < 0;
+
+    const bool nucleating = coeffs.get<Switch>("nucleation");
 
     const scalar crystalMass = 2662*0.6;
 
@@ -718,11 +770,11 @@ int main(int argc, char *argv[])
                     const scalar grown =
                         c.n[a]*G*Foam::pow(c.L[a], p - 1)
                        *(
-                            p*Foam::pow(c.r[a], k)
+                            p*Foam::pow(c.r[0][a], k)
                           + (
                                 k > 0 && G > 0
-                              ? 3*k*Foam::pow(c.r[a], k - 1)
-                               *(deposit[0] - c.r[a])
+                              ? 3*k*Foam::pow(c.r[0][a], k - 1)
+                               *(deposit[0] - c.r[0][a])
                               : 0
                             )
                         );
@@ -734,7 +786,8 @@ int main(int argc, char *argv[])
                     {
                         const scalar va = pow3(c.L[a]);
                         const scalar vb = pow3(c.L[b]);
-                        const scalar r = (va*c.r[a] + vb*c.r[b])/(va + vb);
+                        const scalar r =
+                            (va*c.r[0][a] + vb*c.r[0][b])/(va + vb);
 
                         const scalar pairs =
                             0.5*kernel(c.L[a], c.L[b])*c.n[a]*c.n[b];
@@ -745,8 +798,8 @@ int main(int argc, char *argv[])
                             pairs
                            *(
                                 born
-                              - Foam::pow(c.L[a], p)*Foam::pow(c.r[a], k)
-                              - Foam::pow(c.L[b], p)*Foam::pow(c.r[b], k)
+                              - Foam::pow(c.L[a], p)*Foam::pow(c.r[0][a], k)
+                              - Foam::pow(c.L[b], p)*Foam::pow(c.r[0][b], k)
                             );
 
                         scale += pairs*born;
@@ -839,9 +892,7 @@ int main(int argc, char *argv[])
             {
                 nFailed += check
                 (
-                    "moment (" + Foam::name(orders[mi][0]) + ","
-                  + Foam::name(orders[mi][1]) + ") of impurity "
-                  + Foam::name(orders[mi][2] + 1) + " in cell "
+                    nameOf(mi) + " in cell "
                   + Foam::name(celli),
                     moments[mi][celli],
                     start[celli][mi],
@@ -980,7 +1031,7 @@ int main(int argc, char *argv[])
             expected[position(3, 0, 0)] = m0[position(3, 0, 0)];
             expected[position(3, 1, 0)] = m0[position(3, 1, 0)];
         }
-        else if (nImpurities > 1)
+        else if (means)
         {
             const auto rates = [&](const scalarField& y)
             {
@@ -1006,7 +1057,7 @@ int main(int argc, char *argv[])
                     const label p = orders[mi][0];
                     const label j = orders[mi][2];
 
-                    if (orders[mi][1] == 0)
+                    if (orders[mi][1] + orders[mi][2] == 0)
                     {
                         f[mi] = J*Foam::pow(1e-6, p);
 
@@ -1042,61 +1093,76 @@ int main(int argc, char *argv[])
         }
         else
         {
-            // The lengths of the classes of crystals, then their ratios
+            // The classes of crystals, and one more of nuclei at every step,
+            // with the midpoint rule
             crystals c;
-            const label nClasses = c.n.size();
+            const label nSteps = nucleating ? 3000 : 60000;
+            const scalar h = time/nSteps;
 
-            scalarField y(2*nClasses);
-
-            forAll(c.n, i)
+            const auto state = [&]
+            (
+                const crystals& x,
+                scalar& s,
+                scalar& G,
+                scalarList& deposit
+            )
             {
-                y[i] = c.L[i];
-                y[nClasses + i] = c.r[i];
-            }
+                scalarList m31(nImpurities);
 
-            const auto rates = [&](const scalarField& x)
-            {
-                scalar m3 = 0;
-                scalar m31 = 0;
-
-                forAll(c.n, i)
+                forAll(m31, j)
                 {
-                    m3 += c.n[i]*pow3(x[i]);
-                    m31 += c.n[i]*pow3(x[i])*x[nClasses + i];
+                    m31[j] = x.moment(3, j == 0, j == 1);
                 }
 
-                scalar s = 0;
-                scalar G = 0;
-                scalarList deposit;
-                solution(m3, scalarList(1, m31), s, G, deposit);
-
-                scalarField f(x.size(), Zero);
-
-                forAll(c.n, i)
-                {
-                    f[i] = G;
-
-                    if (G > 0)
-                    {
-                        f[nClasses + i] =
-                            3*G/x[i]*(deposit[0] - x[nClasses + i]);
-                    }
-                }
-
-                return f;
+                solution(x.moment(3, 0), m31, s, G, deposit);
             };
 
-            integrate(rates, y, time, 10000);
-
-            forAll(c.n, i)
+            // The nuclei formed in the time dt, half of it ago
+            const auto nucleate = [&]
+            (
+                crystals& x,
+                const scalar s,
+                const scalar G,
+                const scalarList& deposit,
+                const scalar dt
+            )
             {
-                c.L[i] = y[i];
-                c.r[i] = y[nClasses + i];
+                if (nucleating && s > 0)
+                {
+                    const scalar L0 = 1e-6;
+                    const scalar L = L0 + 0.5*G*dt;
+                    const scalar kept = pow3(L0/L);
+
+                    x.n.append(1e9*sqr(s)*dt);
+                    x.L.append(L);
+                    x.r[0].append(kept*1e-5 + (1 - kept)*deposit[0]);
+                    x.r[1].append
+                    (
+                        nImpurities > 1 ? (1 - kept)*deposit[1] : scalar(0)
+                    );
+                }
+            };
+
+            scalar s = 0;
+            scalar G = 0;
+            scalarList deposit;
+
+            for (label stepi = 0; stepi < nSteps; stepi++)
+            {
+                crystals middle(c);
+                state(c, s, G, deposit);
+                middle.grow(0.5*h*G, deposit);
+                nucleate(middle, s, G, deposit, 0.5*h);
+
+                state(middle, s, G, deposit);
+                c.grow(h*G, deposit);
+                nucleate(c, s, G, deposit, h);
             }
 
             forAll(expected, mi)
             {
-                expected[mi] = c.moment(orders[mi][0], orders[mi][1]);
+                expected[mi] =
+                    c.moment(orders[mi][0], orders[mi][1], orders[mi][2]);
             }
         }
 
@@ -1107,15 +1173,20 @@ int main(int argc, char *argv[])
                 continue;
             }
 
+            // With nuclei of every age, the moments of the ratios but their
+            // masses depend on the closure of the quadrature
+            const label powers = orders[mi][1] + orders[mi][2];
+            const bool closed =
+                means || !nucleating || powers == 0
+             || (powers == 1 && orders[mi][0] == 3);
+
             nFailed += check
             (
-                "moment (" + Foam::name(orders[mi][0]) + ","
-              + Foam::name(orders[mi][1]) + ") of impurity "
-              + Foam::name(orders[mi][2] + 1),
+                nameOf(mi),
                 moments[mi][celli],
                 expected[mi],
                 max(expected[mi], VSMALL),
-                1e-6
+                closed ? 1e-6 : 0.1
             );
         }
 

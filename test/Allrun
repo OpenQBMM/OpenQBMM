@@ -715,6 +715,12 @@ runTest ./crystalImpurity/conditionalMeans \
 runTest ./crystalImpurity/conditional \
     Test-CrystalImpurity
 
+runTest ./crystalImpurity/conditionalTwo \
+    Test-CrystalImpurity
+
+runTest ./crystalImpurity/conditionalNucleation \
+    Test-CrystalImpurity
+
 # The same crystals aggregating and breaking in a saturated solution
 runTest ./crystalImpurity/aggregatingCase \
     Test-CrystalImpurity

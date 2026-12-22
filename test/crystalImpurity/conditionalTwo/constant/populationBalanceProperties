@@ -1,0 +1,104 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalImpurity;
+
+crystalImpurityCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    aggregation     off;
+    breakup         off;
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysGrowthDissolution;
+        Cg              [0 1 -1 0 0 0 0] 4e-6;
+        powCoeff        1.5;
+        CgDiss          [0 1 -1 0 0 0 0] 6e-6;
+        powCoeffDiss    1;
+    }
+
+    nucleation      off;
+    nucleationModel
+    {
+        nucleationModel deltaNucleation;
+        kb              [0 -3 -1 0 0 0 0] 1e9;
+        powCoeff        2;
+        nucleationSize  [0 1 0 0 0 0 0] 1e-6;
+    }
+
+    soluteExchange
+    {
+        rhoCrystal      [1 -3 0 0 0 0 0] 2662;
+        shapeFactor     0.6;
+
+        saturationModel
+        {
+            solutionSaturationModel K2SO4H2O;
+            rhoSolution     [1 -3 0 0 0 0 0] 1080;
+        }
+    }
+
+    impurities
+    {
+        first
+        {
+            field           Ci1;
+            nucleusRatio    1e-5;
+
+            impurityIncorporationModel  BPS;
+            keq             0.05;
+            deltaB          1e-5;
+            D               1e-10;
+
+            inhibitionModel
+            {
+                impurityIncorporationModel  KubotaMullin;
+                K               0.5;
+                beta            5;
+            }
+        }
+
+        second
+        {
+            field           Ci2;
+
+            impurityIncorporationModel  CAM;
+            eta             2e-4;
+            rhoi            1200;
+            Ki              0.5;
+            Ks              0.01;
+        }
+    }
+
+    odeCoeffs
+    {
+        ATol        1e-10;
+        RTol        1e-9;
+        fac         0.9;
+        facMin      0.2;
+        facMax      5;
+        minLocalDt  1e-10;
+    }
+}
+
+// ************************************************************************* //

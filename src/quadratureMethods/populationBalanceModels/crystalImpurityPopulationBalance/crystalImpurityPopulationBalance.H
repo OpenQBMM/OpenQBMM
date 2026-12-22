@@ -97,7 +97,9 @@ Description
       closed on them.
     - With conditional, every size has the distribution of the ratio. The
       moments of the ratio start at the order zero in the length, and reach
-      the third with four nodes in the length or more.
+      the third with four nodes in the length or more. The mass of the
+      impurity stays exact; with nucleation the other moments of the ratio
+      are approximated by the quadrature.
 
     No rate depends on the impurity a crystal holds: the mean is enough for
     the size, the solute and the impurities in the solution, and the
