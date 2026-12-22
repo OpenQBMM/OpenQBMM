@@ -36,11 +36,20 @@ Description
     \f]
 
     with T in K. The coefficients A, B and C can be given in the dictionary;
-    by default they are -688.302247, 3.59000071 and -0.00294146913, within
-    1% of the tabulated solubility from 0 to 80 degrees Celsius.
+    by default they are -688.302247, 3.59000071 and -0.00294146913, those of
+    the molality of Krumgalz (2018) with the molar mass of 174.26 g/mol.
 
     The density of the solution is the entry rhoSolution
     (solventSolubility).
+
+    Reference
+    \verbatim
+        "Temperature dependence of mineral solubility in water. Part 3.
+        Alkaline and alkaline earth sulfates"
+        B S Krumgalz
+        Journal of Physical and Chemical Reference Data
+        Volume 47, 023101, 2018
+    \endverbatim
 
 SourceFiles
     K2SO4H2O.C

@@ -65,7 +65,7 @@ univariateCoeffs
 
         // Collisions by the shear of the smallest eddies
         frequency           SaffmanTurner;
-        C                   0.1667;
+        C                   0.1618;
 
         // Bridges that hold small crystals together and not large ones, with
         // the constants of calcium oxalate

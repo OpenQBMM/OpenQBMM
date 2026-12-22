@@ -69,9 +69,12 @@ Description
         t_k         | Time of contact [s]
     \endvartable
 
-    For potassium sulfate Linnikov (2008) gives D1 = 0.1459 and D2 = 0.044.
-    A rate constant measured on the number of crystals in a vessel has to be
-    multiplied by the volume of the vessel.
+    For potassium sulfate in water with 5.15% of ethanol by volume, at 21
+    degrees Celsius, Linnikov (2008) gives D1 = 0.1459, D2 = 0.044 and
+    K1 D3 = 9.5446e-8 1/s, the last for the rate of change of the number N of
+    crystals in the vessel, dN/dt = - K_a N^2. The kernel is that of the
+    number density n, dn/dt = - K_a n^2/2, so that the K1 and K1 D3 of the
+    reference have to be multiplied by twice the volume of the vessel.
 
     \table
         Property             | Description                | Required | Default
