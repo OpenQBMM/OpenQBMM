@@ -29,6 +29,9 @@ cd "${0%/*}" || exit 1                          # Run from this directory
 #     (checkRun.py). A scheme in time other than Euler for a species, and a
 #     bounded scheme for its transport, are refused.
 #
+#     Crystals uniform in a channel with a moving wall stay so with both schemes
+#     in time of the moments (checkMovingMesh.py).
+#
 #     The runs are made in a temporary directory, removed at the end.
 #
 #------------------------------------------------------------------------------
@@ -50,8 +53,15 @@ case "$FOAM_MPI" in
 esac
 
 here=$(pwd)
+python=${QBMM_PYTHON:-python3}
 dir=$(mktemp -d "${TMPDIR:-/tmp}/crystallizationFoam.XXXXXX") || exit 1
 trap 'rm -rf "$dir"' EXIT
+
+cp -r movingCase "$dir/moving"
+cp -r movingCase "$dir/movingSSPRK2"
+
+sed -i 's/firstOrderKinetic;/firstOrderKinetic;\n    timeIntegration SSPRK2;/' \
+    "$dir/movingSSPRK2/constant/quadratureProperties.populationBalance"
 
 cp -r case "$dir/serial" && cd "$dir/serial" || exit 1
 cp -r 0.orig 0
@@ -98,6 +108,22 @@ then
     failStep "the refusal of a bounded scheme" log.run
 fi
 
-cd "$dir" && "${QBMM_PYTHON:-python3}" "$here/checkRun.py" serial parallel restarted
+for case in moving movingSSPRK2
+do
+    cd "$dir/$case" || exit 1
+    cp -r 0.orig 0
+    blockMesh > log.blockMesh 2>&1 || failStep blockMesh log.blockMesh
+    crystallizationFoam > log.run 2>&1 || failStep "the run $case" log.run
+    postProcess -func writeCellVolumes > log.volumes 2>&1 \
+        || failStep "The volumes of the cells" log.volumes
+done
+
+cd "$dir" || exit 1
+status=0
+
+"$python" "$here/checkRun.py" serial parallel restarted || status=1
+"$python" "$here/checkMovingMesh.py" moving movingSSPRK2 || status=1
+
+exit $status
 
 #------------------------------------------------------------------------------

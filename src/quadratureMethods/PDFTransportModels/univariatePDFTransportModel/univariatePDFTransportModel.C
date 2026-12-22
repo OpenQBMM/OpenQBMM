@@ -101,8 +101,16 @@ void Foam::PDFTransportModels::univariatePDFTransportModel::solveSSPRK2()
     const scalar deltaT = mesh_.time().deltaTValue();
 
     // The moments at the start of the step, which every stage, and every
-    // outer iteration of a step, starts from
+    // outer iteration of a step, starts from. On a moving mesh they are those
+    // of the particles the cell held in its volume V0 of the start of the
+    // step, per unit of its present volume V: V0/V m0.
     PtrList<scalarField> startMoments(moments.size());
+    scalarField volumeRatio;
+
+    if (mesh_.moving())
+    {
+        volumeRatio = mesh_.Vsc0()().field()/mesh_.Vsc()().field();
+    }
 
     forAll(moments, mi)
     {
@@ -111,6 +119,11 @@ void Foam::PDFTransportModels::univariatePDFTransportModel::solveSSPRK2()
             mi,
             new scalarField(moments[mi].oldTime().primitiveField())
         );
+
+        if (mesh_.moving())
+        {
+            startMoments[mi] *= volumeRatio;
+        }
     }
 
     // First stage: an Euler step from the start of the step
