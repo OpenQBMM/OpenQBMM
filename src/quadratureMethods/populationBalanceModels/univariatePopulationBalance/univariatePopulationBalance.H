@@ -45,6 +45,24 @@ Description
     dissolution give them (soluteExchange). The size is then a length, the
     weights are number densities and the third moment is in the set.
 
+    Particles that shrink are removed with the node that describes them, once
+    its diameter falls below minD, and their mass goes to the solute where
+    there is one. No local step of the integration is longer than a quarter
+    of the time d/|G| in which a node of diameter d would vanish at its rate
+    G, so that no node passes from above minD to zero in one step. Without
+    minD, 0 by default, the moments of particles that vanish are wrong from
+    then on, whether the integration stops the run or not.
+
+    The number of particles removed is accurate to the tolerance of the
+    integration, and less so the more nodes there are.
+
+    The entry minD needs growth, with minAbscissa 0, a length as the first
+    coordinate and number densities as weights, the nodes the moments of the
+    size determine, one for two moments, and the sources integrated with
+    solveOde on. In the moments of a volume or of a mass, and in those of
+    volume fractions, the share of the particles about to vanish is below the
+    error of the integration, and their size is not known.
+
 SourceFiles
     univariatePopulationBalance.C
 
@@ -139,6 +157,9 @@ protected:
         //- Orders of the third moment of the size alone
         const labelList thirdOrder_;
 
+        //- Diameter below which a node that dissolves is removed [m]
+        const scalar minD_;
+
     // Protected Member Functions
 
         //- Calculate implicit source terms
@@ -171,6 +192,17 @@ protected:
             const label environment
         );
 
+
+        //- Stop the run if minD is used with a quadrature or an integration
+        //  that do not allow it
+        void checkMinD(const dictionary& dict) const;
+
+        //- A quarter of the time in which the first node to vanish would, at
+        //  its present rate, with minD; no limit without
+        virtual scalar maxLocalDt(const label celli) const;
+
+        //- Remove the nodes that shrink below the smallest diameter
+        virtual bool removeNodes(const label celli);
 
         //- Rate of growth of a particle of diameter d in a cell; zero without
         //  growth

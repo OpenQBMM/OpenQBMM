@@ -165,6 +165,7 @@ protected:
             const label celli,
             const scalar localDt,
             const scalar globalDt,
+            const scalar maxDt,
             const scalarList& cellMoments,
             const string& why
         ) const;
@@ -180,6 +181,21 @@ protected:
             const quadratureType& nodes,
             const label environment
         ) = 0;
+
+        //- Longest local step the sources of a cell allow, from its nodes and
+        //  the sources as last updated
+        virtual scalar maxLocalDt(const label celli) const
+        {
+            return GREAT;
+        }
+
+        //- Remove from a cell the nodes that no longer hold particles, at
+        //  the start of the step and at the end of a local one; return
+        //  whether any was removed
+        virtual bool removeNodes(const label celli)
+        {
+            return false;
+        }
 
 
 public:

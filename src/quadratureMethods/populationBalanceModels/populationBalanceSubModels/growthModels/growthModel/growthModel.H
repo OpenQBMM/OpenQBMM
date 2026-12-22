@@ -156,6 +156,12 @@ public:
             const label environment = 0
         ) const = 0;
 
+        //- Smallest diameter that grows or shrinks [m]
+        scalar minAbscissa() const
+        {
+            return minAbscissa_;
+        }
+
         //- Rate of growth of the diameter within the bounds of the model, on
         //  the diameter, and zero outside
         inline scalar rate(const scalar d, const label celli) const

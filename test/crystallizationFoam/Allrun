@@ -29,8 +29,12 @@ cd "${0%/*}" || exit 1                          # Run from this directory
 #     (checkRun.py). A scheme in time other than Euler for a species, and a
 #     bounded scheme for its transport, are refused.
 #
-#     Crystals uniform in a channel with a moving wall stay so with both schemes
-#     in time of the moments (checkMovingMesh.py).
+#     Crystals of three sizes that dissolve in one cell vanish in turn with
+#     minD (checkDissolution.py), with a loose tolerance and with one size
+#     below minD from the start too, and those that dissolve along a channel do
+#     the same (checkFlow.py). minD is refused with the explicit scheme, with
+#     GQMOM and with volumes. Crystals uniform in a channel with a moving wall
+#     stay so with both schemes in time of the moments (checkMovingMesh.py).
 #
 #     The runs are made in a temporary directory, removed at the end.
 #
@@ -57,8 +61,10 @@ python=${QBMM_PYTHON:-python3}
 dir=$(mktemp -d "${TMPDIR:-/tmp}/crystallizationFoam.XXXXXX") || exit 1
 trap 'rm -rf "$dir"' EXIT
 
+cp -r dissolutionCase "$dir/dissolution"
 cp -r movingCase "$dir/moving"
 cp -r movingCase "$dir/movingSSPRK2"
+cp -r movingCase "$dir/flow"
 
 sed -i 's/firstOrderKinetic;/firstOrderKinetic;\n    timeIntegration SSPRK2;/' \
     "$dir/movingSSPRK2/constant/quadratureProperties.populationBalance"
@@ -108,7 +114,146 @@ then
     failStep "the refusal of a bounded scheme" log.run
 fi
 
-for case in moving movingSSPRK2
+cd "$dir/dissolution" || exit 1
+cp -r 0.orig 0
+blockMesh > log.blockMesh 2>&1 || failStep blockMesh log.blockMesh
+crystallizationFoam > log.run 2>&1 || failStep "the dissolution" log.run
+
+looseTolerance()
+{
+    sed -i 's/^\( *\)RTol .*/\1RTol            1e-3;/' \
+        constant/populationBalanceProperties
+}
+
+cp -r "$dir/dissolution" "$dir/dissolutionLoose"
+cd "$dir/dissolutionLoose" || exit 1
+rm -rf [1-9]*
+looseTolerance
+crystallizationFoam > log.run 2>&1 || failStep "the loose dissolution" log.run
+
+# Crystals smaller than minD from the start
+cp -r "$dir/dissolutionLoose" "$dir/dissolutionBelow"
+cd "$dir/dissolutionBelow" || exit 1
+rm -rf [1-9]*
+"$python" "$here/setSmallest.py" . 1e-7
+sed -i 's/^\( *\)minD .*/\1minD            1e-6;/' \
+    constant/populationBalanceProperties
+crystallizationFoam > log.run 2>&1 \
+    || failStep "the dissolution below minD" log.run
+
+cp -r "$dir/dissolution" "$dir/refusedMinD"
+cd "$dir/refusedMinD" || exit 1
+rm -rf [1-9]*
+cp constant/populationBalanceProperties log.properties
+sed -i 's/^\( *\)ATol .*/&\n\1solveOde        off;/' \
+    constant/populationBalanceProperties
+
+if crystallizationFoam > log.run 2>&1 || ! grep -q "nodes below minD" log.run
+then
+    failStep "the refusal of minD with the explicit scheme" log.run
+fi
+
+# The moments of the size alone, with one node more than they determine
+sed 's/crystalImpurity/univariate/' log.properties \
+    > constant/populationBalanceProperties
+
+for k in 0 1 2 3 4 5
+do
+    cp "0/moment.${k}_0_0.populationBalance" "0/moment.$k.populationBalance"
+done
+
+properties=constant/quadratureProperties.populationBalance
+sed '/^fieldMomentInversion/,$d' $properties > log.quadrature
+cat log.quadrature - > $properties << EOF
+fieldMomentInversion    basicFieldMomentInversion;
+
+basicMomentInversion
+{
+    univariateMomentInversion   GQMOM;
+    nMoments                    6;
+    nAdditionalQuadraturePoints 1;
+    ndfTypeRPlus                gamma;
+}
+
+momentAdvection
+{
+    univariateMomentAdvection   noAdvection;
+}
+EOF
+
+if crystallizationFoam > log.run 2>&1 \
+    || ! grep -q "needs the nodes the moments" log.run
+then
+    failStep "the refusal of minD with GQMOM" log.run
+fi
+
+# Sizes that are volumes
+sed -i -e 's/ GQMOM;/ Gauss;/' -e '/nAdditional/d' -e '/ndfTypeRPlus/d' \
+    $properties
+
+for k in 0 1 2 3 4 5
+do
+    sed -i "s/^dimensions .*/dimensions [0 $((3*k - 3)) 0 0 0 0 0];/" \
+        "0/moment.$k.populationBalance"
+done
+
+sed '/^populationBalanceModel/,$d' log.properties > log.header
+cat log.header - > constant/populationBalanceProperties << EOF
+populationBalanceModel univariate;
+
+univariateCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    minD            1e-7;
+    growth          on;
+    growthModel
+    {
+        growthModel     constant;
+        Cg              -1e-6;
+    }
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+EOF
+
+if crystallizationFoam > log.run 2>&1 \
+    || ! grep -q "needs a size that is a length" log.run
+then
+    failStep "the refusal of minD with volumes" log.run
+fi
+
+# Crystals that enter the channel and dissolve along it
+cd "$dir/flow" || exit 1
+sed -i -e 's/coolCrysGrowth;/coolCrysGrowthDissolution;/' \
+    -e 's/^\( *\)Cg  .*/&\n\1CgDiss 3e-3;\n\1powCoeffDiss 1;/' \
+    -e 's/^    nucleation  .*/    nucleation      off;\n    minD 1e-7;/' \
+    constant/populationBalanceProperties
+sed -i 's/^internalField .*/internalField   uniform 100;/' 0.orig/C
+
+for field in 0.orig/C 0.orig/Ci 0.orig/moment.*
+do
+    sed -i -e 's/(inlet|outlet/(outlet/' -e '/^boundaryField/{n
+a\    inlet { type fixedValue; value $internalField; }
+}' "$field"
+done
+
+cp -r "$dir/flow" "$dir/flowLoose"
+cd "$dir/flowLoose" || exit 1
+looseTolerance
+
+for case in moving movingSSPRK2 flow flowLoose
 do
     cd "$dir/$case" || exit 1
     cp -r 0.orig 0
@@ -122,6 +267,9 @@ cd "$dir" || exit 1
 status=0
 
 "$python" "$here/checkRun.py" serial parallel restarted || status=1
+"$python" "$here/checkDissolution.py" \
+    dissolution dissolutionLoose dissolutionBelow:1e-7 || status=1
+"$python" "$here/checkFlow.py" flow flowLoose || status=1
 "$python" "$here/checkMovingMesh.py" moving movingSSPRK2 || status=1
 
 exit $status

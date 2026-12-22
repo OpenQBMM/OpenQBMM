@@ -1,0 +1,114 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalImpurity;
+
+crystalImpurityCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    // Exchange with the solution of KDP in water
+    soluteExchange
+    {
+        rhoCrystal      2338;
+
+        saturationModel
+        {
+            solutionSaturationModel     KDPH2O;
+            rhoSolution     1160;
+        }
+    }
+
+    impurities
+    {
+        first
+        {
+            field           Ci1;
+
+            // Distribution between the crystals and the solution
+            impurityIncorporationModel  MaedaMajumderBorsos;
+            Ke              0.05;
+            Gmin            1e-08;
+            km0             1e-05;
+            Mi              0.15;
+            Mh              0.136086;
+
+            // Reduction of the growth
+            inhibitionModel
+            {
+                impurityIncorporationModel  KubotaMullin;
+                K               0.1;
+                deltaG          5000;
+                beta            10;
+            }
+        }
+
+        second
+        {
+            field           Ci2;
+
+            // Distribution between the crystals and the solution
+            impurityIncorporationModel  MaedaMajumderBorsos;
+            Ke              0.03;
+            Gmin            1e-08;
+            km0             1e-05;
+            Mi              0.18;
+            Mh              0.136086;
+
+            // Reduction of the growth
+            inhibitionModel
+            {
+                impurityIncorporationModel  KubotaMullin;
+                K               0.1;
+                deltaG          4000;
+                beta            8;
+            }
+        }
+    }
+
+    // Crystals smaller than this are dissolved
+    minD            1e-07;
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysGrowthDissolution;
+        CgDiss          1e-05;
+        powCoeffDiss    1;
+        Cg              1e-05;
+        powCoeff        1;
+    }
+
+    nucleation      off;
+    aggregation     off;
+    breakup         off;
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+
+// ************************************************************************* //

@@ -202,6 +202,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::minimumStepReached
     const label celli,
     const scalar localDt,
     const scalar globalDt,
+    const scalar maxDt,
     const scalarList& cellMoments,
     const string& why
 ) const
@@ -210,7 +211,16 @@ void Foam::realizableOdeSolver<momentType, nodeType>::minimumStepReached
         << "The local step of cell " << celli << " fell below its floor of "
         << minLocalDt_ << " of the global step: " << why.c_str() << "."
         << nl
-        << "    local step " << localDt << ", global step " << globalDt << nl
+        << "    local step " << localDt << ", global step " << globalDt << nl;
+
+    if (maxDt < GREAT)
+    {
+        FatalError
+            << "    longest step that nodes about to vanish allow " << maxDt
+            << nl;
+    }
+
+    FatalError
         << "    moments at the start of the substep: " << cellMoments << nl
         << abort(FatalError);
 }
@@ -389,6 +399,14 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
         quadrature.updateLocalQuadrature(celli);
         quadrature.updateLocalMoments(celli);
 
+        // The nodes the state at the start of the step leaves without
+        // particles
+        if (removeNodes(celli))
+        {
+            quadrature.updateLocalMoments(celli);
+            quadrature.updateLocalQuadrature(celli);
+        }
+
         scalarList oldMoments(nMoments, Zero);
 
         forAll(oldMoments, mi)
@@ -418,6 +436,9 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
 
         scalar localDt = min(localDt_[celli], globalDt);
 
+        // The longest step the sources allow
+        scalar maxDt = GREAT;
+
         // Initialize RK parameters
         scalarList k1(nMoments, Zero);
         scalarList k2(nMoments, Zero);
@@ -441,6 +462,9 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                 bool nullSource =  true;
 
                 updateCellMomentSource(celli);
+
+                maxDt = maxLocalDt(celli);
+                localDt = min(localDt, maxDt);
 
                 forAll(k1, mi)
                 {
@@ -594,6 +618,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                             celli,
                             localDt,
                             globalDt,
+                            maxDt,
                             oldMoments,
                             "no realizable moment set was found"
                         );
@@ -681,6 +706,13 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                   ? min(facMax_, max(facMin_, fac_/pow(error, 1.0/3.0)))
                   : facMax_;
 
+                // The moments without the nodes removed, and their nodes
+                if (removeNodes(celli))
+                {
+                    quadrature.updateLocalMoments(celli);
+                    quadrature.updateLocalQuadrature(celli);
+                }
+
                 forAll(oldMoments, mi)
                 {
                     oldMoments[mi] = moments[mi][celli];
@@ -720,6 +752,7 @@ void Foam::realizableOdeSolver<momentType, nodeType>::solve
                         celli,
                         localDt,
                         globalDt,
+                        maxDt,
                         oldMoments,
                         "the error estimate, " + Foam::name(error)
                       + ", does not fall below the tolerance"

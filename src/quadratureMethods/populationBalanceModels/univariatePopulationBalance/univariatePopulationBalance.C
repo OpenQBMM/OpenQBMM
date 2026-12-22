@@ -108,7 +108,8 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
             order[0] = 3;
             return order;
         }()
-    )
+    ),
+    minD_(dict.getCheckOrDefault<scalar>("minD", 0, scalarMinMax::ge(0)))
 {
     // The growth and the nucleation models read the supersaturation
     if (dict.found("soluteExchange"))
@@ -189,6 +190,8 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
                 phi_.mesh()
             );
     }
+
+    checkMinD(dict);
 }
 
 
@@ -247,6 +250,158 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
     {
         soluteExchange_->update(celli, moment(thirdOrder_)[celli]);
     }
+}
+
+
+void
+Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
+::checkMinD(const dictionary& dict) const
+{
+    if (minD_ <= 0)
+    {
+        return;
+    }
+
+    if (!odeType::solveOde_)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The nodes below minD are removed by the integration of the "
+            << "sources with solveOde on." << nl
+            << exit(FatalIOError);
+    }
+
+    if (!growth_ || growthModel_->minAbscissa() > 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The entry minD needs growth, with minAbscissa 0: particles "
+            << "below minAbscissa do not shrink." << nl
+            << exit(FatalIOError);
+    }
+
+    const volScalarNode& node0 = quadrature_.nodes()[0];
+
+    if
+    (
+        node0.sizeIndex() != 0
+     || !node0.lengthBased()
+     || node0.useVolumeFraction()
+    )
+    {
+        FatalIOErrorInFunction(dict)
+            << "The entry minD needs a size that is a length as the first "
+            << "coordinate, and weights that are number densities." << nl
+            << exit(FatalIOError);
+    }
+
+    // The moments of the size alone, and the nodes along the size
+    label nSizeMoments = 0;
+    label nSizeNodes = 0;
+
+    for (const labelList& order : quadrature_.momentOrders())
+    {
+        if (sum(order) == order[0])
+        {
+            nSizeMoments++;
+        }
+    }
+
+    for (const labelList& index : quadrature_.nodeIndexes())
+    {
+        nSizeNodes = max(nSizeNodes, index[0] + 1);
+    }
+
+    if (2*nSizeNodes > nSizeMoments)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The entry minD needs the nodes the moments determine: "
+            << nSizeMoments << " moments of the size give "
+            << nSizeMoments/2 << " nodes, and the quadrature has "
+            << nSizeNodes << '.' << nl
+            << exit(FatalIOError);
+    }
+}
+
+
+Foam::scalar
+Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
+::maxLocalDt(const label celli) const
+{
+    scalar maxDt = GREAT;
+
+    if (minD_ <= 0)
+    {
+        return maxDt;
+    }
+
+    forAll(quadrature_.nodes(), nodei)
+    {
+        const volScalarNode& node = quadrature_.nodes()[nodei];
+
+        if (node.weight()[celli] <= 0)
+        {
+            continue;
+        }
+
+        const scalar d =
+            node.d(celli, max(node.abscissae()[0][celli], scalar(0)));
+
+        const scalar G = growthRate(d, celli);
+
+        // A node below minD is removed before the step or at its end
+        if (d >= minD_ && G < 0)
+        {
+            maxDt = min(maxDt, -0.25*d/G);
+        }
+    }
+
+    return maxDt;
+}
+
+
+bool
+Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
+::removeNodes(const label celli)
+{
+    if (minD_ <= 0)
+    {
+        return false;
+    }
+
+    bool removed = false;
+    bool updated = false;
+
+    forAll(quadrature_.nodes(), nodei)
+    {
+        volScalarNode& node = quadrature_.nodes()[nodei];
+
+        if (node.weight()[celli] <= 0)
+        {
+            continue;
+        }
+
+        const scalar d =
+            node.d(celli, max(node.abscissae()[0][celli], scalar(0)));
+
+        if (d >= minD_)
+        {
+            continue;
+        }
+
+        // The rate at the present state of the cell
+        if (!updated)
+        {
+            updateCellMomentSource(celli);
+            updated = true;
+        }
+
+        if (growthRate(d, celli) < 0)
+        {
+            node.weight()[celli] = 0;
+            removed = true;
+        }
+    }
+
+    return removed;
 }
 
 
