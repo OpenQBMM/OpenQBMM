@@ -8,6 +8,7 @@
     Copyright (C) 2011-2017 OpenFOAM Foundation
     Copyright (C) 2019 OpenCFD Ltd.
     Copyright (C) 2026 Junjie Li
+    Copyright (C) 2026 Alberto Passalacqua
 -------------------------------------------------------------------------------
 License
     This file is derivative work of OpenFOAM.
@@ -29,27 +30,40 @@ Application
     crystallizationFoam
 
 Description
-    Transient incompressible flow solver coupled to run-time selectable
-    crystallization population balance models, temperature (transported or
-    prescribed), solute concentration, and optional dissolved impurity
-    species.
+    Transient solver for the crystallization of a solute from an
+    incompressible solution in laminar or turbulent flow, on static or moving
+    meshes.
 
-    Supported populationBalanceModel selections (from
-    libcrystallizationModels):
-      - crystal: univariate crystal size distribution L;
-      - crysImpurityPopulationBalance: bivariate (L, z) crystal/impurity PBE
-        with single dissolved impurity Ci;
-      - crysImpurityPopulationBalanceX: bivariate (L, x) normalized-impurity
-        CGQMOM PBE with single dissolved impurity Ci;
-      - crysDualImpurityPopulationBalance: reduced trivariate (L, z1, z2)
-        crystal PBE with two dissolved impurities Ci1 and Ci2;
-      - twoPopulationBalanceSystem: coupled single-crystal and agglomerate
-        univariate populations.
+    The crystals are described by a population balance, of their size
+    (univariate) or of their size and the impurities they hold
+    (crystalImpurity). A time step solves, in order,
 
-    Flow solving can be disabled for frozen-flow or batch cases by setting
-    solveFlow false in the PIMPLE dictionary; temperature can either be
-    transported (temperatureMode transport, default) or imposed via a
-    Function1 profile (temperatureMode prescribed).
+    - the flow, with the PIMPLE algorithm, unless solveFlow is off in the
+      PIMPLE dictionary, as for a vessel described by one cell;
+    - the temperature, transported or, with temperatureMode prescribed, that
+      of the function prescribedTemperature of the PIMPLE dictionary;
+    - the transport of the solute and of the impurities the population balance
+      names in its dictionaries soluteExchange and impurities;
+    - the population balance, which transports the crystals and exchanges with
+      the solution, in every cell, the mass that growth, nucleation and
+      dissolution take from it or return to it.
+
+    The species and the crystals are transported with the same flux and the
+    explicit or implicit Euler scheme, so that the mass of every species, in
+    the solution and in the crystals, is conserved. The velocity of the
+    crystals is that of the solution, and the heat of crystallization is
+    neglected.
+
+    The file transportProperties holds, besides the viscosity,
+
+    \table
+        Property      | Description                       | Required
+        Pr            | Prandtl number                    | with T transported
+        Prt           | Turbulent Prandtl number          | with T transported
+        Sct           | Turbulent Schmidt number          | with a species
+        diffusivities | Dictionary of the diffusivities [m^2/s], one for \
+                        every species under its name      | with a species
+    \endtable
 
 \*---------------------------------------------------------------------------*/
 
@@ -63,11 +77,8 @@ Description
 #include "localEulerDdtScheme.H"
 #include "EulerDdtScheme.H"
 #include "fvcSmooth.H"
-#include "crystallizationPopulationBalanceModel.H"
-#include "solutionSaturationModel.H"
+#include "populationBalanceModel.H"
 #include "Function1.H"
-
-#include <cmath>
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -75,9 +86,8 @@ int main(int argc, char *argv[])
 {
     argList::addNote
     (
-        "Transient incompressible flow solver coupled to crystallization "
-        "population balance, temperature, solute and optional impurity "
-        "transport."
+        "Transient solver for the crystallization of a solute from an "
+        "incompressible solution, with a population balance of the crystals."
     );
 
     #include "postProcess.H"
@@ -92,28 +102,7 @@ int main(int argc, char *argv[])
 
     turbulence->validate();
 
-    if (LTS)
-    {
-        FatalErrorInFunction
-            << "crystallizationFoam requires a single global time step so "
-            << "that crystal and dissolved-species transfers remain "
-            << "conservative; local time stepping is not supported."
-            << exit(FatalError);
-    }
-
-    const word velocityDdtScheme
-    (
-        mesh.ddtScheme("ddt(" + U.name() + ')')
-    );
-
-    if (mesh.dynamic() && velocityDdtScheme != "Euler")
-    {
-        FatalErrorInFunction
-            << "A dynamic mesh requires ddt(U) Euler in system/fvSchemes "
-            << "so that meshPhi matches the Euler update of moments and "
-            << "species, but the selected scheme is '" << velocityDdtScheme
-            << "'." << exit(FatalError);
-    }
+    #include "checkTimeSchemes.H"
 
     #include "CourantNo.H"
     maxCo = min(maxCo, populationBalance->realizableCo());
@@ -127,7 +116,8 @@ int main(int argc, char *argv[])
     {
         #include "readDyMControls.H"
         #include "CourantNo.H"
-        // readDyMControls reloads maxCo from controlDict each step.
+
+        // readDyMControls reads maxCo again
         maxCo = min(maxCo, populationBalance->realizableCo());
         #include "setDeltaT.H"
 
@@ -174,44 +164,23 @@ int main(int argc, char *argv[])
             }
         }
 
-        if (temperatureMode == "transport")
+        if (transportT)
         {
             #include "TEqn.H"
         }
         else
         {
-            const scalar imposedTemperature =
-                prescribedTemperature->value(runTime.value());
-
-            if
-            (
-                !std::isfinite(imposedTemperature)
-             || imposedTemperature <= 0
-            )
-            {
-                FatalErrorInFunction
-                    << "prescribedTemperature must be finite and positive, "
-                    << "but is " << imposedTemperature << " K at t = "
-                    << runTime.value() << " s." << exit(FatalError);
-            }
-
-            T = dimensionedScalar
-            (
-                "prescribedTemperature",
-                dimTemperature,
-                imposedTemperature
-            );
-            T.correctBoundaryConditions();
+            T =
+                dimensionedScalar
+                (
+                    dimTemperature,
+                    prescribedTemperature->value(runTime.value())
+                );
         }
 
-        #include "updateSaturation.H"
+        #include "speciesEqns.H"
 
         populationBalance->solve();
-
-        #include "CEqn.H"
-        #include "CiEqns.H"
-
-        populationBalance->postSpeciesUpdate();
 
         runTime.write();
         runTime.printExecutionTime(Info);

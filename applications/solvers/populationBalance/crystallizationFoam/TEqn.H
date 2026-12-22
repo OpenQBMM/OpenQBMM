@@ -2,7 +2,7 @@
     alphat = turbulence->nut()/Prt;
     alphat.correctBoundaryConditions();
 
-    volScalarField alphaEff("alphaEff", turbulence->nu()/Pr + alphat);
+    const volScalarField alphaEff("alphaEff", turbulence->nu()/Pr + alphat);
 
     fvScalarMatrix TEqn
     (
@@ -17,5 +17,4 @@
     fvOptions.constrain(TEqn);
     TEqn.solve();
     fvOptions.correct(T);
-    T.correctBoundaryConditions();
 }

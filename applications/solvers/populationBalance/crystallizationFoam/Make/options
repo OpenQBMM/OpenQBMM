@@ -8,7 +8,7 @@ ifeq (,$(strip $(FOAM_MODULE_LIBBIN)))
     FOAM_MODULE_LIBBIN = $(FOAM_USER_LIBBIN)
 endif
 
-QBMM_SRC := ../../../../../src
+QBMM_SRC := ../../../../src
 
 EXE_INC = \
     -I$(LIB_SRC)/finiteVolume/lnInclude \
@@ -34,8 +34,7 @@ EXE_INC = \
     -I$(QBMM_SRC)/quadratureMethods/momentAdvection/lnInclude \
     -I$(QBMM_SRC)/quadratureMethods/PDFTransportModels/lnInclude \
     -I$(QBMM_SRC)/quadratureMethods/populationBalanceModels/lnInclude \
-    -I$(QBMM_SRC)/quadratureMethods/realizableOdeSolver \
-    -I../crystallizationModels/lnInclude
+    -I$(QBMM_SRC)/quadratureMethods/realizableOdeSolver
 
 EXE_LIBS = \
     -lfiniteVolume \
@@ -55,5 +54,4 @@ EXE_LIBS = \
     -lfieldMomentInversion \
     -lmomentAdvection \
     -lPDFTransportModel \
-    -lpopulationBalance \
-    -lcrystallizationModels
+    -lpopulationBalance
