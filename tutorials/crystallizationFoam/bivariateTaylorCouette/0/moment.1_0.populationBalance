@@ -1,0 +1,19 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class volScalarField;
+    object moment.1_0.populationBalance;
+}
+
+dimensions [0 -2 0 0 0 0 0];
+internalField uniform 2.0e5;
+boundaryField
+{
+    innerWall { type zeroGradient; }
+    outerWall { type zeroGradient; }
+    bottom { type zeroGradient; }
+    top { type zeroGradient; }
+    front { type wedge; }
+    back { type wedge; }
+}
