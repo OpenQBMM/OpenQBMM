@@ -17,7 +17,8 @@ FoamFile
 
 dimensions      [1 -3 0 0 0 0 0];
 
-internalField   uniform 900;
+// 0.9 kg of L-lysine per kg of water, in a solution of 1120 kg/m^3
+internalField   uniform 530.526315789;
 
 boundaryField
 {

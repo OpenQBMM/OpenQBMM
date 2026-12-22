@@ -29,15 +29,30 @@ Class
     Foam::solutionSaturationModels::LlysineH2O
 
 Description
-    Solubility of L-lysine in water,
+    Solubility of L-lysine in water, in grams per kilogram of water,
 
     \f[
-        C_\mathrm{sat} = A + B T + C T^2,
+        1000 w_\mathrm{sat} = A + B T + C T^2,
     \f]
 
-    with T in K and C_sat in kg/m^3. The coefficients A, B and C can be
-    given in the dictionary; by default they are 3041.7992, -30.1725
-    and 0.0750, a fit of the measured solubility.
+    with T in K. The coefficients A, B and C can be given in the dictionary;
+    by default they are 3041.7992, -30.1725 and 0.0750, a fit of the
+    tabulated values of 40, 63, 96 and 131 g in 100 mL of water at 0, 20, 40
+    and 60 degrees Celsius, with 1 kg of water per litre. Between 38.5 and 43
+    degrees Celsius the fit is 11 to 12% above the solubility of Wu et al.
+    (2017).
+
+    The density of the solution is the entry rhoSolution
+    (solventSolubility).
+
+    Reference
+    \verbatim
+        "Batch cooling crystallization in non-isothermal Taylor vortex flow:
+        Effective method for controlling crystal size distribution"
+        Z Wu, D H Kim, W-S Kim
+        Crystal Growth & Design
+        Volume 17, Pages 28-36, 2017
+    \endverbatim
 
 SourceFiles
     LlysineH2O.C
@@ -47,7 +62,7 @@ SourceFiles
 #ifndef solutionSaturationModels_LlysineH2O_H
 #define solutionSaturationModels_LlysineH2O_H
 
-#include "solutionSaturationModel.H"
+#include "solventSolubility.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -62,7 +77,7 @@ namespace solutionSaturationModels
 
 class LlysineH2O
 :
-    public solutionSaturationModel
+    public solventSolubility
 {
     // Private data
 
@@ -71,6 +86,14 @@ class LlysineH2O
         const scalar B_;
         const scalar C_;
 
+
+protected:
+
+    // Protected Member Functions
+
+        //- Mass of solute per mass of solvent at saturation at the
+        //  temperature T [K]
+        virtual scalar wSat(const scalar T) const;
 
 
 public:
@@ -87,12 +110,6 @@ public:
 
     //- Destructor
     virtual ~LlysineH2O() = default;
-
-
-    // Member Functions
-
-        //- Concentration at saturation [kg/m^3] at the temperature T [K]
-        virtual scalar Csat(const scalar T) const;
 };
 
 

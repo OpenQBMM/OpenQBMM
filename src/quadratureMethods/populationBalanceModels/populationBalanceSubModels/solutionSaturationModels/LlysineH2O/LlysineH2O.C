@@ -46,6 +46,7 @@ namespace solutionSaturationModels
 
 Foam::solutionSaturationModels::LlysineH2O::LlysineH2O(const dictionary& dict)
 :
+    solventSolubility(dict),
     A_(dict.getOrDefault<scalar>("A", 3041.7992)),
     B_(dict.getOrDefault<scalar>("B", -30.1725)),
     C_(dict.getOrDefault<scalar>("C", 0.0750))
@@ -55,9 +56,9 @@ Foam::solutionSaturationModels::LlysineH2O::LlysineH2O(const dictionary& dict)
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::scalar
-Foam::solutionSaturationModels::LlysineH2O::Csat(const scalar T) const
+Foam::solutionSaturationModels::LlysineH2O::wSat(const scalar T) const
 {
-    return A_ + (B_ + C_*T)*T;
+    return 1e-3*(A_ + (B_ + C_*T)*T);
 }
 
 

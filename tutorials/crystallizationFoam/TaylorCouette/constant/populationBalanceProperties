@@ -33,6 +33,7 @@ crystalImpurityCoeffs
         saturationModel
         {
             solutionSaturationModel     LlysineH2O;
+            rhoSolution     1120;
         }
     }
 

@@ -632,11 +632,13 @@ label checkLaws(const fvMesh& mesh)
     const wordList saturationNames({"K2SO4H2O", "LlysineH2O", "KDPH2O"});
     const scalar wK2SO4 =
         1e-3*(-688.302247 + 3.59000071*298.15 - 0.00294146913*sqr(298.15));
+    const scalar wLlysine =
+        1e-3*(3041.7992 - 30.1725*298.15 + 0.0750*sqr(298.15));
     const scalar wKDP = 9.3027e-5*sqr(25.0) - 9.7629e-5*25.0 + 0.2087;
     const scalarList solubilities
     ({
         1080*wK2SO4/(1 + wK2SO4),
-        3041.7992 - 30.1725*298.15 + 0.0750*sqr(298.15),
+        1080*wLlysine/(1 + wLlysine),
         1080*wKDP/(1 + wKDP)
     });
 
@@ -676,6 +678,20 @@ label checkLaws(const fvMesh& mesh)
         K2SO4->Csat(293.15),
         1080*0.111/1.111,
         1080*0.111/1.111,
+        1e-2
+    );
+
+    // The tabulated solubility of L-lysine at 40 degrees Celsius, 96 g in 100
+    // mL of water
+    nFailed += check
+    (
+        "LlysineH2O at 40 C against the tabulated value",
+        solutionSaturationModel::New
+        (
+            dictOf("solutionSaturationModel LlysineH2O; rhoSolution 1080;")
+        )->Csat(313.15),
+        1080*0.96/1.96,
+        1080*0.96/1.96,
         1e-2
     );
 
