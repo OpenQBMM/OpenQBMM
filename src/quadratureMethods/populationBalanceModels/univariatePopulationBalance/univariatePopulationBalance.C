@@ -204,6 +204,23 @@ Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
 
+void
+Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
+::preUpdateKernels()
+{
+    // The kernels read the flow as it is at the start of the step
+    if (aggregation_)
+    {
+        aggregationKernel_->preUpdate();
+    }
+
+    if (breakup_)
+    {
+        breakupKernel_->preUpdate();
+    }
+}
+
+
 Foam::scalar
 Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 ::growthRate(const scalar d, const label celli) const
@@ -520,16 +537,7 @@ void
 Foam::PDFTransportModels::populationBalanceModels::univariatePopulationBalance
 ::solve()
 {
-    // The kernels read the flow as it is at the start of the step
-    if (aggregation_)
-    {
-        aggregationKernel_->preUpdate();
-    }
-
-    if (breakup_)
-    {
-        breakupKernel_->preUpdate();
-    }
+    preUpdateKernels();
 
     univariatePDFTransportModel::solve();
 

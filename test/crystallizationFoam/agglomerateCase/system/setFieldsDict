@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      setFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The left half has no crystals and an undersaturated solution, in
+// which none form
+regions
+(
+    boxToCell
+    {
+        box     (0 0 0) (0.005 0.01 0.001);
+
+        fieldValues
+        (
+            volScalarFieldValue C 100
+            volScalarFieldValue moment.0.singleCrystal 0
+            volScalarFieldValue moment.1.singleCrystal 0
+            volScalarFieldValue moment.2.singleCrystal 0
+            volScalarFieldValue moment.3.singleCrystal 0
+            volScalarFieldValue moment.4.singleCrystal 0
+            volScalarFieldValue moment.5.singleCrystal 0
+        );
+    }
+);
+
+// ************************************************************************* //

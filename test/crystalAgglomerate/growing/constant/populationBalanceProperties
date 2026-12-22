@@ -1,0 +1,81 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalAgglomerate;
+
+crystalAgglomerateCoeffs
+{
+    soluteExchange
+    {
+        rhoCrystal      2662;
+
+        saturationModel
+        {
+            solutionSaturationModel K2SO4H2O;
+            rhoSolution     1080;
+        }
+    }
+
+    singleCrystal
+    {
+        shapeFactor     0.6;
+        growth          on;
+        growthModel
+        {
+            growthModel     coolCrysGrowthDissolution;
+            Cg              4e-6;
+            powCoeff        1.5;
+            CgDiss          6e-6;
+            powCoeffDiss    1;
+        }
+
+        nucleation      on;
+        nucleationModel
+        {
+            nucleationModel deltaNucleation;
+            kb              1e9;
+            powCoeff        2;
+            nucleationSize  1e-6;
+        }
+    }
+
+    agglomerate
+    {
+        shapeFactor     0.4;
+        growth          on;
+        growthModel
+        {
+            growthModel     coolCrysGrowthDissolution;
+            Cg              2e-6;
+            powCoeff        1.5;
+            CgDiss          8e-6;
+            powCoeffDiss    1;
+        }
+    }
+
+    odeCoeffs
+    {
+        ATol        1e-10;
+        RTol        1e-9;
+        fac         0.9;
+        facMin      0.2;
+        facMax      5;
+        minLocalDt  1e-10;
+    }
+}
+
+// ************************************************************************* //

@@ -36,8 +36,8 @@ Description
         \frac{d L}{d t} = - C_d |\sigma|^{p_d}.
     \f]
 
-    A crystal that dissolves becomes smaller but is not removed: the number
-    of crystals does not change.
+    A crystal that dissolves becomes smaller, and is removed below the entry
+    minD of the population balance, where it is given.
 
     \table
         Property     | Description                          | Required | Default

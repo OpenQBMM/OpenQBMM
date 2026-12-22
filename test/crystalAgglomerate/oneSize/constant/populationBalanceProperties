@@ -1,0 +1,52 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenQBMM - www.openqbmm.org
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalAgglomerate;
+
+crystalAgglomerateCoeffs
+{
+    singleCrystal
+    {
+        shapeFactor     0.6;
+    }
+
+    agglomerate
+    {
+        shapeFactor     0.4;
+    }
+
+    aggregation
+    {
+        singleSingle
+        {
+            aggregationKernel constant;
+            Ca              4e-13;
+        }
+    }
+
+    odeCoeffs
+    {
+        ATol        1e-10;
+        RTol        1e-9;
+        fac         0.9;
+        facMin      0.2;
+        facMax      5;
+        minLocalDt  1e-10;
+    }
+}
+
+// ************************************************************************* //

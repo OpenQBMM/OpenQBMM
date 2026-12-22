@@ -1,0 +1,125 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalAgglomerate;
+
+crystalAgglomerateCoeffs
+{
+    soluteExchange
+    {
+        rhoCrystal      2662;
+
+        saturationModel
+        {
+            solutionSaturationModel     K2SO4H2O;
+            rhoSolution     1080;
+        }
+    }
+
+    singleCrystal
+    {
+        shapeFactor     0.6;
+
+        growth          on;
+        growthModel
+        {
+            growthModel     coolCrysGrowth;
+            Cg              4e-06;
+            powCoeff        1.5;
+        }
+
+        nucleation      on;
+        nucleationModel
+        {
+            nucleationModel areaNucleation;
+            kb              1e+09;
+            powCoeff        2;
+            alpha           1e-3;
+            nucleationSize  1e-06;
+        }
+    }
+
+    agglomerate
+    {
+        shapeFactor     0.4;
+
+        growth          on;
+        growthModel
+        {
+            growthModel     coolCrysGrowth;
+            Cg              2e-06;
+            powCoeff        1.5;
+        }
+    }
+
+    aggregation
+    {
+        singleSingle
+        {
+            aggregationKernel   coalescence;
+            frequency           SaffmanTurner;
+            C                   0.1618;
+            efficiency          Hounslow;
+            Lstar_sigmaY        1.35;
+            Mg                  1.66;
+            sigmag              1.73;
+            epsilon             0.1;
+            nu                  1e-06;
+            rho                 1080;
+        }
+
+        singleAgglomerate
+        {
+            aggregationKernel   coalescence;
+            frequency           SaffmanTurner;
+            C                   0.1618;
+            efficiency          Hounslow;
+            Lstar_sigmaY        1.35;
+            Mg                  1.66;
+            sigmag              1.73;
+            epsilon             0.1;
+            nu                  1e-06;
+            rho                 1080;
+        }
+
+        agglomerateAgglomerate
+        {
+            aggregationKernel   coalescence;
+            frequency           SaffmanTurner;
+            C                   0.1618;
+            efficiency          Hounslow;
+            Lstar_sigmaY        1.35;
+            Mg                  1.66;
+            sigmag              1.73;
+            epsilon             0.1;
+            nu                  1e-06;
+            rho                 1080;
+        }
+    }
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+
+// ************************************************************************* //

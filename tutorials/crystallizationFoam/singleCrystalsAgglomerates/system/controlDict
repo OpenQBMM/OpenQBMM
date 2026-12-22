@@ -1,0 +1,69 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     crystallizationFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         13800;
+
+deltaT          5;
+
+writeControl    runTime;
+
+writeInterval   1380;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  12;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   6;
+
+runTimeModifiable false;
+
+functions
+{
+    probes
+    {
+        type            probes;
+        libs            (sampling);
+        writeControl    timeStep;
+        writeInterval   12;
+
+        fields          (
+            C T sigma
+            moment.0.singleCrystal moment.1.singleCrystal moment.2.singleCrystal
+            moment.3.singleCrystal moment.4.singleCrystal moment.5.singleCrystal
+            moment.0.agglomerate moment.1.agglomerate moment.2.agglomerate
+            moment.3.agglomerate moment.4.agglomerate moment.5.agglomerate
+        );
+
+        probeLocations  ((0.0005 0.0005 0.0005));
+    }
+}
+
+// ************************************************************************* //

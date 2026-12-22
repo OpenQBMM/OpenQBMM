@@ -36,6 +36,9 @@ cd "${0%/*}" || exit 1                          # Run from this directory
 #     GQMOM and with volumes. Crystals uniform in a channel with a moving wall
 #     stay so with both schemes in time of the moments (checkMovingMesh.py).
 #
+#     The same cavity with single crystals and the agglomerates they form keeps
+#     the mass, on four processors and restarted too (checkAgglomerates.py).
+#
 #     The runs are made in a temporary directory, removed at the end.
 #
 #------------------------------------------------------------------------------
@@ -61,6 +64,7 @@ python=${QBMM_PYTHON:-python3}
 dir=$(mktemp -d "${TMPDIR:-/tmp}/crystallizationFoam.XXXXXX") || exit 1
 trap 'rm -rf "$dir"' EXIT
 
+cp -r agglomerateCase "$dir/agglomerates"
 cp -r dissolutionCase "$dir/dissolution"
 cp -r movingCase "$dir/moving"
 cp -r movingCase "$dir/movingSSPRK2"
@@ -69,34 +73,45 @@ cp -r movingCase "$dir/flow"
 sed -i 's/firstOrderKinetic;/firstOrderKinetic;\n    timeIntegration SSPRK2;/' \
     "$dir/movingSSPRK2/constant/quadratureProperties.populationBalance"
 
-cp -r case "$dir/serial" && cd "$dir/serial" || exit 1
-cp -r 0.orig 0
+# The runs of a case of the cavity: serial, on four processors and restarted
+# half-way, in the directories <name>, <name>Parallel and <name>Restarted
+runCavity()
+{
+    cd "$dir/$1" || exit 1
+    cp -r 0.orig 0
 
-blockMesh > log.blockMesh 2>&1 || failStep blockMesh log.blockMesh
-setFields > log.setFields 2>&1 || failStep setFields log.setFields
-postProcess -func writeCellVolumes -time 0 > log.volumes 2>&1 \
-    || failStep "The volumes of the cells" log.volumes
+    blockMesh > log.blockMesh 2>&1 || failStep blockMesh log.blockMesh
+    setFields > log.setFields 2>&1 || failStep setFields log.setFields
+    postProcess -func writeCellVolumes -time 0 > log.volumes 2>&1 \
+        || failStep "The volumes of the cells" log.volumes
 
-cp -r "$dir/serial" "$dir/parallel"
-cp -r "$dir/serial" "$dir/restarted"
+    cp -r "$dir/$1" "$dir/$1Parallel"
+    cp -r "$dir/$1" "$dir/$1Restarted"
+
+    crystallizationFoam > log.run 2>&1 || failStep "the serial run" log.run
+
+    cd "$dir/$1Parallel" || exit 1
+    decomposePar > log.decomposePar 2>&1 \
+        || failStep decomposePar log.decomposePar
+    mpirun $mpiOptions -n 4 crystallizationFoam -parallel \
+        < /dev/null > log.run 2>&1 || failStep "the parallel run" log.run
+    reconstructPar -latestTime > log.reconstructPar 2>&1 \
+        || failStep reconstructPar log.reconstructPar
+
+    cd "$dir/$1Restarted" || exit 1
+    sed -i 's/^endTime .*/endTime         1;/' system/controlDict
+    crystallizationFoam > log.first 2>&1 || failStep "the first half" log.first
+    sed -i 's/^endTime .*/endTime         2;/' system/controlDict
+    crystallizationFoam > log.run 2>&1 || failStep "the restarted run" log.run
+}
+
+cp -r case "$dir/serial"
+runCavity serial
+runCavity agglomerates
+
 cp -r "$dir/serial" "$dir/refused"
-
-crystallizationFoam > log.run 2>&1 || failStep "the serial run" log.run
-
-cd "$dir/parallel" || exit 1
-decomposePar > log.decomposePar 2>&1 || failStep decomposePar log.decomposePar
-mpirun $mpiOptions -n 4 crystallizationFoam -parallel \
-    < /dev/null > log.run 2>&1 || failStep "the parallel run" log.run
-reconstructPar -latestTime > log.reconstructPar 2>&1 \
-    || failStep reconstructPar log.reconstructPar
-
-cd "$dir/restarted" || exit 1
-sed -i 's/^endTime .*/endTime         1;/' system/controlDict
-crystallizationFoam > log.first 2>&1 || failStep "the first half" log.first
-sed -i 's/^endTime .*/endTime         2;/' system/controlDict
-crystallizationFoam > log.run 2>&1 || failStep "the restarted run" log.run
-
 cd "$dir/refused" || exit 1
+rm -rf [1-9]*
 sed -i 's/default         Euler;/default         Euler;\n    ddt(C)          backward;/' \
     system/fvSchemes
 
@@ -266,7 +281,9 @@ done
 cd "$dir" || exit 1
 status=0
 
-"$python" "$here/checkRun.py" serial parallel restarted || status=1
+"$python" "$here/checkRun.py" serial serialParallel serialRestarted || status=1
+"$python" "$here/checkAgglomerates.py" agglomerates agglomeratesParallel \
+    agglomeratesRestarted || status=1
 "$python" "$here/checkDissolution.py" \
     dissolution dissolutionLoose dissolutionBelow:1e-7 || status=1
 "$python" "$here/checkFlow.py" flow flowLoose || status=1

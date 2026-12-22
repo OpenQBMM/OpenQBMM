@@ -204,6 +204,9 @@ protected:
         //- Remove the nodes that shrink below the smallest diameter
         virtual bool removeNodes(const label celli);
 
+        //- Update the fields the kernels read, at the start of a step
+        void preUpdateKernels();
+
         //- Rate of growth of a particle of diameter d in a cell; zero without
         //  growth
         virtual scalar growthRate(const scalar d, const label celli) const;
