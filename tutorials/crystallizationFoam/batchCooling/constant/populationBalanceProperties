@@ -1,0 +1,92 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel univariate;
+
+univariateCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    // Exchange with the solution of potassium sulfate in water
+    soluteExchange
+    {
+        rhoCrystal      2666;
+
+        saturationModel
+        {
+            solutionSaturationModel     K2SO4H2O;
+            rhoSolution     1085;
+        }
+    }
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysSizeEffectGrowth;
+        Cg              9e-05;
+        powCoeff        1.95;
+        Lc              4e-04;
+        qSize           4;
+        minAbscissa     1e-09;
+        maxAbscissa     2e-03;
+    }
+
+    nucleation      on;
+    nucleationModel
+    {
+        nucleationModel areaNucleation;
+        kb              5.6e+07;
+        powCoeff        3;
+        alpha           2;
+        nucleationSize  1e-06;
+    }
+
+    aggregation     on;
+    aggregationKernel
+    {
+        aggregationKernel   coalescence;
+
+        // Collisions by the shear of the smallest eddies
+        frequency           SaffmanTurner;
+        C                   0.1667;
+
+        // Bridges that hold small crystals together and not large ones, with
+        // the constants of calcium oxalate
+        efficiency          Hounslow;
+        Lstar_sigmaY        1.35;
+        Mg                  1.66;
+        sigmag              1.73;
+        rho                 1085;
+    }
+
+    breakup         off;
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+
+// ************************************************************************* //

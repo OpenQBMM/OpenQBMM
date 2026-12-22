@@ -1,0 +1,83 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+#     Copyright (C) 2026 Alberto Passalacqua
+#------------------------------------------------------------------------------
+# License
+#     This file is part of OpenQBMM.
+#
+#     OpenQBMM is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     OpenQBMM is distributed in the hope that it will be useful, but WITHOUT
+#     ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+#     FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenQBMM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Description
+#     The solver crystallizationFoam on a cavity whose lid stirs crystals and
+#     an impurity from one half of it into the other, where there are none.
+#     The crystals grow, form and take the impurity. The solute and the
+#     impurity of the cavity are conserved, and the run on four processors
+#     gives the fields of the serial one (checkRun.py). A scheme in time other
+#     than Euler for a species is refused.
+#
+#     The runs are made in a temporary directory, removed at the end.
+#
+#------------------------------------------------------------------------------
+
+failStep()
+{
+    echo "$1 failed; the end of its log:"
+    tail -20 "$2"
+    exit 1
+}
+
+# Four processes on fewer cores, as runParallel of OpenFOAM starts them
+mpiOptions=
+
+case "$FOAM_MPI" in
+(*openmpi*)
+    mpiOptions=--oversubscribe
+    ;;
+esac
+
+here=$(pwd)
+dir=$(mktemp -d "${TMPDIR:-/tmp}/crystallizationFoam.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
+
+cp -r case "$dir/serial" && cd "$dir/serial" || exit 1
+cp -r 0.orig 0
+
+blockMesh > log.blockMesh 2>&1 || failStep blockMesh log.blockMesh
+setFields > log.setFields 2>&1 || failStep setFields log.setFields
+
+cp -r "$dir/serial" "$dir/parallel"
+cp -r "$dir/serial" "$dir/refused"
+
+crystallizationFoam > log.run 2>&1 || failStep "the serial run" log.run
+
+cd "$dir/parallel" || exit 1
+decomposePar > log.decomposePar 2>&1 || failStep decomposePar log.decomposePar
+mpirun $mpiOptions -n 4 crystallizationFoam -parallel \
+    < /dev/null > log.run 2>&1 || failStep "the parallel run" log.run
+reconstructPar -latestTime > log.reconstructPar 2>&1 \
+    || failStep reconstructPar log.reconstructPar
+
+cd "$dir/refused" || exit 1
+sed -i 's/default         Euler;/default         Euler;\n    ddt(C)          backward;/' \
+    system/fvSchemes
+
+if crystallizationFoam > log.run 2>&1 || ! grep -q "needs Euler" log.run
+then
+    failStep "the refusal of a scheme other than Euler" log.run
+fi
+
+cd "$dir" && "${QBMM_PYTHON:-python3}" "$here/checkRun.py" serial parallel
+
+#------------------------------------------------------------------------------

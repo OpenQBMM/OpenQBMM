@@ -1,0 +1,87 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalImpurity;
+
+crystalImpurityCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    // Exchange with the solution of L-lysine in water
+    soluteExchange
+    {
+        rhoCrystal      1136;
+        shapeFactor     1;
+
+        saturationModel
+        {
+            solutionSaturationModel     LlysineH2O;
+        }
+    }
+
+    impurities
+    {
+        first
+        {
+            field           Ci;
+
+            // Competitive adsorption with the solute
+            impurityIncorporationModel  CAM;
+            Ki              0.5;
+            Ks              1e-03;
+            eta             0.01;
+            rhoi            1200;
+        }
+    }
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysGrowth;
+        Cg              9.5208e-05;
+        powCoeff        1.201;
+        minAbscissa     1e-09;
+        maxAbscissa     1e-03;
+    }
+
+    nucleation      on;
+    nucleationModel
+    {
+        nucleationModel deltaNucleation;
+        kb              9.9596e+07;
+        powCoeff        0.804;
+        nucleationSize  1e-06;
+    }
+
+    aggregation     off;
+    breakup         off;
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+
+// ************************************************************************* //

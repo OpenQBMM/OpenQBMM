@@ -706,6 +706,10 @@ runTest ./soluteExchange/aggregatingCase \
 runFailingTest ./soluteExchange/refusedCase \
     Test-SoluteExchange "third moment of the size in the set" 60
 
+# The solver of crystallization, serial and on four processors
+runTest ./crystallizationFoam \
+    ./Allrun
+
 # The laws of incorporation of impurities, and crystals that take them as they
 # grow and return them as they dissolve, against the closed equations of their
 # moments: the mean content at every size, and its distribution

@@ -23,9 +23,9 @@
     Tutorials for compressible flow solver coupled to population balance solver.
 
 * crystallizationFoam
-    Tutorials for the transient crystallization flow and population balance
-    solver, covering univariate, bivariate (L, z) and (L, x) CGQMOM, reduced
-    dual-impurity (L, z1, z2), and two-population crystal-agglomerate models.
+    Tutorials for the solver for the crystallization of a solute from an
+    incompressible solution: cooling of a stirred vessel, with and without an
+    impurity, growth with two impurities, and a Taylor-Couette flow.
 
 * denseAGFoam
     Tutorials for the solver for gas-particle flows using the anisotropic

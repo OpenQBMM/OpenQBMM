@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      setFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The left half has no crystals and no impurity
+regions
+(
+    boxToCell
+    {
+        box     (0 0 0) (0.005 0.01 0.001);
+
+        fieldValues
+        (
+            volScalarFieldValue C 130
+            volScalarFieldValue Ci 0
+            volScalarFieldValue moment.0_0.populationBalance 0
+            volScalarFieldValue moment.1_0.populationBalance 0
+            volScalarFieldValue moment.2_0.populationBalance 0
+            volScalarFieldValue moment.3_0.populationBalance 0
+            volScalarFieldValue moment.4_0.populationBalance 0
+            volScalarFieldValue moment.5_0.populationBalance 0
+            volScalarFieldValue moment.3_1.populationBalance 0
+            volScalarFieldValue moment.4_1.populationBalance 0
+            volScalarFieldValue moment.5_1.populationBalance 0
+        );
+    }
+);
+
+// ************************************************************************* //

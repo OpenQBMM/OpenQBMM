@@ -1,0 +1,18 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../AllrunFunctions
+
+# Cooling crystallization of potassium sulfate in a stirred vessel described
+# by one cell: the crystals nucleate, grow and aggregate as the solution cools
+# from 45 to 22 degrees Celsius.
+
+mkdir 0 2>&1
+cp 0.orig/* 0/ 2>&1
+
+runStep blockMesh
+runStep $(getApplication)
+
+# ----------------------------------------------------------------- end-of-file

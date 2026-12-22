@@ -1,0 +1,343 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// A tolerance applies to the root mean square difference, as a fraction of
+// the scale of the reference, and was set from the agreement the case was
+// seen to have, with room for a change of the integration to move it. The
+// moments of the size, the solute, the impurity and the mass of the impurity in
+// the crystals, m_31, are exact but for the integration in time; the other
+// moments of the ratio depend on the closure of the quadrature.
+//
+// The reference is that of crystals followed along their characteristics,
+// written by exactMoments.py. Every quantity is drawn over its reference at
+// 100 s.
+
+figures
+{
+    size
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$m_{p,0}(t)/m_{p,0}(100\,\mathrm{s})$";
+        xRange      (0 100);
+        yRange      (0 1.05);
+        legend      "lower right";
+
+        curves
+        {
+            exact0
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c4/4186522402";
+                label       "$m_{0,0}$, exact";
+            }
+
+            exact1
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c5/394329.9559";
+                label       "$m_{1,0}$, exact";
+            }
+
+            exact3
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c7/0.01164682832";
+                label       "$m_{3,0}$, exact";
+            }
+
+            exact5
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c9/4.271106563e-10";
+                label       "$m_{5,0}$, exact";
+            }
+
+            exact7
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c11/1.695259914e-17";
+                label       "$m_{7,0}$, exact";
+            }
+
+            OpenQBMM0
+            {
+                file        "../postProcessing/probes/0/moment.0_0.populationBalance";
+                y           "c2/4186522402";
+                label       "$m_{0,0}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact0      1.0e-5;
+                }
+            }
+
+            OpenQBMM1
+            {
+                file        "../postProcessing/probes/0/moment.1_0.populationBalance";
+                y           "c2/394329.9559";
+                label       "$m_{1,0}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact1      1.0e-5;
+                }
+            }
+
+            OpenQBMM3
+            {
+                file        "../postProcessing/probes/0/moment.3_0.populationBalance";
+                y           "c2/0.01164682832";
+                label       "$m_{3,0}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact3      1.0e-5;
+                }
+            }
+
+            OpenQBMM5
+            {
+                file        "../postProcessing/probes/0/moment.5_0.populationBalance";
+                y           "c2/4.271106563e-10";
+                label       "$m_{5,0}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact5      1.0e-5;
+                }
+            }
+
+            OpenQBMM7
+            {
+                file        "../postProcessing/probes/0/moment.7_0.populationBalance";
+                y           "c2/1.695259914e-17";
+                label       "$m_{7,0}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact7      1.0e-5;
+                }
+            }
+        }
+    }
+
+    ratio
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$m_{p,k}(t)/m_{p,k}(100\,\mathrm{s})$";
+        xRange      (0 100);
+        yRange      (0 1.05);
+        legend      "upper left";
+
+        curves
+        {
+            exact31
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c15/1.735258314e-05";
+                label       "$m_{3,1}$, exact";
+            }
+
+            exact01
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c12/10907712.34";
+                label       "$m_{0,1}$, exact";
+            }
+
+            exact02
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c16/32470.07009";
+                label       "$m_{0,2}$, exact";
+            }
+
+            exact32
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c19/2.644608555e-08";
+                label       "$m_{3,2}$, exact";
+            }
+
+            exact03
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c20/105.0985608";
+                label       "$m_{0,3}$, exact";
+            }
+
+            exact33
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c23/4.147026109e-11";
+                label       "$m_{3,3}$, exact";
+            }
+
+            OpenQBMM31
+            {
+                file        "../postProcessing/probes/0/moment.3_1.populationBalance";
+                y           "c2/1.735258314e-05";
+                label       "$m_{3,1}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact31      1.0e-5;
+                }
+            }
+
+            OpenQBMM01
+            {
+                file        "../postProcessing/probes/0/moment.0_1.populationBalance";
+                y           "c2/10907712.34";
+                label       "$m_{0,1}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact01      1.0e-3;
+                }
+            }
+
+            OpenQBMM02
+            {
+                file        "../postProcessing/probes/0/moment.0_2.populationBalance";
+                y           "c2/32470.07009";
+                label       "$m_{0,2}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact02      2.0e-3;
+                }
+            }
+
+            OpenQBMM32
+            {
+                file        "../postProcessing/probes/0/moment.3_2.populationBalance";
+                y           "c2/2.644608555e-08";
+                label       "$m_{3,2}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact32      2.0e-3;
+                }
+            }
+
+            OpenQBMM03
+            {
+                file        "../postProcessing/probes/0/moment.0_3.populationBalance";
+                y           "c2/105.0985608";
+                label       "$m_{0,3}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact03      3.0e-3;
+                }
+            }
+
+            OpenQBMM33
+            {
+                file        "../postProcessing/probes/0/moment.3_3.populationBalance";
+                y           "c2/4.147026109e-11";
+                label       "$m_{3,3}$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exact33      2.0e-2;
+                }
+            }
+        }
+    }
+
+    solution
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$C(t)/C(100\,\mathrm{s})$";
+        xRange      (0 100);
+        yRange      (0.99 1.05);
+        legend      "upper right";
+
+        curves
+        {
+            exactC
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c2/135.7303089";
+                label       "$C$, exact";
+            }
+
+            exactCi
+            {
+                file        "validationData/exactMoments.dat";
+                y           "c3/1.981828418";
+                label       "$C_i$, exact";
+            }
+
+            OpenQBMMC
+            {
+                file        "../postProcessing/probes/0/C";
+                y           "c2/135.7303089";
+                label       "$C$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exactC      1.0e-6;
+                }
+            }
+
+            OpenQBMMCi
+            {
+                file        "../postProcessing/probes/0/Ci";
+                y           "c2/1.981828418";
+                label       "$C_i$, OpenQBMM";
+                style       points;
+                every       5;
+
+                compare
+                {
+                    exactCi      1.0e-6;
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

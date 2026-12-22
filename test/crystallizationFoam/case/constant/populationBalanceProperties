@@ -1,0 +1,84 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel crystalImpurity;
+
+crystalImpurityCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    soluteExchange
+    {
+        rhoCrystal      2662;
+        shapeFactor     0.6;
+
+        saturationModel
+        {
+            solutionSaturationModel     K2SO4H2O;
+            rhoSolution     1080;
+        }
+    }
+
+    impurities
+    {
+        first
+        {
+            field           Ci;
+
+            impurityIncorporationModel  CAM;
+            Ki              0.5;
+            Ks              0.01;
+            eta             0.01;
+            rhoi            1200;
+        }
+    }
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysGrowth;
+        Cg              4e-06;
+        powCoeff        1.5;
+    }
+
+    nucleation      on;
+    nucleationModel
+    {
+        nucleationModel deltaNucleation;
+        kb              1e+09;
+        powCoeff        2;
+        nucleationSize  1e-06;
+    }
+
+    aggregation     off;
+    breakup         off;
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+
+// ************************************************************************* //
