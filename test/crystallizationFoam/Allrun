@@ -23,9 +23,11 @@ cd "${0%/*}" || exit 1                          # Run from this directory
 #     The solver crystallizationFoam on a cavity whose lid stirs crystals and
 #     an impurity from one half of it into the other, where there are none.
 #     The crystals grow, form and take the impurity. The solute and the
-#     impurity of the cavity are conserved, and the run on four processors
-#     gives the fields of the serial one (checkRun.py). A scheme in time other
-#     than Euler for a species is refused.
+#     impurity of the cavity are conserved, with cells of different sizes, two
+#     outer iterations and relaxation factors in the case, and the runs on
+#     four processors and restarted half-way give the fields of the serial one
+#     (checkRun.py). A scheme in time other than Euler for a species, and a
+#     bounded scheme for its transport, are refused.
 #
 #     The runs are made in a temporary directory, removed at the end.
 #
@@ -56,8 +58,11 @@ cp -r 0.orig 0
 
 blockMesh > log.blockMesh 2>&1 || failStep blockMesh log.blockMesh
 setFields > log.setFields 2>&1 || failStep setFields log.setFields
+postProcess -func writeCellVolumes -time 0 > log.volumes 2>&1 \
+    || failStep "The volumes of the cells" log.volumes
 
 cp -r "$dir/serial" "$dir/parallel"
+cp -r "$dir/serial" "$dir/restarted"
 cp -r "$dir/serial" "$dir/refused"
 
 crystallizationFoam > log.run 2>&1 || failStep "the serial run" log.run
@@ -69,6 +74,12 @@ mpirun $mpiOptions -n 4 crystallizationFoam -parallel \
 reconstructPar -latestTime > log.reconstructPar 2>&1 \
     || failStep reconstructPar log.reconstructPar
 
+cd "$dir/restarted" || exit 1
+sed -i 's/^endTime .*/endTime         1;/' system/controlDict
+crystallizationFoam > log.first 2>&1 || failStep "the first half" log.first
+sed -i 's/^endTime .*/endTime         2;/' system/controlDict
+crystallizationFoam > log.run 2>&1 || failStep "the restarted run" log.run
+
 cd "$dir/refused" || exit 1
 sed -i 's/default         Euler;/default         Euler;\n    ddt(C)          backward;/' \
     system/fvSchemes
@@ -78,6 +89,15 @@ then
     failStep "the refusal of a scheme other than Euler" log.run
 fi
 
-cd "$dir" && "${QBMM_PYTHON:-python3}" "$here/checkRun.py" serial parallel
+cp "$dir/serial/system/fvSchemes" system/fvSchemes
+sed -i 's/div(phi,Ci) .*/div(phi,Ci)     bounded Gauss upwind;/' \
+    system/fvSchemes
+
+if crystallizationFoam > log.run 2>&1 || ! grep -q "is bounded" log.run
+then
+    failStep "the refusal of a bounded scheme" log.run
+fi
+
+cd "$dir" && "${QBMM_PYTHON:-python3}" "$here/checkRun.py" serial parallel restarted
 
 #------------------------------------------------------------------------------

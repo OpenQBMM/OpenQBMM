@@ -543,6 +543,13 @@ int main(int argc, char *argv[])
 
     const label nImpurities = coeffs.subDict("impurities").size();
 
+    if (aggregating && nImpurities > 1)
+    {
+        FatalErrorInFunction
+            << "The references with aggregation are those of one impurity."
+            << exit(FatalError);
+    }
+
     if (!aggregating && !flowing)
     {
         const populationBalanceSubModels::soluteExchange solute

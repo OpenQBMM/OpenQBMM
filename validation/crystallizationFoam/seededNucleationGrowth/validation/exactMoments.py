@@ -60,7 +60,11 @@ L0 = 5.0e-6
 Ki = 0.5
 Ks = 0.01
 full = 0.01*1200*math.pi/(3*rhoCrystal*kv)
-r0 = full*2/7
+C00 = 140.869565217
+Ci00 = 2.0
+
+# Nuclei in equilibrium with the initial solution
+r0 = full*Ki*Ci00/(1 + Ki*Ci00 + Ks*C00)
 
 endTime = 100.0
 nSteps = 4000
@@ -86,8 +90,8 @@ def moment(x, p, k):
     return math.fsum(n*L**p*r**k for n, L, r in x)
 
 
-C0 = 140.869565217 + rhoCrystal*kv*moment(crystals, 3, 0)
-Ci0 = 2.0 + rhoCrystal*kv*moment(crystals, 3, 1)
+C0 = C00 + rhoCrystal*kv*moment(crystals, 3, 0)
+Ci0 = Ci00 + rhoCrystal*kv*moment(crystals, 3, 1)
 
 
 def solution(x):

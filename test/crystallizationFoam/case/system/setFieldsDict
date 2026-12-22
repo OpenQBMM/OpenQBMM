@@ -15,7 +15,8 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-// The left half has no crystals and no impurity
+// The left half has no crystals, no impurity and an undersaturated solution, in
+// which none form
 regions
 (
     boxToCell
@@ -24,7 +25,7 @@ regions
 
         fieldValues
         (
-            volScalarFieldValue C 130
+            volScalarFieldValue C 100
             volScalarFieldValue Ci 0
             volScalarFieldValue moment.0_0.populationBalance 0
             volScalarFieldValue moment.1_0.populationBalance 0

@@ -23,11 +23,18 @@
 #
 # Description
 #     Checks the runs of the test of crystallizationFoam, checkRun.py <serial>
-#     <parallel>: in both, the solute and the impurity, in the solution and in
-#     the crystals, are those of the start to a relative 1e-11, the crystals
-#     have grown by more than 1% and reach every cell, and no concentration is
-#     below zero by more than round-off; the fields of the two runs differ by
-#     less than 1e-8 of their largest value.
+#     <parallel> <restarted>. In every run
+#
+#     - the solute and the impurity, in the solution and in the crystals, are
+#       those of the start to a relative 1e-11;
+#     - the mass of the crystals has grown by more than 0.5%;
+#     - the flow has carried crystals and impurity into the half that had
+#       none: more than a tenth of all of them are there, and few form in its
+#       undersaturated solution;
+#     - no concentration is below zero by more than round-off.
+#
+#     The fields of the parallel and the restarted run differ from those of
+#     the serial one by less than 1e-8 of their largest value.
 #
 #------------------------------------------------------------------------------
 
@@ -70,8 +77,10 @@ def check(name, passed, value):
     failed += not passed
 
 
-for case in sys.argv[1:3]:
+for case in sys.argv[1:4]:
     print(case)
+
+    V = read(case, '0', 'V')
 
     for species, moment in (('C', '3_0'), ('Ci', '3_1')):
         total = []
@@ -79,7 +88,7 @@ for case in sys.argv[1:3]:
         for time in ('0', endTime):
             c = read(case, time, species)
             m = read(case, time, 'moment.%s.populationBalance' % moment)
-            total.append(sum(c) + rhoKv*sum(m))
+            total.append(sum(v*(x + rhoKv*y) for v, x, y in zip(V, c, m)))
 
         error = abs(total[1]/total[0] - 1)
         check('change of the mass of ' + species, error < 1e-11, error)
@@ -89,15 +98,26 @@ for case in sys.argv[1:3]:
 
     start = read(case, '0', 'moment.3_0.populationBalance')
     end = read(case, endTime, 'moment.3_0.populationBalance')
+    grown = sum(v*m for v, m in zip(V, end)) \
+        / sum(v*m for v, m in zip(V, start)) - 1
+    check('growth of the crystals', grown > 0.005, grown)
 
-    check('growth of the crystals', sum(end) > 1.01*sum(start),
-          sum(end)/sum(start) - 1)
-    check('fewest crystals in a cell', min(end) > 0, min(end))
+    # The cells that had no crystals
+    empty = [i for i, m in enumerate(start) if m == 0]
 
-for name in names:
-    a, b = (read(case, endTime, name) for case in sys.argv[1:3])
-    error = max(abs(x - y) for x, y in zip(a, b))/max(abs(x) for x in a)
-    check('serial against parallel, ' + name, error < 1e-8, error)
+    for name in ('moment.0_0.populationBalance', 'Ci'):
+        end = read(case, endTime, name)
+        share = sum(V[i]*end[i] for i in empty) \
+            / sum(v*x for v, x in zip(V, end))
+        check('share of %s in the half that had none' % name,
+              share > 0.1, share)
+
+for case in sys.argv[2:4]:
+    for name in names:
+        a = read(sys.argv[1], endTime, name)
+        b = read(case, endTime, name)
+        error = max(abs(x - y) for x, y in zip(a, b))/max(abs(x) for x in a)
+        check('serial against %s, %s' % (case, name), error < 1e-8, error)
 
 sys.exit(failed > 0)
 

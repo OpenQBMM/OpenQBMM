@@ -43,7 +43,7 @@ crystalImpurityCoeffs
             field           Ci;
 
             // Nuclei in equilibrium with the initial solution
-            nucleusRatio    0.00342857142857;
+            nucleusRatio    0.00352040816327;
 
             // Competitive adsorption with the solute
             impurityIncorporationModel  CAM;

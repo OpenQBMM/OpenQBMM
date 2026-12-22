@@ -13,7 +13,6 @@
         fvOptions(T)
     );
 
-    TEqn.relax();
     fvOptions.constrain(TEqn);
     TEqn.solve();
     fvOptions.correct(T);

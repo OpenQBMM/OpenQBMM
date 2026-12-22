@@ -9,6 +9,13 @@ if (LTS)
         << exit(FatalError);
 }
 
+if (mesh.dynamic() && !solveFlow)
+{
+    FatalErrorInFunction
+        << "The mesh moves with the solution of the flow, and solveFlow is off."
+        << exit(FatalError);
+}
+
 {
     DynamicList<word> fieldNames;
 
@@ -33,6 +40,22 @@ if (LTS)
                 << "The scheme ddt(" << name << ") is " << scheme
                 << ": the exchange of the crystals and the solution needs "
                 << "Euler."
+                << exit(FatalError);
+        }
+    }
+
+    // A bounded scheme takes the divergence of the flux, times the field, off
+    // the transport of the species
+    forAll(species, i)
+    {
+        const word divName("div(" + phi.name() + ',' + species[i].name() + ')');
+        ITstream& divScheme = mesh.divScheme(divName);
+
+        if (divScheme.size() && divScheme[0].isWord("bounded"))
+        {
+            FatalErrorInFunction
+                << "The scheme " << divName << " is bounded, which does not "
+                << "conserve the species."
                 << exit(FatalError);
         }
     }

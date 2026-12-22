@@ -1,5 +1,6 @@
 // Transport of the solute and of the impurities, whose exchange with the
-// crystals follows in the population balance
+// crystals follows in the population balance. It is solved once in a step, and
+// not relaxed: a relaxed equation does not conserve the species
 forAll(species, i)
 {
     volScalarField& C = species[i];
@@ -19,7 +20,6 @@ forAll(species, i)
         fvOptions(C)
     );
 
-    CEqn.relax();
     fvOptions.constrain(CEqn);
     CEqn.solve();
     fvOptions.correct(C);

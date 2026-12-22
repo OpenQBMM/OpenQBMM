@@ -48,11 +48,11 @@ Description
       the solution, in every cell, the mass that growth, nucleation and
       dissolution take from it or return to it.
 
-    The species and the crystals are transported with the same flux and the
-    explicit or implicit Euler scheme, so that the mass of every species, in
-    the solution and in the crystals, is conserved. The velocity of the
-    crystals is that of the solution, and the heat of crystallization is
-    neglected.
+    The species and the crystals are transported with the same flux, the
+    species with the Euler scheme in time and without relaxation, so that the
+    mass of every species, in the solution and in the crystals, is conserved
+    to the tolerance of its linear solver. The velocity of the crystals is
+    that of the solution, and the heat of crystallization is neglected.
 
     The file transportProperties holds, besides the viscosity,
 
@@ -102,7 +102,7 @@ int main(int argc, char *argv[])
 
     turbulence->validate();
 
-    #include "checkTimeSchemes.H"
+    #include "checkSpecies.H"
 
     #include "CourantNo.H"
     maxCo = min(maxCo, populationBalance->realizableCo());
@@ -170,7 +170,7 @@ int main(int argc, char *argv[])
         }
         else
         {
-            T =
+            T ==
                 dimensionedScalar
                 (
                     dimTemperature,
