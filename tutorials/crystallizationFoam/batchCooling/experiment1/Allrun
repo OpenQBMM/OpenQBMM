@@ -1,0 +1,31 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../../AllrunFunctions
+
+# Cooling crystallization of potassium sulfate at 0.3 K/min in a stirred vessel
+# of 1 L at 250 rpm, without seeds: experiment 1 of
+#
+#     J. Li, S. Qiu, B. Kong, AIChE Journal (2026) e70777,
+#     doi:10.1002/aic.70777
+#
+# The vessel is one cell at the temperature measured. The crystals nucleate,
+# grow and aggregate with the efficiency of Ilievski. The kinetic parameters
+# were fitted to seven other experiments in this vessel, experiments 3 to 8 of
+# the article and one more, with this model and this solubility; they are not
+# those of the article. This experiment was not used in the fit, but
+# experiment 5, which repeats it, was. The solution starts at the highest
+# concentration measured by conductivity before the crystals are seen.
+
+runStep blockMesh
+runStep $(getApplication)
+
+# The crystals the camera would see: a correction of the computed moments for
+# the small crystals the images miss
+"${QBMM_PYTHON:-python3}" validation/observedMoments.py || exit 1
+
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

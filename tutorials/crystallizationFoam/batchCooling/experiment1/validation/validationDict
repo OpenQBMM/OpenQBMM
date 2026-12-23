@@ -1,0 +1,160 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenQBMM - www.openqbmm.org                     |
+|  \\    /   O peration     |                                                 |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      validationDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The figures the case draws and the comparisons it makes, read by
+// qbmmPlot and qbmmCompareReference.
+//
+// The model against the measurements of the experiment: the concentration by
+// electrical conductivity, and the size and the number of the crystals in the
+// images of the vessel.
+//
+// The size and the number compared are those of the crystals the camera would
+// see, a correction of the computed moments for the small crystals that cover
+// too few pixels to be found, made by observedMoments.py. The dashed lines are
+// those of all the crystals. Each number is over its largest value from the
+// first image with 50 crystals on: an image shows the crystals of a volume
+// that is not known well enough to compare the numbers themselves.
+//
+// A tolerance applies to the root mean square difference, as a fraction of
+// the scale of the reference. It was set from the agreement the case was seen
+// to have, and holds the case to it: it is not the error of the measurements.
+
+figures
+{
+    concentration
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Concentration [kg/m$^3$]";
+        xRange      (0 5500);
+        legend      "lower left";
+
+        curves
+        {
+            experiment
+            {
+                file        "validationData/solution.dat";
+                y           "c5";
+                label       "$C$, experiment";
+                style       points;
+                every       5;
+            }
+
+            solubility
+            {
+                file        ("../postProcessing/probes/0/C"
+                             "../postProcessing/probes/0/sigma");
+                y           "c2/(1 + c4)";
+                label       "Solubility";
+                style       dashed;
+            }
+
+            OpenQBMM
+            {
+                file        "../postProcessing/probes/0/C";
+                label       "$C$, OpenQBMM";
+
+                compare
+                {
+                    experiment  0.025;
+                }
+            }
+        }
+    }
+
+    size
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "$d_{32}$ [$\mu$m]";
+        xRange      (0 5500);
+        yRange      (0 1200);
+        legend      "upper left";
+
+        curves
+        {
+            experiment
+            {
+                file        "validationData/crystals.dat";
+                y           "c2";
+                label       "$d_{32}$, experiment";
+                style       points;
+            }
+
+            observed
+            {
+                file        "../postProcessing/observedMoments/observedMoments.dat";
+                y           "c2";
+                label       "$d_{32}$, OpenQBMM, crystals seen";
+
+                compare
+                {
+                    experiment  0.17;
+                }
+            }
+
+            all
+            {
+                file        "../postProcessing/observedMoments/observedMoments.dat";
+                y           "c3";
+                label       "$d_{32}$, OpenQBMM, all crystals";
+                style       dashed;
+                computed    on;
+            }
+        }
+    }
+
+    count
+    {
+        xLabel      "Time, $t$ [s]";
+        yLabel      "Number of crystals, over the maximum";
+        xRange      (0 5500);
+        yRange      (0 1.4);
+        legend      "upper left";
+
+        curves
+        {
+            experiment
+            {
+                file        "validationData/crystals.dat";
+                y           "c4";
+                label       "Number, experiment";
+                style       points;
+            }
+
+            observed
+            {
+                file        "../postProcessing/observedMoments/observedMoments.dat";
+                y           "c4";
+                label       "Number, OpenQBMM, crystals seen";
+
+                compare
+                {
+                    experiment  0.3;
+                }
+            }
+
+            all
+            {
+                file        "../postProcessing/observedMoments/observedMoments.dat";
+                y           "c5";
+                label       "Number, OpenQBMM, all crystals";
+                style       dashed;
+                computed    on;
+            }
+        }
+    }
+}
+
+// ************************************************************************* //
