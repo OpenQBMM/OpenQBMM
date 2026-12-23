@@ -10,7 +10,7 @@
 
   OpenQBMM - An open-source implementation of Quadrature-Based Moment Methods.
 
-  Copyright (C) 2014-2025 OpenQBMM developers.
+  Copyright (C) 2014-2026 OpenQBMM developers.
 
 \*---------------------------------------------------------------------------*/
 
@@ -27,6 +27,13 @@
 
  James Guthrie, University of Strathclyde
   - Ensured compatibility with OpenFOAM 3.0.x and testing
+
+ Junjie Li, Guangdong Technion-Israel Institute of Technology
+  - Conditional GQMOM inversion of multivariate moments and transport of
+    multivariate scalar moment sets
+  - Population balance models of crystallization: nucleation, growth,
+    aggregation, breakup, solubility and incorporation of impurities
+  - crystallizationFoam solver, its tutorials and tests
 
  Matteo Icardi, University of Warwick
   - Implemented growth term framework and constant growth term for univariate
