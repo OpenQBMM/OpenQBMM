@@ -1,0 +1,54 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      setExprFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The seeds added to the crystals of the solution: 0.7194 kg/m^3, 0.5 % of the
+// mass of the solute, of crystals of 250 um; m_k = M/(rho*pi/6)*L^(k - 3)
+expressions
+(
+    moment0
+    {
+        field       moment.0.populationBalance;
+        expression  #{ moment.0.populationBalance + 32983571.28 #};
+    }
+    moment1
+    {
+        field       moment.1.populationBalance;
+        expression  #{ moment.1.populationBalance + 8245.892821 #};
+    }
+    moment2
+    {
+        field       moment.2.populationBalance;
+        expression  #{ moment.2.populationBalance + 2.061473205 #};
+    }
+    moment3
+    {
+        field       moment.3.populationBalance;
+        expression  #{ moment.3.populationBalance + 0.0005153683013 #};
+    }
+    moment4
+    {
+        field       moment.4.populationBalance;
+        expression  #{ moment.4.populationBalance + 1.288420753e-07 #};
+    }
+    moment5
+    {
+        field       moment.5.populationBalance;
+        expression  #{ moment.5.populationBalance + 3.221051883e-11 #};
+    }
+);
+
+// ************************************************************************* //

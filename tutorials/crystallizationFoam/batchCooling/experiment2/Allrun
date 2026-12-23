@@ -1,0 +1,51 @@
+#!/bin/sh
+cd ${0%/*} || exit 1    # Run from this directory
+
+# Source tutorial run functions
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+. ../../../../AllrunFunctions
+
+# Cooling crystallization of potassium sulfate at 0.3 K/min in a stirred vessel
+# of 1 L at 350 rpm, seeded: experiment 2 of
+#
+#     J. Li, S. Qiu, B. Kong, AIChE Journal (2026) e70777,
+#     doi:10.1002/aic.70777
+#
+# The vessel is one cell at the temperature measured. The crystals nucleate,
+# grow and aggregate with the efficiency of Ilievski. The kinetic parameters
+# were fitted to seven other experiments in this vessel, experiments 3 to 8 of
+# the article and one more, with this model and this solubility; they are not
+# those of the article. This experiment was not used in the fit. The solution
+# starts at the highest concentration measured by conductivity before the
+# crystals are seen.
+#
+# The solution is cooled to 2423 s, when the seeds are added to the crystals it
+# holds, by setExprFields, and the run goes on from there.
+
+runStep blockMesh
+
+# Cooling before the seeds
+echo "endTime 2423; writeInterval 2423;" > system/beforeSeeds
+runStep $(getApplication)
+rm -f system/beforeSeeds
+mv log.$(getApplication) log.$(getApplication).beforeSeeds
+
+# The seeds, added to the moments of the crystals of the solution
+moments=
+for order in 0 1 2 3 4 5
+do
+    moments="$moments moment.$order.populationBalance"
+done
+
+runStep setExprFields -latestTime -load-fields "($moments)"
+
+# Growth of the seeds with the crystals of the solution
+runStep $(getApplication)
+
+# The crystals the camera would see: a correction of the computed moments for
+# the small crystals the images miss
+"${QBMM_PYTHON:-python3}" validation/observedMoments.py || exit 1
+
+plotCase
+
+# ----------------------------------------------------------------- end-of-file

@@ -8,11 +8,19 @@ cd ${0%/*} || exit 1    # Run from this directory
 # Cooling crystallization of potassium sulfate in a stirred vessel described
 # by one cell: the crystals nucleate, grow and aggregate as the solution cools
 # from 45 to 22 degrees Celsius.
+#
+# The cases experiment1 and experiment2 are two experiments with this salt,
+# compared with the measurements.
 
 mkdir 0 2>&1
 cp 0.orig/* 0/ 2>&1
 
 runStep blockMesh
 runStep $(getApplication)
+
+runCase experiment1
+runCase experiment2
+
+reportCases
 
 # ----------------------------------------------------------------- end-of-file

@@ -1,0 +1,93 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2612                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      populationBalanceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+populationBalanceModel univariate;
+
+// The parameters of growth, nucleation and aggregation were fitted together to
+// seven other experiments, listed in Allrun
+univariateCoeffs
+{
+    diffusionModel
+    {
+        diffusionModel  none;
+    }
+
+    // Exchange with the solution of potassium sulfate in water
+    soluteExchange
+    {
+        rhoCrystal      2666;
+
+        saturationModel
+        {
+            solutionSaturationModel     K2SO4H2O;
+            rhoSolution     1085;
+        }
+    }
+
+    growth          on;
+    growthModel
+    {
+        growthModel     coolCrysSizeEffectGrowth;
+        Cg              3.0237e-05;
+        powCoeff        2.1813;
+        Lc              0.0047475;
+        qSize           2.5972;
+        minAbscissa     1e-09;
+        maxAbscissa     1;
+    }
+
+    nucleation      on;
+    nucleationModel
+    {
+        nucleationModel areaNucleation;
+        kb              6610400000;
+        powCoeff        5.4393;
+        alpha           0.139;
+        nucleationSize  1e-06;
+    }
+
+    aggregation     on;
+    aggregationKernel
+    {
+        aggregationKernel   coalescence;
+
+        // Collisions by the shear of the smallest eddies
+        frequency           SaffmanTurner;
+        C                   0.16180215938;
+
+        // Collisions that hold where growth cements the crystals
+        efficiency          Ilievski;
+        psi0                0.00026754;
+        CIlievski           2.5792e-19;
+        Utip                0.785398163397;
+        rho                 1085;
+    }
+
+    breakup         off;
+
+    odeCoeffs
+    {
+        ATol            1e-10;
+        RTol            1e-6;
+        fac             0.9;
+        facMin          0.2;
+        facMax          2;
+        minLocalDt      1e-8;
+    }
+}
+
+// ************************************************************************* //
