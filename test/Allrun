@@ -485,6 +485,11 @@ runTest ./kineticBubbleFoamAtRest \
 runTest ./kineticBubbleFoamInflow \
     ./Allrun
 
+# A vortex of water with small bubbles, held to the water by their drag, keeps
+# its strength
+runTest ./kineticBubbleFoamVortex \
+    ./Allrun
+
 # The same column with bubbles rising and the pseudo-turbulent stress of
 # the water: the residue of liquid in the headspace takes none of it and
 # falls as its drops do
