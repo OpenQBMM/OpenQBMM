@@ -1646,16 +1646,31 @@ void Foam::bubbleSystem::liquidMomentum()
         dimensionedVector(dimDensity*dimAcceleration, Zero)
     );
 
+    // Of these the drag, kept for the flux of the liquid (solvePressure)
+    nodeDragPtr_.reset
+    (
+        new volVectorField
+        (
+            IOobject("nodeDrag", runTime.timeName(), mesh),
+            mesh,
+            dimensionedVector(nodeForces.dimensions(), Zero)
+        )
+    );
+    volVectorField& nodeDrag = nodeDragPtr_();
+
     // The acceleration of a node is the change of its velocity since
     // transport, which carried its advection (nodeMomenta)
     for (label nodei = 0; nodei < nNodes_; nodei++)
     {
         const volVectorField& Ui = bubbles.U(nodei);
 
+        nodeDrag += coefficients_.KdL(nodei)*Ui;
+
         nodeForces +=
-            coefficients_.KdL(nodei)*Ui
-          + coefficients_.Vm(nodei)*(Ui - UTs_[nodei])/runTime.deltaT();
+            coefficients_.Vm(nodei)*(Ui - UTs_[nodei])/runTime.deltaT();
     }
+
+    nodeForces += nodeDrag;
 
     // The divergence of the pseudo-turbulent stress of the liquid, M R,
     // which the wakes of the bubbles carry, explicit, on the harmonic face
@@ -2614,6 +2629,41 @@ void Foam::bubbleSystem::solvePressure(pimpleControl& pimple)
 
     onInternalFaces(ddtCorrL);
 
+    // The drag of the nodes on the flux of the liquid. The predictor holds
+    // the drag at the velocities U_i of the nodes in the cells; the flux
+    // takes it at the fluxes phi_i of the nodes through the face, so the
+    // difference is added, on each side with the coefficient of its cell:
+    //
+    //     rAU_L sum_i K_i (phi_i - U_i & S_f)
+    //
+    // U_i are the velocities in the momentum equation of the liquid.
+    // Without this term the liquid loses part of its momentum at every
+    // step.
+    volVectorField nodeDragL("nodeDragL", rAUL*nodeDragPtr_());
+    nodeDragL.correctBoundaryConditions();
+
+    surfaceScalarField phiDragL
+    (
+        "phiDragL",
+      - (presenceInterpolate(nodeDragL, liquidShare) & mesh.Sf())
+    );
+
+    for (label nodei = 0; nodei < nNodes; nodei++)
+    {
+        volScalarField cDrag("cDrag", rAUL*coefficients_.KdL(nodei));
+        cDrag.correctBoundaryConditions();
+
+        surfaceScalarField cOwn(zeroFaceField("cOwnL", nodei, dimless));
+        surfaceScalarField cNei(zeroFaceField("cNeiL", nodei, dimless));
+        sideValues(cDrag, cOwn, cNei);
+
+        phiDragL +=
+            liquidShare*cOwn*bubbles.phiOwn(nodei)
+          + (1 - liquidShare)*cNei*bubbles.phiNei(nodei);
+    }
+
+    onInternalFaces(phiDragL);
+
     // The velocity of the liquid on a face, of its predictor and of the
     // old time alike, from the side that holds the liquid, by its presence,
     // as its buoyancy is: interpolated linearly, the face of a surface
@@ -2623,7 +2673,7 @@ void Foam::bubbleSystem::solvePressure(pimpleControl& pimple)
     (
         IOobject::groupName("phiHbyA", liquid.name()),
         (presenceInterpolate(HbyAL, liquidShare) & mesh.Sf())
-      + ddtCorrL - phiFL - phigL
+      + ddtCorrL + phiDragL - phiFL - phigL
     );
 
     // On a boundary whose flux the velocity of the liquid fixes, the flux of

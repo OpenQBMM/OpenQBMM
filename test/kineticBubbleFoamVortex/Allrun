@@ -1,0 +1,71 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1                          # Run from this directory
+#------------------------------------------------------------------------------
+# A Taylor-Green vortex of water with bubbles, without gravity, on a periodic
+# square of 0.2 m and 16 cells a side. The drag holds the bubbles to the liquid,
+# so that the vortex loses little of its strength and the gas stays uniform.
+# Where the flux of the liquid does not take the drag of the nodes on it, the
+# vortex loses more than half of its strength in 0.15 s.
+#
+# - fine: 20 % of bubbles of 0.5 mm in a liquid of 10 mPa s;
+# - dense: 50 % of bubbles of 0.2 mm in 100 mPa s with three correctors of the
+#   pressure, the velocities of the nodes changing between them.
+#
+# The convection schemes are central, against those of the other cases, to leave
+# the numerical diffusion out of what is checked. They are not for other runs.
+#
+# (checkVortex.py; vortex.py sets the velocities). The runs are made in a
+# directory of their own, removed at the end.
+#------------------------------------------------------------------------------
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/kineticBubbleFoamVortex.XXXXXX") \
+    || exit 1
+
+trap 'rm -rf "$run"' EXIT
+
+cp vortex.py "$run/"
+cp -r case "$run/fine"
+cp -r case "$run/dense"
+
+sed -i 's/uniform 5e-4;/uniform 2e-4;/' "$run/dense/system/generateMomentsDict"
+sed -i 's/^\( *mu  *\)1e-2;/\11e-1;/' \
+    "$run/dense/constant/thermophysicalProperties.water"
+sed -i 's/uniform 0.2;/uniform 0.5;/' "$run/dense/0/alpha.air"
+sed -i \
+    -e 's/nOuterCorrectors .*/nOuterCorrectors 1;/' \
+    -e 's/nCorrectors  .*/nCorrectors      3;/' \
+    "$run/dense/system/fvSolution"
+
+for case in fine dense
+do
+    (
+        cd "$run/$case" \
+     && blockMesh \
+     && generateMoments \
+     && "${QBMM_PYTHON:-python3}" ../vortex.py 16 \
+     && kineticBubbleFoam
+    ) > "$run/log.$case" 2>&1 &
+done
+
+wait
+
+status=0
+
+for case in fine dense
+do
+    echo "Vortex: $case"
+
+    if [ ! -d "$run/$case/0.2" ]
+    then
+        echo "  FAILED: the run; the end of its log:"
+        tail -20 "$run/log.$case"
+        status=1
+        continue
+    fi
+
+    "${QBMM_PYTHON:-python3}" checkVortex.py $case "$run/$case" || status=1
+done
+
+exit $status
+
+#------------------------------------------------------------------------------

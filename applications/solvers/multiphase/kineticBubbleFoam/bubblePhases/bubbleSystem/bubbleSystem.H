@@ -384,6 +384,10 @@ class bubbleSystem
             //- The equation
             autoPtr<fvVectorMatrix> ULEqnPtr_;
 
+            //- The drag of the nodes in it at their velocities, per unit
+            //  volume, sum_i K_i U_i
+            autoPtr<volVectorField> nodeDragPtr_;
+
             //- The continuity error of the liquid, ddt(alpha rho) +
             //  div(alphaRhoPhi), for the compressibility of the pressure
             //  equation
